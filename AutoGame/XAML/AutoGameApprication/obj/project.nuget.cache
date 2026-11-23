@@ -1,8 +1,8 @@
 {
   "version": 2,
-  "dgSpecHash": "q1B9oJmJIew=",
+  "dgSpecHash": "6YMupcjZiZw=",
   "success": true,
-  "projectFilePath": "D:\\dev\\my_Project\\AutoGame\\XAML\\AutoGameApprication\\AutoGameApprication.csproj",
+  "projectFilePath": "D:\\dev\\my_Project\\AutoGame\\AutoGame\\XAML\\AutoGameApprication\\AutoGameApprication.csproj",
   "expectedPackageFiles": [
     "C:\\Users\\Mining-Base\\.nuget\\packages\\microsoft.win32.systemevents\\10.0.9\\microsoft.win32.systemevents.10.0.9.nupkg.sha512",
     "C:\\Users\\Mining-Base\\.nuget\\packages\\opencvsharp4\\4.13.0.20260627\\opencvsharp4.4.13.0.20260627.nupkg.sha512",

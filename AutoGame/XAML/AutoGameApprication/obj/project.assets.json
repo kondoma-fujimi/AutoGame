@@ -525,11 +525,11 @@
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "D:\\dev\\my_Project\\AutoGame\\XAML\\AutoGameApprication\\AutoGameApprication.csproj",
+      "projectUniqueName": "D:\\dev\\my_Project\\AutoGame\\AutoGame\\XAML\\AutoGameApprication\\AutoGameApprication.csproj",
       "projectName": "AutoGameApprication",
-      "projectPath": "D:\\dev\\my_Project\\AutoGame\\XAML\\AutoGameApprication\\AutoGameApprication.csproj",
+      "projectPath": "D:\\dev\\my_Project\\AutoGame\\AutoGame\\XAML\\AutoGameApprication\\AutoGameApprication.csproj",
       "packagesPath": "C:\\Users\\Mining-Base\\.nuget\\packages\\",
-      "outputPath": "D:\\dev\\my_Project\\AutoGame\\XAML\\AutoGameApprication\\obj\\",
+      "outputPath": "D:\\dev\\my_Project\\AutoGame\\AutoGame\\XAML\\AutoGameApprication\\obj\\",
       "projectStyle": "PackageReference",
       "fallbackFolders": [
         "C:\\Program Files (x86)\\Microsoft Visual Studio\\Shared\\NuGetPackages",
@@ -608,7 +608,7 @@
             "privateAssets": "none"
           }
         },
-        "runtimeIdentifierGraphPath": "C:\\Program Files\\dotnet\\sdk\\10.0.403/PortableRuntimeIdentifierGraph.json"
+        "runtimeIdentifierGraphPath": "C:\\Program Files\\dotnet\\sdk\\10.0.404/PortableRuntimeIdentifierGraph.json"
       }
     }
   }
