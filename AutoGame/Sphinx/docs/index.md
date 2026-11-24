@@ -7,7 +7,7 @@
 
 - [要件定義](要件定義/index.md)
 - [設計資料](設計資料/index.md)
-
+- [manual](manual/index.md)
 ## ビルド方法
 
 事前にリポジトリのルートで Sphinx と拡張機能をインストールします。
