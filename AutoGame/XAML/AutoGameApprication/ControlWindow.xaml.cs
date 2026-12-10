@@ -24,9 +24,14 @@ namespace AutoGameApprication
             _mainWindow = mainWindow;
             InitializeComponent();
             GameTitleLabel.Text = _mainWindow.Settings.GameTitle;
+            RefreshOutputDirectoryLabel();
             RefreshComPorts(_mainWindow.Settings.ComPortName);
             RefreshCaptureDevices(_mainWindow.Settings.CaptureDeviceIndex);
-            Closed += (_, _) => StopManualControl();
+            Closed += (_, _) =>
+            {
+                _autoGameWindow?.StopAutomation();
+                StopManualControl();
+            };
             AppLog.Write($"設定を読み込みました: {_mainWindow.Settings.GameTitle}");
         }
 
@@ -39,6 +44,11 @@ namespace AutoGameApprication
         {
             try
             {
+                if (_autoGameWindow?.IsRunning == true)
+                {
+                    _autoGameWindow.StopAutomation();
+                }
+
                 ToggleManualControl();
                 StatusText.Text = _switchController is null
                     ? "Manual操作を終了しました"
@@ -137,6 +147,7 @@ namespace AutoGameApprication
                 _mainWindow.Settings = settings;
                 _settingsFilePath = dialog.FileName;
                 GameTitleLabel.Text = settings.GameTitle;
+                RefreshOutputDirectoryLabel();
                 RefreshComPorts(settings.ComPortName);
                 RefreshCaptureDevices(settings.CaptureDeviceIndex);
                 AppLog.Write($"設定ファイルを開きました: {dialog.FileName} ({settings.GameTitle})");
@@ -259,6 +270,40 @@ namespace AutoGameApprication
             AppLog.Write($"キャプチャデバイス番号を変更しました: {deviceIndex}");
         }
 
+        private void ChangeOutputDirectoryButton_Click(object sender, RoutedEventArgs e)
+        {
+            var dialog = new OpenFolderDialog
+            {
+                Title = "Capture先フォルダーを選択",
+                FolderName = Directory.Exists(_mainWindow.OutputDirectory)
+                    ? _mainWindow.OutputDirectory
+                    : Environment.CurrentDirectory
+            };
+
+            if (dialog.ShowDialog(this) != true)
+            {
+                return;
+            }
+
+            _mainWindow.OutputDirectory = dialog.FolderName;
+            RefreshOutputDirectoryLabel();
+            StatusText.Text = "Capture先を変更しました";
+            AppLog.Write($"Capture先を変更しました: {_mainWindow.OutputDirectory}");
+        }
+
+        private void ResetOutputDirectoryButton_Click(object sender, RoutedEventArgs e)
+        {
+            _mainWindow.OutputDirectory = Environment.CurrentDirectory;
+            RefreshOutputDirectoryLabel();
+            StatusText.Text = "Capture先をDefaultに戻しました";
+            AppLog.Write($"Capture先をDefaultに戻しました: {_mainWindow.OutputDirectory}");
+        }
+
+        private void RefreshOutputDirectoryLabel()
+        {
+            OutputDirectoryLabel.Text = $"保存先: {_mainWindow.OutputDirectory}";
+        }
+
         private void RefreshComPorts(string selectedPort)
         {
             _updatingComPorts = true;
@@ -364,7 +409,10 @@ namespace AutoGameApprication
         {
             if (_autoGameWindow is null)
             {
-                _autoGameWindow = new AutoGameWindow
+                _autoGameWindow = new AutoGameWindow(
+                    _mainWindow,
+                    () => _switchController,
+                    _mainWindow.StopCaptureForAutomation)
                 {
                     Owner = _mainWindow
                 };

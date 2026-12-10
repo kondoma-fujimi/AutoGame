@@ -95,3 +95,8 @@ D:\dev\my_Project\AutoGame\AutoGame\XAML\AutoGameApprication\obj\Debug\net8.0-wi
 D:\dev\my_Project\AutoGame\AutoGame\XAML\AutoGameApprication\obj\Debug\net8.0-windows\AutoGameApprication.pdb
 D:\dev\my_Project\AutoGame\AutoGame\XAML\AutoGameApprication\obj\Debug\net8.0-windows\AutoGameApprication.genruntimeconfig.cache
 D:\dev\my_Project\AutoGame\AutoGame\XAML\AutoGameApprication\obj\Debug\net8.0-windows\ref\AutoGameApprication.dll
+C:\Users\Mining-Base\AppData\Local\Temp\AutoGameBuild\bin\Debug\net8.0-windows\AutoGameApprication.exe
+C:\Users\Mining-Base\AppData\Local\Temp\AutoGameBuild\bin\Debug\net8.0-windows\AutoGameApprication.deps.json
+C:\Users\Mining-Base\AppData\Local\Temp\AutoGameBuild\bin\Debug\net8.0-windows\AutoGameApprication.runtimeconfig.json
+C:\Users\Mining-Base\AppData\Local\Temp\AutoGameBuild\bin\Debug\net8.0-windows\AutoGameApprication.dll
+C:\Users\Mining-Base\AppData\Local\Temp\AutoGameBuild\bin\Debug\net8.0-windows\AutoGameApprication.pdb

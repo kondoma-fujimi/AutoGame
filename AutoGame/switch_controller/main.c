@@ -67,48 +67,48 @@ uint64_t getMicro() {
 //void send_hid_report() {
 //    static uint8_t prev_report[8] = {0};
 //    static absolute_time_t last_sent_time;
-//    const uint32_t resend_interval_ms = 8;  // 15ms���Ƃɍđ��M
+//    const uint32_t resend_interval_ms = 8;  // 15msごとに再送
 //
 //    uint8_t report[8] = {0};
 //
-//    // �{�^���iA, B, X, Y�j
+//    // ボタン設定（A, B, X, Y）
 //    if (key_state['H']) report[2] |= 0x08;
 //    if (key_state['J']) report[2] |= 0x04;
 //    if (key_state['K']) report[2] |= 0x02;
 //    if (key_state['L']) report[2] |= 0x01;
 //
-//    // �{�^���iL, R, ZL, ZR�j
+//    // ボタン設定（L, R, ZL, ZR）
 //    if (key_state['Y']) report[0] |= 0x40;
 //    if (key_state['U']) report[0] |= 0x80;
 //    if (key_state['I']) report[0] |= 0x20;
 //    if (key_state['O']) report[0] |= 0x10;
 //
-//    // �{�^���i+, -, Home, Capture�j
+//    // ボタン設定（+, -, Home, Capture）
 //    if (key_state['T']) report[1] |= 0x01;
 //    if (key_state['R']) report[1] |= 0x02;
 //    if (key_state['F']) report[1] |= 0x10;
 //    if (key_state['G']) report[1] |= 0x20;
 //
-//    // �{�^���iL�X�e��������, R�X�e�������݁j
+//    // ボタン設定（Lスティック押下, Rスティック押下）
 //    if (key_state['E']) report[1] |= 0x04;
 //    if (key_state['P']) report[1] |= 0x08;
 //
-//    // �\���L�[�iHAT�j
+//    // 方向キー（HAT）
 //    if (key_state['5']) report[3] = 0x00;
 //    else if (key_state['6']) report[3] = 0x02;
 //    else if (key_state['7']) report[3] = 0x04;
 //    else if (key_state['8']) report[3] = 0x06;
 //    else report[3] = 0x08;
 //
-//    // ���X�e�B�b�N
+//    // 左スティック
 //    report[4] = key_state['A'] ? 0x00 : key_state['D'] ? 0xFF : 0x80;
 //    report[5] = key_state['W'] ? 0x00 : key_state['S'] ? 0xFF : 0x80;
 //
-//    // �E�X�e�B�b�N
+//    // 右スティック
 //    report[6] = key_state['1'] ? 0x00 : key_state['2'] ? 0xFF : 0x80;
 //    report[7] = key_state['3'] ? 0x00 : key_state['4'] ? 0xFF : 0x80;
 //
-//    // ���ݎ���
+//    // 現在時刻
 //    absolute_time_t now = get_absolute_time();
 //    bool changed = memcmp(report, prev_report, sizeof(report)) != 0;
 //    bool timeout = absolute_time_diff_us(last_sent_time, now) / 1000 >= resend_interval_ms;
@@ -151,8 +151,8 @@ int main() {
     uint sm = pio_claim_unused_sm(pio, true);
     ws2812_program_init(pio, sm, offset, PIN_LED_DATA, 800000, true);
     gpio_init(PIN_LED_POWER);
-    gpio_set_dir(PIN_LED_POWER, true);   // �o�͂ɐݒ�
-    gpio_put(PIN_LED_POWER, 1);          // HIGH �� ��3.3V�o��
+    gpio_set_dir(PIN_LED_POWER, true);   // 出力に設定
+    gpio_put(PIN_LED_POWER, 1);          // HIGHで約3.3V出力
 
 
     tusb_init();
@@ -167,13 +167,13 @@ int main() {
 		}
 
         //for (int i = 0; i < NUM_LEDS; ++i) {
-        //    uint32_t color = 0xFF000000; // �΁iGRB���j
+        //    uint32_t color = 0xFF000000; // 色（GRB形式）
         //    pio_sm_put_blocking(pio, sm, color);
         //}
         //sleep_ms(500);
-        // UART��M�i�u���b�L���O�܂��͔񓯊��ł��j
+        // UART受信（ブロッキングまたは非同期）
         //uart_read_blocking(uart0, (uint8_t*)&switchReport, sizeof(SwitchReport));
-        // ���|�[�g��M��ɂ��̂܂ܕԂ���
+        // レポート受信後、そのまま返信
         //uart_write_blocking(uart0, (uint8_t*)&switchReport, sizeof(SwitchReport));
         // USB FEATURES : Send/Get USB Features (including Player LEDs on X-Input)
         //switchReport = getSwitchReport();
@@ -193,11 +193,11 @@ int main() {
         nextRuntime = getMicro() + GAMEPAD_POLL_MICRO;
 
 
-        // UART��M����
+        // UART受信処理
         //while (uart_is_readable(uart0)) {
         //    char c = uart_getc(uart0);
-        //    if (islower(c)) key_state[toupper(c)] = true;   // ����
-        //    else if (isupper(c)) key_state[c] = false;       // ����
+        //    if (islower(c)) key_state[toupper(c)] = true;   // 押下
+        //    else if (isupper(c)) key_state[c] = false;       // 離す
         //}
 //
         //send_hid_report();

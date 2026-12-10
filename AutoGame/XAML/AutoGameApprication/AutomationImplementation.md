@@ -1,0 +1,181 @@
+# 自動孵化基盤 実装内容
+
+## 概要
+
+設計書に基づき、Capture、Vision、StateMachine、Controllerを専用スレッドに分離し、`BlockingCollection`で接続する自動化基盤を追加しました。
+
+```text
+Capture Thread
+	↓ BlockingCollection<FramePacket>
+Vision Thread
+	↓ BlockingCollection<VisionResult>
+StateMachine Thread
+	↓ BlockingCollection<IControllerCommand>
+Controller Thread
+	↓
+SwitchController / 8バイトHIDレポート
+```
+
+UIスレッドは自動処理を実行せず、`AutoGameWindow`の状態表示だけを`DispatcherTimer`で更新します。
+
+## Capture保存先
+
+Control画面の「Capture先変更」で保存フォルダーを選択し、「Defaultに戻す」で起動時の既定フォルダー（`Environment.CurrentDirectory`）へ戻せます。現在の保存先は画面上部に表示されます。
+
+スクリーンショットは選択フォルダーの`image`サブフォルダーへ、録画フレームは`frames`サブフォルダーへ保存します。この保存先は`GameSettings.OutputDirectory`として設定ファイルにも保存されます。
+
+## 追加ファイル
+
+- `Automation/AutomationModels.cs`
+  - `GameState`、`GameScreen`、`FramePacket`、`VisionResult`
+  - `SharedGameState`
+  - `IControllerCommand`とボタン・スティック操作コマンド
+- `Automation/CaptureService.cs`
+  - `IFrameSource`
+  - `OpenCvCaptureSource`
+  - Capture専用スレッド
+- `Automation/VisionService.cs`
+  - `IVisionAnalyzer`
+  - `OpenCvVisionAnalyzer`
+  - Vision専用スレッド
+- `Automation/StateMachineService.cs`
+  - 自動孵化の状態遷移と操作判断
+- `Automation/ControllerService.cs`
+  - Controller専用スレッド
+- `Automation/AutomationRuntime.cs`
+  - 4つのサービス、キュー、停止処理の統合
+- `Automation/Simulation.cs`
+  - `SyntheticFrameSource`
+  - `ScriptedVisionAnalyzer`
+- `AutomationImplementation.md`
+  - 本ドキュメント
+
+## SwitchControllerの変更
+
+既存のManual操作は維持しています。
+
+追加したAPIは次のとおりです。
+
+- `SendAutomaticReport`
+- `ReleaseAutomaticInputs`
+- `EnterAutomaticMode`
+- `ExitAutomaticMode`
+
+自動操作でも既存と同じ8バイトのHIDレポートを使用します。送信処理にはロックを使用し、Manual用の20msタイマーが自動操作中のレポートを上書きしないようにしています。
+
+自動操作中はManualタイマーを論理的に無効化し、停止時には必ずニュートラルレポートを送信します。
+
+## 操作コマンド
+
+現在のコマンドは以下です。
+
+- `PressButtonCommand`
+- `MoveStickCommand`
+- `WaitCommand`
+- `ReleaseAllCommand`
+
+コマンドはControllerキューへ追加され、Controller専用スレッドが順番に実行します。ボタン押下やスティック操作の後は、`finally`で入力解除を行います。
+
+## 状態遷移
+
+実装した状態は以下です。
+
+- `GetEggPower`
+- `StartPicnic`
+- `WaitEggGeneration`
+- `SetupParty`
+- `PrepareHatching`
+- `Hatching`
+- `CheckShiny`
+- `RefillEgg`
+- `Stopped`
+- `Completed`
+- `Faulted`
+
+認識結果が不明な状態で操作を進めないようにしています。色違い候補を検出した場合、または認識信頼度がない状態が一定時間続いた場合は`Faulted`へ遷移して自動操作を停止します。
+
+## 画像認識と学習モデル
+
+`IVisionAnalyzer`を差し替えれば、学習モデルを接続できます。
+
+```csharp
+public interface IVisionAnalyzer
+{
+	VisionResult Analyze(FramePacket frame, CancellationToken cancellationToken);
+}
+```
+
+現在の`OpenCvVisionAnalyzer`は、OpenCVで次の基礎特徴量を計算します。
+
+- グレースケール変換
+- 平均輝度
+- Cannyエッジ検出
+- エッジ比率
+- フレーム解像度
+
+ポケモンSVの画面状態や色違いを確定するテンプレート・学習済みモデルはまだ組み込んでいません。確信のない状態を誤ってゲーム状態と判定しないよう、現在は`Unknown`結果を返します。
+
+将来的には、例えばONNX Runtimeを利用した実装を追加します。
+
+```csharp
+public sealed class OnnxVisionAnalyzer : IVisionAnalyzer
+{
+	public VisionResult Analyze(FramePacket frame, CancellationToken cancellationToken)
+	{
+		// ONNXモデルで推論し、VisionResultへ変換する
+		throw new NotImplementedException();
+	}
+}
+```
+
+`AutomationRuntime`生成時に、このAnalyzerを渡せば既存のスレッド構成を変更せずに置き換えられます。
+
+## 実機未接続時の確認
+
+`SyntheticFrameSource`と`ScriptedVisionAnalyzer`を利用できます。
+
+- `SyntheticFrameSource`は黒いOpenCV画像を生成します。
+- `ScriptedVisionAnalyzer`は指定した`VisionResult`を順番に返します。
+- 実際のキャプチャデバイスを必要としません。
+
+Controllerを使用する統合テストでは、COMポートを開くため実機またはシリアルポートのテスト環境が必要です。画像処理と状態機械の単体テストでは、Controllerコマンドをキューから取り出して検証する構成にしてください。
+
+## 実機接続前の確認手順
+
+1. Picoを接続し、Manual操作でCOMポートとHIDレポート形式を確認する。
+2. キャプチャデバイスをManual画面で確認する。
+3. Manualコントローラーを接続する。
+4. Auto画面を開く。
+5. Startを押す。
+6. UI側のキャプチャが停止し、Capture専用スレッドへ切り替わることを確認する。
+7. Status表示とAppLogで各スレッドの状態を確認する。
+8. Endを押し、ニュートラルレポートが送信されることを確認する。
+
+## 現時点の制限事項
+
+- ポケモンSV固有の画面テンプレートは未登録です。
+- 卵数、ピクニック、ボックス、孵化、色違いの認識は、学習モデルまたはゲーム画面用Analyzerの追加が必要です。
+- 状態機械の操作シーケンスは設計骨格であり、実際のゲーム画面での座標・待機時間調整が必要です。
+- Auto開始時は、既存のUIキャプチャを停止して専用Captureへ切り替えます。
+- Auto操作には既存Manualコントローラーの接続が必要です。
+- 認識が不確かな場合は、安全のため操作を停止します。
+
+## 安全設計
+
+- フレームキューと認識結果キューには容量制限を設定しています。
+- 古いフレームを処理できない場合は破棄し、`Mat.Dispose()`を呼び出します。
+- Controller停止時には全入力解除を行います。
+- ManualとAutoの同時送信を防ぎます。
+- 色違い候補を検出した場合は停止します。
+- スレッド終了時にキューを完了し、各リソースを破棄します。
+- 自動処理中の例外はAppLogへ記録します。
+
+## 次の実装候補
+
+1. 実際のゲーム画面からROIを登録する。
+2. 画面種別ごとのテンプレートマッチングを追加する。
+3. 学習用画像を収集し、画面状態分類モデルを作成する。
+4. ONNX Runtime用Analyzerを追加する。
+5. 実機を使わないControllerコマンド検証用のインターフェースを追加する。
+6. 各状態の操作シーケンスをゲーム画面に合わせて調整する。
+7. 色違い検出時に通知音・画面表示・自動停止を追加する。

@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="CodeNavigation.Client/CodeNavigation.Client.csproj" />
+  <Project Path="CodeNavigation/CodeNavigation.csproj" />
+  <Project Path="CodeNavigation.Desktop/CodeNavigation.Desktop.csproj" />
+</Solution>

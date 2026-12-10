@@ -1,0 +1,98 @@
+@using CodeNavigation.Analysis
+@using System.Globalization
+@using System.Text.Encodings.Web
+
+<div class="diagram-scroll">
+    @if (Diagram.Nodes.Count == 0)
+    {
+        <div class="analysis-empty">@EmptyMessage</div>
+    }
+    else
+    {
+        <svg class="project-diagram"
+             role="group"
+             aria-label="@AriaLabel"
+             width="@Diagram.Width"
+             height="@Diagram.Height"
+             viewBox="0 0 @Diagram.Width @Diagram.Height">
+            <defs>
+                <marker id="@_markerId" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+                    <path d="M0,0 L8,4 L0,8 Z" class="diagram-arrowhead" />
+                </marker>
+            </defs>
+            @foreach (var edge in Diagram.Edges)
+            {
+                if (Diagram.NodesById.TryGetValue(edge.SourceId, out var source)
+                    && Diagram.NodesById.TryGetValue(edge.TargetId, out var target))
+                {
+                    <path class="diagram-edge"
+                          d="@GetEdgePath(source, target)"
+                          marker-end="url(#@_markerId)">
+                        <title>@source.Label → @target.Label (@edge.Count 件)</title>
+                    </path>
+                }
+            }
+            @foreach (var node in Diagram.Nodes)
+            {
+                <g class="diagram-node"
+                   role="button"
+                   tabindex="0"
+                   aria-label="@($"{node.Label}, {node.Detail}")"
+                   @key="node.Id"
+                   @onclick="() => OnNodeSelected.InvokeAsync(node)"
+                   @onkeydown="args => OnNodeKeyDown(args, node)">
+                    <title>@node.Label — @node.Detail</title>
+                    <rect x="@node.X" y="@node.Y" width="@NodeWidth" height="@NodeHeight" rx="9" />
+                    @SvgText(node.X + 13, node.Y + 24, "diagram-node-title", node.Label)
+                    @SvgText(node.X + 13, node.Y + 45, "diagram-node-detail", node.Detail)
+                    @SvgText(
+                        node.X + 13,
+                        node.Y + 66,
+                        "diagram-node-count",
+                        node.Symbol is null ? $"{node.FileCount} ファイル" : $"行 {node.Symbol.Line}・関数")
+                </g>
+            }
+        </svg>
+    }
+</div>
+
+@code {
+    private const double NodeWidth = 230;
+    private const double NodeHeight = 82;
+    private readonly string _markerId = $"diagram-arrow-{Guid.NewGuid():N}";
+
+    [Parameter, EditorRequired]
+    public ProjectDiagram Diagram { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public EventCallback<DiagramNode> OnNodeSelected { get; set; }
+
+    [Parameter]
+    public string AriaLabel { get; set; } = "プロジェクト構成図";
+
+    [Parameter]
+    public string EmptyMessage { get; set; } = "表示できる図がありません。";
+
+    private static string GetEdgePath(DiagramNode source, DiagramNode target)
+    {
+        var startX = source.X + NodeWidth;
+        var startY = source.Y + NodeHeight / 2;
+        var endX = target.X;
+        var endY = target.Y + NodeHeight / 2;
+        var controlOffset = (endX - startX) * 0.45;
+        return $"M {startX} {startY} C {startX + controlOffset} {startY}, {endX - controlOffset} {endY}, {endX} {endY}";
+    }
+
+    private static MarkupString SvgText(double x, double y, string className, string value)
+    {
+        var displayValue = value.Length > 34 ? $"{value[..31]}..." : value;
+        var safeValue = HtmlEncoder.Default.Encode(displayValue);
+        return new MarkupString(
+            $"<text class=\"{className}\" x=\"{x.ToString(CultureInfo.InvariantCulture)}\" y=\"{y.ToString(CultureInfo.InvariantCulture)}\">{safeValue}</text>");
+    }
+
+    private Task OnNodeKeyDown(KeyboardEventArgs args, DiagramNode node) =>
+        args.Key is "Enter" or " "
+            ? OnNodeSelected.InvokeAsync(node)
+            : Task.CompletedTask;
+}

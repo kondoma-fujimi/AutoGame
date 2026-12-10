@@ -115,6 +115,11 @@ namespace AutoGameApprication
             AppLog.Write("録画を開始しました。");
         }
 
+        public void StopCaptureForAutomation()
+        {
+            StopCapture();
+        }
+
         private void CaptureTimer_Tick(object? sender, EventArgs e)
         {
             if (_capture is null)

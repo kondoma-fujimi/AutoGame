@@ -1,0 +1,976 @@
+﻿@page "/"
+@rendermode InteractiveServer
+@using CodeNavigation.Analysis
+@using CodeNavigation.Components.Shared
+@using CodeNavigation.Storage
+@using System.IO
+@using System.Text.Json
+@using Microsoft.JSInterop
+@inject IJSRuntime JS
+@inject ProjectStore ProjectStore
+@implements IAsyncDisposable
+
+<PageTitle>CodeNavigation</PageTitle>
+
+<div class="workspace">
+    @if (!string.IsNullOrEmpty(_status))
+    {
+        <div class="status-banner @(_hasError ? "status-error" : "status-info")" role="status">@_status</div>
+    }
+
+    <main class="panels">
+        <aside class="panel explorer-panel">
+            <div class="panel-heading">
+                <div>
+                    <span class="eyebrow">PROJECT</span>
+                    <h2>エクスプローラー</h2>
+                </div>
+                <span class="item-count">@_files.Count</span>
+            </div>
+            <div class="project-actions">
+                <button class="project-action-button" type="button" disabled="@(_rootPath is null)" @onclick="SaveCurrentProject">
+                    このプロジェクトを保存
+                </button>
+                <label class="sr-only" for="saved-project-select">保存済みプロジェクト</label>
+                <select id="saved-project-select"
+                        class="saved-project-select"
+                        value="@_selectedSavedProjectPath"
+                        @onchange="OnSavedProjectChanged">
+                    <option value="">保存済みプロジェクトを選択</option>
+                    @foreach (var project in _savedProjects)
+                    {
+                        <option value="@project.RootPath">@project.Name — @project.RootPath</option>
+                    }
+                </select>
+                <button class="project-action-button" type="button"
+                        disabled="@string.IsNullOrEmpty(_selectedSavedProjectPath)"
+                        @onclick="OpenSavedProjectAsync">
+                    保存済みプロジェクトを開く
+                </button>
+            </div>
+            <label class="search-box">
+                <span aria-hidden="true">⌕</span>
+                <input @bind="_filter" @bind:event="oninput" placeholder="ファイルを検索" aria-label="ファイルを検索" />
+            </label>
+            @if (_rootPath is null)
+            {
+                <div class="empty-explorer">
+                    <span class="empty-icon">▣</span>
+                    <strong>プロジェクトを開く</strong>
+                    <p>ボタンでフォルダーを選ぶか、ウィンドウ内にドロップしてください。</p>
+                </div>
+            }
+            else if (!VisibleFiles.Any())
+            {
+                <div class="empty-explorer">
+                    <strong>一致するファイルがありません</strong>
+                    <p>検索語を変更するか、別のプロジェクトを開いてください。</p>
+                </div>
+            }
+            else
+            {
+                <nav class="file-list" aria-label="プロジェクトファイル">
+                    @foreach (var file in VisibleFiles)
+                    {
+                        var relativePath = Path.GetRelativePath(_rootPath, file);
+                        <button class="file-row @(file == _selectedFile ? "selected" : "")"
+                                @onclick="() => OpenFileAsync(file)"
+                                type="button"
+                                title="@relativePath">
+                            <span class="file-icon">@GetFileIcon(file)</span>
+                            <span class="file-name">@relativePath</span>
+                        </button>
+                    }
+                </nav>
+            }
+            @if (_rootPath is not null)
+            {
+                <div class="root-path" title="@_rootPath">@_rootPath</div>
+            }
+        </aside>
+
+        <section class="panel editor-panel">
+            <div class="view-tabs" role="tablist" aria-label="表示モード">
+                @foreach (var tab in ViewTabs)
+                {
+                    <button class="view-tab @(_activeTab == tab ? "active" : "")"
+                            type="button"
+                            role="tab"
+                            aria-selected="@(_activeTab == tab)"
+                            @onclick="() => SetActiveTab(tab)">
+                        @tab
+                    </button>
+                }
+            </div>
+            @if (_activeTab == "ソース")
+            {
+                @if (_selectedFile is null)
+                {
+                    <div class="canvas-empty">
+                        <div class="empty-graphic"><span></span><span></span><span></span></div>
+                        <h2>コードを見渡す</h2>
+                        <p>プロジェクトを開いて、左の一覧からファイルを選択してください。</p>
+                    </div>
+                }
+                else
+                {
+                    <div class="file-breadcrumb">
+                        <span class="file-icon">@GetFileIcon(_selectedFile)</span>
+                        <span>@Path.GetRelativePath(_rootPath!, _selectedFile)</span>
+                    </div>
+                    @if (_showFileFlow)
+                    {
+                        <div class="flow-view">
+                            <div class="analysis-heading">
+                                <span class="eyebrow">SOURCE FLOW</span>
+                                <h2>ファイル内の呼び出しフロー</h2>
+                                <p>表示ファイルで定義された関数と、解析できた直接の呼び出し先です。</p>
+                            </div>
+                            <DiagramView Diagram="CurrentFlowDiagram"
+                                        OnNodeSelected="OpenDiagramNodeAsync"
+                                        AriaLabel="選択ファイルの関数呼び出しフロー図"
+                                        EmptyMessage="このファイルに解析できる関数がありません。" />
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="code-view">
+                            <pre><code>@for (var index = 0; index < _fileLines.Length; index++)
+                                {
+                                    var lineNumber = index + 1;
+                                    <span class="code-line @(_highlightLine == lineNumber ? "highlight" : "")"><span class="line-number">@lineNumber</span>@_fileLines[index]</span>
+                                }</code></pre>
+                        </div>
+                    }
+                }
+            }
+            else if (_activeTab == "アーキテクチャ")
+            {
+                <div class="analysis-view">
+                    <div class="analysis-heading">
+                        <span class="eyebrow">PROJECT MAP</span>
+                        <h2>アーキテクチャ</h2>
+                        <p>@_files.Count 件のファイルから構成と参照情報を抽出しました。</p>
+                    </div>
+                    @if (_analysis is null)
+                    {
+                        <div class="canvas-empty"><p>フォルダーを開くと解析結果を表示します。</p></div>
+                    }
+                    else
+                    {
+                        <div class="analysis-metrics">
+                            <div><strong>@_analysis.Files.Count</strong><span>ファイル</span></div>
+                            <div><strong>@CallableSymbols.Count</strong><span>関数</span></div>
+                            <div><strong>@ReferenceRows.Count()</strong><span>検出した参照</span></div>
+                        </div>
+                        <h3 class="analysis-section-title">言語・ファイル種別</h3>
+                        <div class="analysis-list">
+                            @foreach (var group in LanguageBreakdown)
+                            {
+                                <button class="analysis-row" type="button" @onclick="() => OpenFileAsync(group.FirstFile.FullPath)">
+                                    <span class="analysis-row-main"><strong>@group.Name</strong><small>@group.Count ファイル</small></span>
+                                    <span class="analysis-row-action">最初のファイルを開く →</span>
+                                </button>
+                            }
+                        </div>
+                        @if (_analysis.Warnings.Count > 0)
+                        {
+                            <div class="analysis-warnings">
+                                @foreach (var warning in _analysis.Warnings.Take(20))
+                                {
+                                    <p>@warning</p>
+                                }
+                            </div>
+                        }
+                        <h3 class="analysis-section-title">フォルダー構成</h3>
+                        <div class="analysis-list">
+                            @foreach (var group in DirectoryBreakdown)
+                            {
+                                <button class="analysis-row" type="button" @onclick="() => OpenFileAsync(group.FirstFile.FullPath)">
+                                    <span class="analysis-row-main"><strong>@group.Name</strong><small>@group.Count ファイル</small></span>
+                                    <span class="analysis-row-action">開く →</span>
+                                </button>
+                            }
+                        </div>
+                        <h3 class="analysis-section-title">検出した参照</h3>
+                        @if (!ReferenceRows.Any())
+                        {
+                            <p class="analysis-empty">ソース内の import / using / include / HTML リンクは見つかりませんでした。</p>
+                        }
+                        else
+                        {
+                            <div class="analysis-list">
+                                @foreach (var reference in ReferenceRows.Take(200))
+                                {
+                                    <button class="analysis-row" type="button" @onclick="() => OpenFileAsync(reference.File.FullPath)">
+                                        <span class="analysis-row-main"><strong>@reference.Target</strong><small>@reference.File.RelativePath</small></span>
+                                        <span class="analysis-row-action">開く →</span>
+                                    </button>
+                                }
+                            </div>
+                        }
+                    }
+                </div>
+            }
+            else if (_activeTab == "機能一覧")
+            {
+                <div class="analysis-view">
+                    <div class="analysis-heading">
+                        <span class="eyebrow">FEATURE INDEX</span>
+                        <h2>機能一覧</h2>
+                        <p>コードの型・関数、Markdown / HTML の見出し、Makefile のターゲットを抽出します。</p>
+                    </div>
+                    <label class="analysis-search">
+                        <span aria-hidden="true">⌕</span>
+                        <input @bind="_analysisFilter" @bind:event="oninput" placeholder="機能を検索" aria-label="機能を検索" />
+                    </label>
+                    @if (!VisibleFeatures.Any())
+                    {
+                        <div class="analysis-empty">表示できる機能項目がありません。対応ファイルを含むフォルダーを開いてください。</div>
+                    }
+                    else
+                    {
+                        <div class="analysis-list">
+                            @foreach (var feature in VisibleFeatures)
+                            {
+                                <button class="analysis-row" type="button" @onclick="() => OpenFeatureAsync(feature)">
+                                    <span class="symbol-kind">@feature.Kind</span>
+                                    <span class="analysis-row-main"><strong>@feature.Title</strong><small>@feature.File.RelativePath:@feature.Line</small></span>
+                                    <span class="analysis-row-action">表示 →</span>
+                                </button>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+            else if (_activeTab == "関数一覧")
+            {
+                <div class="analysis-view">
+                    <div class="analysis-heading">
+                        <span class="eyebrow">FUNCTION INDEX</span>
+                        <h2>関数一覧</h2>
+                        <p>@CallableSymbols.Count 件の関数を検出。選択するとソース位置へ移動します。</p>
+                    </div>
+                    <label class="analysis-search">
+                        <span aria-hidden="true">⌕</span>
+                        <input @bind="_analysisFilter" @bind:event="oninput" placeholder="関数・ファイルを検索" aria-label="関数・ファイルを検索" />
+                    </label>
+                    @if (!VisibleFunctions.Any())
+                    {
+                        <div class="analysis-empty">関数がありません。C / C# / C++ / JavaScript / TypeScript のソースを開いてください。</div>
+                    }
+                    else
+                    {
+                        <div class="analysis-list">
+                            @foreach (var symbol in VisibleFunctions)
+                            {
+                                <button class="analysis-row @(symbol == _selectedSymbol ? "selected" : "")"
+                                        type="button"
+                                        title="@symbol.Signature"
+                                        @onclick="() => OpenSymbolAsync(symbol)">
+                                    <span class="symbol-kind">関数</span>
+                                    <span class="analysis-row-main"><strong>@symbol.Name</strong><small>@symbol.RelativePath:@symbol.Line</small></span>
+                                    <span class="symbol-relations">↓ @symbol.Callers.Count　↑ @symbol.Callees.Count</span>
+                                </button>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+            else if (_activeTab == "起動フロー")
+            {
+                <div class="analysis-view">
+                    <div class="analysis-heading">
+                        <span class="eyebrow">ENTRY POINTS</span>
+                        <h2>起動フロー</h2>
+                        <p>一般的なエントリーポイント名と、解析できた呼び出し先を表示します。</p>
+                    </div>
+                    @if (!StartupSymbols.Any())
+                    {
+                        <div class="analysis-empty">既知のエントリーポイント (main / Main / OnStartup など) は見つかりませんでした。</div>
+                    }
+                    else
+                    {
+                        <div class="analysis-list">
+                            @foreach (var symbol in StartupSymbols)
+                            {
+                                <section class="flow-entry">
+                                    <button class="analysis-row" type="button" @onclick="() => OpenSymbolAsync(symbol)">
+                                        <span class="flow-node">開始</span>
+                                        <span class="analysis-row-main"><strong>@symbol.Name</strong><small>@symbol.RelativePath:@symbol.Line</small></span>
+                                    </button>
+                                    @foreach (var callee in symbol.Callees.Take(20))
+                                    {
+                                        <button class="analysis-row flow-child" type="button" @onclick="() => OpenSymbolAsync(callee)">
+                                            <span class="flow-connector">↳</span>
+                                            <span class="analysis-row-main"><strong>@callee.Name</strong><small>@callee.RelativePath:@callee.Line</small></span>
+                                        </button>
+                                    }
+                                </section>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="canvas-empty"><div class="mode-badge">@_activeTab</div><h2>@_activeTab</h2></div>
+            }
+            <footer class="editor-footer">
+                <span>@(_selectedFile is null ? "ファイル未選択" : Path.GetFileName(_selectedFile))</span>
+                <span>CodeNavigation</span>
+            </footer>
+        </section>
+
+        <aside class="panel details-panel">
+            <div class="panel-heading">
+                <div>
+                    <span class="eyebrow">INSPECTOR</span>
+                    <h2>詳細</h2>
+                </div>
+                <span class="inspector-icon">◫</span>
+            </div>
+            @if (_selectedSymbol is not null)
+            {
+                <div class="detail-section">
+                    <span class="eyebrow">選択中の関数</span>
+                    <h3>@_selectedSymbol.Name</h3>
+                    <p class="detail-path">@_selectedSymbol.Signature</p>
+                    <button class="detail-link" type="button" @onclick="ShowSelectedSymbolSourceAsync">
+                        @_selectedSymbol.RelativePath:@_selectedSymbol.Line のソースを表示
+                    </button>
+                </div>
+                <div class="detail-section relation-section">
+                    <span class="eyebrow">呼び出し元 (@_selectedSymbol.Callers.Count)</span>
+                    @if (_selectedSymbol.Callers.Count == 0)
+                    {
+                        <p class="relation-empty">プロジェクト内に呼び出し元は見つかりません。</p>
+                    }
+                    @foreach (var caller in _selectedSymbol.Callers.Take(100))
+                    {
+                        <button class="relation-link" type="button" @onclick="() => OpenSymbolAsync(caller)">
+                            <strong>@caller.Name</strong><small>@caller.RelativePath:@caller.Line</small>
+                        </button>
+                    }
+                </div>
+                <div class="detail-section relation-section">
+                    <span class="eyebrow">呼び出し先 (@_selectedSymbol.Callees.Count)</span>
+                    @if (_selectedSymbol.Callees.Count == 0)
+                    {
+                        <p class="relation-empty">プロジェクト内で解決できる呼び出し先は見つかりません。</p>
+                    }
+                    <p class="relation-note">プロジェクト内で定義された名前が一致する関数を関連付けています。</p>
+                    @foreach (var callee in _selectedSymbol.Callees.Take(100))
+                    {
+                        <button class="relation-link" type="button" @onclick="() => OpenSymbolAsync(callee)">
+                            <strong>@callee.Name</strong><small>@callee.RelativePath:@callee.Line</small>
+                        </button>
+                    }
+                </div>
+            }
+            else if (_selectedFile is null)
+            {
+                <div class="details-empty">ファイルを選択すると詳細が表示されます。</div>
+            }
+            else
+            {
+                <div class="detail-section">
+                    <span class="eyebrow">選択中のファイル</span>
+                    <h3>@Path.GetFileName(_selectedFile)</h3>
+                    <p class="detail-path">@Path.GetRelativePath(_rootPath!, _selectedFile)</p>
+                    <div class="detail-metric">
+                        <span>サイズ</span>
+                        <strong>@FormatFileSize(_selectedFile)</strong>
+                    </div>
+                    <div class="detail-metric">
+                        <span>種類</span>
+                        <strong>@(_analysis?.Files.FirstOrDefault(file => file.FullPath == _selectedFile)?.Language ?? Path.GetExtension(_selectedFile).TrimStart('.').ToUpperInvariant())</strong>
+                    </div>
+                </div>
+                <div class="detail-section muted-section">
+                    <span class="eyebrow">コード解析</span>
+                    <p>@(_analysis?.Files.FirstOrDefault(file => file.FullPath == _selectedFile)?.Symbols.Count ?? 0) 件の型・関数を検出</p>
+                    @foreach (var symbol in CurrentFileFunctions.Take(20))
+                    {
+                        <button class="relation-link" type="button" @onclick="() => OpenSymbolAsync(symbol)">
+                            <strong>@symbol.Name</strong><small>@symbol.Line 行目</small>
+                        </button>
+                    }
+                </div>
+            }
+            @if (_selectedFile is not null)
+            {
+                <div class="detail-section file-tools">
+                    @if (CanShowFileFlow)
+                    {
+                        <span class="eyebrow">ソース表示</span>
+                        <button class="detail-action" type="button" @onclick="ToggleFileFlow">
+                            @(_showFileFlow ? "ソースコードを表示" : "フロー図を表示")
+                        </button>
+                    }
+                    <label class="eyebrow note-label" for="file-note">ファイルのメモ</label>
+                    <textarea id="file-note"
+                              class="file-note"
+                              @bind="_fileNote"
+                              @bind:event="oninput"
+                              @bind:after="MarkNoteDirty"
+                              placeholder="このファイルについてのメモを入力"></textarea>
+                    <div class="note-actions">
+                        <button class="detail-action" type="button" @onclick="SaveFileNote">メモを保存</button>
+                        <span class="@(_noteDirty ? "note-unsaved" : "note-saved")">@_noteStatus</span>
+                    </div>
+                </div>
+            }
+        </aside>
+    </main>
+</div>
+
+@code {
+    private static readonly string[] ViewTabs = ["アーキテクチャ", "機能一覧", "関数一覧", "起動フロー", "ソース"];
+    private static readonly HashSet<string> IgnoredDirectories = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".git", ".vs", "bin", "obj", "node_modules", "packages"
+    };
+    private const int MaxFiles = 5000;
+    private const long MaxFileSize = 1024 * 1024;
+    private string _filter = string.Empty;
+    private string _analysisFilter = string.Empty;
+    private string? _rootPath;
+    private string? _selectedFile;
+    private string _fileContent = string.Empty;
+    private string[] _fileLines = [];
+    private int? _highlightLine;
+    private AnalyzedSymbol? _selectedSymbol;
+    private ProjectAnalysis? _analysis;
+    private string _activeTab = "ソース";
+    private string _status = string.Empty;
+    private string _fileNote = string.Empty;
+    private string _noteStatus = "保存済み";
+    private string _selectedSavedProjectPath = string.Empty;
+    private bool _hasError;
+    private bool _noteDirty;
+    private bool _showFileFlow;
+    private List<string> _files = [];
+    private List<SavedProject> _savedProjects = [];
+    private DotNetObjectReference<Home>? _dotNetReference;
+
+    private IReadOnlyList<AnalyzedSymbol> CallableSymbols => _analysis?.Symbols
+        .Where(symbol => symbol.Kind == "関数")
+        .OrderBy(symbol => symbol.RelativePath, StringComparer.OrdinalIgnoreCase)
+        .ThenBy(symbol => symbol.Line)
+        .ToList() ?? [];
+
+    private IEnumerable<AnalyzedSymbol> VisibleFunctions => CallableSymbols.Where(symbol =>
+        string.IsNullOrWhiteSpace(_analysisFilter)
+        || symbol.Name.Contains(_analysisFilter, StringComparison.OrdinalIgnoreCase)
+        || symbol.RelativePath.Contains(_analysisFilter, StringComparison.OrdinalIgnoreCase));
+
+    private IEnumerable<ProjectFeature> VisibleFeatures => (_analysis?.Features ?? [])
+        .Where(feature => string.IsNullOrWhiteSpace(_analysisFilter)
+            || feature.Title.Contains(_analysisFilter, StringComparison.OrdinalIgnoreCase)
+            || feature.File.RelativePath.Contains(_analysisFilter, StringComparison.OrdinalIgnoreCase))
+        .OrderBy(feature => feature.File.RelativePath, StringComparer.OrdinalIgnoreCase)
+        .ThenBy(feature => feature.Line);
+
+    private IEnumerable<AnalyzedSymbol> StartupSymbols => CallableSymbols.Where(symbol =>
+        symbol.Name is "main" or "Main" or "WinMain" or "wWinMain" or "OnStartup"
+            or "CreateWebApplication" or "Start" or "start" or "run")
+        .Take(100);
+
+    private IEnumerable<AnalyzedSymbol> CurrentFileFunctions => _analysis is null
+        ? []
+        : _analysis.Symbols
+            .Where(symbol => symbol.Kind == "関数"
+                && string.Equals(symbol.FilePath, _selectedFile, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(symbol => symbol.Line);
+
+    private ProjectDiagram CurrentFlowDiagram => _analysis is null || _selectedFile is null
+        ? ProjectAnalyzer.BuildFunctionDiagram([], string.Empty)
+        : ProjectAnalyzer.BuildFunctionDiagram(_analysis.Symbols, _selectedFile);
+
+    private bool CanShowFileFlow => _selectedFile is not null
+        && _analysis?.Files.FirstOrDefault(file =>
+            string.Equals(file.FullPath, _selectedFile, StringComparison.OrdinalIgnoreCase))?.Language
+            is "C" or "C++" or "C#" or "JavaScript" or "TypeScript" or "Python";
+
+    private IEnumerable<(string Name, int Count, AnalyzedFile FirstFile)> LanguageBreakdown =>
+        (_analysis?.Files ?? [])
+        .GroupBy(file => file.Language)
+        .Select(group => (group.Key, group.Count(), group.First()))
+        .OrderByDescending(group => group.Item2)
+        .ThenBy(group => group.Key, StringComparer.OrdinalIgnoreCase);
+
+    private IEnumerable<(string Name, int Count, AnalyzedFile FirstFile)> DirectoryBreakdown =>
+        (_analysis?.Files ?? [])
+        .GroupBy(file => Path.GetDirectoryName(file.RelativePath) is { Length: > 0 } directory ? directory : "(ルート)")
+        .Select(group => (group.Key, group.Count(), group.First()))
+        .OrderBy(group => group.Key, StringComparer.OrdinalIgnoreCase);
+
+    private IEnumerable<(AnalyzedFile File, string Target)> ReferenceRows => (_analysis?.Files ?? [])
+        .SelectMany(file => file.References.Select(target => (file, target)));
+
+    private IEnumerable<string> VisibleFiles => _files.Where(file =>
+        string.IsNullOrWhiteSpace(_filter)
+        || Path.GetRelativePath(_rootPath!, file).Contains(_filter, StringComparison.OrdinalIgnoreCase));
+
+    protected override void OnInitialized()
+    {
+        RefreshSavedProjects();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        _dotNetReference = DotNetObjectReference.Create(this);
+        await JS.InvokeVoidAsync("codeNavigation.registerCallbacks", _dotNetReference);
+    }
+
+    [JSInvokable]
+    public async Task LoadFolderFromDesktop(string path)
+    {
+        await LoadProjectAsync(path);
+        await InvokeAsync(StateHasChanged);
+    }
+
+    [JSInvokable]
+    public Task ShowDesktopStatus(string message)
+    {
+        SetError(message);
+        return InvokeAsync(StateHasChanged);
+    }
+
+    private async Task LoadProjectAsync(string projectPath)
+    {
+        _hasError = false;
+        if (string.IsNullOrWhiteSpace(projectPath))
+        {
+            SetError("フォルダーを選択してください。");
+            return;
+        }
+
+        try
+        {
+            var root = Path.GetFullPath(projectPath.Trim());
+            if (!Directory.Exists(root))
+            {
+                SetError($"フォルダーが見つかりません: {root}");
+                return;
+            }
+
+            if (_noteDirty && !TrySaveCurrentNote())
+            {
+                return;
+            }
+
+            var files = new List<string>();
+            var pending = new Stack<string>();
+            pending.Push(root);
+            while (pending.Count > 0 && files.Count < MaxFiles)
+            {
+                var directory = pending.Pop();
+                foreach (var file in Directory.EnumerateFiles(directory))
+                {
+                    if (ProjectAnalyzer.IsSupportedFile(file))
+                    {
+                        files.Add(file);
+                        if (files.Count == MaxFiles)
+                        {
+                            break;
+                        }
+                    }
+                }
+
+                if (files.Count == MaxFiles)
+                {
+                    break;
+                }
+
+                foreach (var child in Directory.EnumerateDirectories(directory))
+                {
+                    if (!IgnoredDirectories.Contains(Path.GetFileName(child))
+                        && (File.GetAttributes(child) & FileAttributes.ReparsePoint) == 0)
+                    {
+                        pending.Push(child);
+                    }
+                }
+            }
+
+            _rootPath = root;
+            _files = files.OrderBy(file => Path.GetRelativePath(root, file), StringComparer.OrdinalIgnoreCase).ToList();
+            _analysis = await Task.Run(() => ProjectAnalyzer.Analyze(root, _files));
+            _selectedFile = null;
+            _selectedSymbol = null;
+            _highlightLine = null;
+            _fileNote = string.Empty;
+            _noteStatus = "保存済み";
+            _noteDirty = false;
+            _showFileFlow = false;
+            _fileContent = string.Empty;
+            _fileLines = [];
+            var status = _files.Count == MaxFiles
+                ? $"{_files.Count:N0} 件を表示しています（上限に達しました）。"
+                : $"{_files.Count:N0} 件のファイルを読み込み、{CallableSymbols.Count:N0} 件の関数を解析しました。";
+            if (_files.Count > 0)
+            {
+                await OpenFileAsync(_files[0]);
+            }
+
+            if (!_hasError)
+            {
+                _status = _analysis.Warnings.Count == 0
+                    ? status
+                    : $"{status} {_analysis.Warnings.Count:N0} 件の注意事項があります。";
+            }
+        }
+        catch (UnauthorizedAccessException exception)
+        {
+            SetError($"フォルダーを読み取れません: {exception.Message}");
+        }
+        catch (IOException exception)
+        {
+            SetError($"フォルダーの読み込みに失敗しました: {exception.Message}");
+        }
+        catch (ArgumentException exception)
+        {
+            SetError($"フォルダーのパスが正しくありません: {exception.Message}");
+        }
+        catch (NotSupportedException exception)
+        {
+            SetError($"フォルダーのパスがサポートされていません: {exception.Message}");
+        }
+    }
+
+    private Task OpenFileAsync(string file, bool keepSelection = false)
+    {
+        var fileChanged = !string.Equals(file, _selectedFile, StringComparison.OrdinalIgnoreCase);
+        if (fileChanged && _noteDirty && !TrySaveCurrentNote())
+        {
+            return Task.CompletedTask;
+        }
+
+        try
+        {
+            var fileInfo = new FileInfo(file);
+            if (fileInfo.Length > MaxFileSize)
+            {
+                SetError("1 MB を超えるファイルは表示できません。");
+                return Task.CompletedTask;
+            }
+
+            var content = File.ReadAllText(file);
+            var note = fileChanged ? string.Empty : _fileNote;
+            string? noteError = null;
+            if (fileChanged && _rootPath is not null)
+            {
+                try
+                {
+                    note = ProjectStore.GetNote(_rootPath, Path.GetRelativePath(_rootPath, file));
+                }
+                catch (IOException exception)
+                {
+                    noteError = $"ファイルのメモを読み込めません: {exception.Message}";
+                }
+                catch (UnauthorizedAccessException exception)
+                {
+                    noteError = $"ファイルのメモを読み込めません: {exception.Message}";
+                }
+                catch (JsonException exception)
+                {
+                    noteError = $"保存データを読み込めません: {exception.Message}";
+                }
+                catch (InvalidDataException exception)
+                {
+                    noteError = exception.Message;
+                }
+            }
+
+            _fileContent = content;
+            _fileLines = content.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n')
+                .Select(line => line.TrimEnd('\r'))
+                .ToArray();
+            _selectedFile = file;
+            if (fileChanged)
+            {
+                _fileNote = note;
+                _noteDirty = false;
+                _noteStatus = noteError is null ? "保存済み" : "読み込みに失敗";
+            }
+
+            _activeTab = "ソース";
+            if (fileChanged || !keepSelection)
+            {
+                _showFileFlow = false;
+            }
+
+            if (!keepSelection)
+            {
+                _selectedSymbol = null;
+                _highlightLine = null;
+            }
+
+            if (noteError is null)
+            {
+                _hasError = false;
+                _status = string.Empty;
+            }
+            else
+            {
+                SetError(noteError);
+            }
+        }
+        catch (UnauthorizedAccessException exception)
+        {
+            SetError($"ファイルを読み取れません: {exception.Message}");
+        }
+        catch (IOException exception)
+        {
+            SetError($"ファイルの読み込みに失敗しました: {exception.Message}");
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private void SaveCurrentProject()
+    {
+        if (_rootPath is null)
+        {
+            return;
+        }
+
+        if (_noteDirty && !TrySaveCurrentNote())
+        {
+            return;
+        }
+
+        try
+        {
+            _hasError = false;
+            ProjectStore.SaveProject(_rootPath);
+            _selectedSavedProjectPath = _rootPath;
+            RefreshSavedProjects();
+            if (!_hasError)
+            {
+                _status = "プロジェクトを保存しました。次回は保存済みプロジェクトから開けます。";
+            }
+        }
+        catch (IOException exception)
+        {
+            SetError($"プロジェクトを保存できません: {exception.Message}");
+        }
+        catch (UnauthorizedAccessException exception)
+        {
+            SetError($"プロジェクトを保存できません: {exception.Message}");
+        }
+        catch (JsonException exception)
+        {
+            SetError($"保存データを書き込めません: {exception.Message}");
+        }
+        catch (InvalidDataException exception)
+        {
+            SetError(exception.Message);
+        }
+    }
+
+    private async Task OpenSavedProjectAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_selectedSavedProjectPath))
+        {
+            return;
+        }
+
+        var requestedPath = _selectedSavedProjectPath;
+        await LoadProjectAsync(requestedPath);
+        if (_analysis is null
+            || _rootPath is null
+            || !string.Equals(_rootPath, requestedPath, StringComparison.OrdinalIgnoreCase)
+            || _hasError)
+        {
+            return;
+        }
+
+        try
+        {
+            ProjectStore.SaveProject(_rootPath);
+            RefreshSavedProjects();
+        }
+        catch (IOException exception)
+        {
+            SetError($"プロジェクトを再オープン状態に更新できません: {exception.Message}");
+        }
+        catch (UnauthorizedAccessException exception)
+        {
+            SetError($"プロジェクトを再オープン状態に更新できません: {exception.Message}");
+        }
+        catch (JsonException exception)
+        {
+            SetError($"保存データを書き込めません: {exception.Message}");
+        }
+        catch (InvalidDataException exception)
+        {
+            SetError(exception.Message);
+        }
+    }
+
+    private void OnSavedProjectChanged(ChangeEventArgs args)
+    {
+        _selectedSavedProjectPath = args.Value?.ToString() ?? string.Empty;
+    }
+
+    private void RefreshSavedProjects()
+    {
+        try
+        {
+            _savedProjects = ProjectStore.GetSavedProjects().ToList();
+            if (!_savedProjects.Any(project =>
+                    string.Equals(project.RootPath, _selectedSavedProjectPath, StringComparison.OrdinalIgnoreCase)))
+            {
+                _selectedSavedProjectPath = _savedProjects.FirstOrDefault()?.RootPath ?? string.Empty;
+            }
+        }
+        catch (IOException exception)
+        {
+            SetError($"保存済みプロジェクトを読み込めません: {exception.Message}");
+        }
+        catch (UnauthorizedAccessException exception)
+        {
+            SetError($"保存済みプロジェクトを読み込めません: {exception.Message}");
+        }
+        catch (JsonException exception)
+        {
+            SetError($"保存データを読み込めません: {exception.Message}");
+        }
+        catch (InvalidDataException exception)
+        {
+            SetError(exception.Message);
+        }
+    }
+
+    private void MarkNoteDirty()
+    {
+        _noteDirty = true;
+        _noteStatus = "未保存";
+    }
+
+    private void SaveFileNote()
+    {
+        TrySaveCurrentNote();
+    }
+
+    private bool TrySaveCurrentNote()
+    {
+        if (_rootPath is null || _selectedFile is null || !_noteDirty)
+        {
+            return true;
+        }
+
+        try
+        {
+            ProjectStore.SaveNote(_rootPath, Path.GetRelativePath(_rootPath, _selectedFile), _fileNote);
+            _noteDirty = false;
+            _noteStatus = "保存済み";
+            _hasError = false;
+            _status = string.Empty;
+            return true;
+        }
+        catch (IOException exception)
+        {
+            SetError($"ファイルのメモを保存できません: {exception.Message}");
+        }
+        catch (UnauthorizedAccessException exception)
+        {
+            SetError($"ファイルのメモを保存できません: {exception.Message}");
+        }
+        catch (JsonException exception)
+        {
+            SetError($"保存データを書き込めません: {exception.Message}");
+        }
+        catch (InvalidDataException exception)
+        {
+            SetError(exception.Message);
+        }
+
+        _noteStatus = "保存に失敗";
+        return false;
+    }
+
+    private void ToggleFileFlow()
+    {
+        _showFileFlow = !_showFileFlow;
+    }
+
+    private void SetActiveTab(string tab)
+    {
+        _activeTab = tab;
+    }
+
+    private Task OpenSymbolAsync(AnalyzedSymbol symbol)
+    {
+        _activeTab = "ソース";
+        _showFileFlow = false;
+        _selectedSymbol = symbol;
+        _highlightLine = symbol.Line;
+        return OpenFileAsync(symbol.FilePath, keepSelection: true);
+    }
+
+    private Task ShowSelectedSymbolSourceAsync()
+    {
+        _showFileFlow = false;
+        return OpenFileAsync(_selectedSymbol!.FilePath, keepSelection: true);
+    }
+
+    private Task OpenFeatureAsync(ProjectFeature feature)
+    {
+        _showFileFlow = false;
+        if (feature.Symbol?.Kind == "関数")
+        {
+            return OpenSymbolAsync(feature.Symbol);
+        }
+
+        _activeTab = "ソース";
+        _selectedSymbol = null;
+        _highlightLine = feature.Line;
+        return OpenFileAsync(feature.File.FullPath, keepSelection: true);
+    }
+
+    private Task OpenDiagramNodeAsync(DiagramNode node) =>
+        node.Symbol is null
+            ? OpenFileAsync(node.FilePath)
+            : OpenSymbolAsync(node.Symbol);
+
+    private void SetError(string message)
+    {
+        _status = message;
+        _hasError = true;
+    }
+
+    private static string GetFileIcon(string path) => Path.GetExtension(path).ToLowerInvariant() switch
+    {
+        ".cs" or ".razor" => "C#",
+        ".c" or ".h" => "C",
+        ".cpp" or ".cc" or ".cxx" => "C++",
+        ".js" or ".jsx" or ".mjs" or ".cjs" => "JS",
+        ".ts" or ".tsx" => "TS",
+        ".xaml" or ".xml" => "<>",
+        ".json" => "{}",
+        ".md" => "M",
+        _ when Path.GetFileName(path).Equals("Makefile", StringComparison.OrdinalIgnoreCase)
+            || Path.GetFileName(path).Equals("GNUmakefile", StringComparison.OrdinalIgnoreCase) => "MAKE",
+        _ => "·"
+    };
+
+    private static string FormatFileSize(string path)
+    {
+        var bytes = new FileInfo(path).Length;
+        return bytes < 1024 ? $"{bytes} B" : $"{bytes / 1024d:0.#} KB";
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        _dotNetReference?.Dispose();
+        return ValueTask.CompletedTask;
+    }
+}

@@ -6,12 +6,14 @@ using System.Windows.Threading;
 
 namespace AutoGameApprication
 {
-    internal sealed class SwitchController : IDisposable
+    public sealed class SwitchController : IDisposable
     {
         private const int HatNone = 0x08;
         private readonly SerialPort _serialPort;
         private readonly string _portName;
+        private readonly object _sendLock = new();
         private byte[]? _lastLoggedReport;
+        private bool _automaticMode;
         private readonly DispatcherTimer _timer = new()
         {
             Interval = TimeSpan.FromMilliseconds(20)
@@ -54,11 +56,14 @@ namespace AutoGameApprication
 
         private void SendReport(object? sender, EventArgs e)
         {
-            byte[] report;
             try
             {
-                report = BuildReport();
-                _serialPort.Write(report, 0, report.Length);
+                if (_automaticMode)
+                {
+                    return;
+                }
+
+                SendReport(BuildManualReport());
             }
             catch (Exception exception)
             {
@@ -69,14 +74,57 @@ namespace AutoGameApprication
                 return;
             }
 
-            if (_lastLoggedReport is null || !_lastLoggedReport.SequenceEqual(report))
+        }
+
+        public void SendAutomaticReport(ushort buttons, byte hat = HatNone, byte leftX = 0x80,
+            byte leftY = 0x80, byte rightX = 0x80, byte rightY = 0x80)
+        {
+            byte[] report = BuildReport(buttons, hat, leftX, leftY, rightX, rightY);
+            SendReport(report);
+        }
+
+        public void EnterAutomaticMode()
+        {
+            lock (_sendLock)
             {
-                AppLog.Write($"Manualコントローラー信号 ({_portName}): {Convert.ToHexString(report)}");
-                _lastLoggedReport = report;
+                _automaticMode = true;
+                SendReport(BuildReport(0, HatNone, 0x80, 0x80, 0x80, 0x80));
             }
         }
 
-        private static byte[] BuildReport()
+        public void ExitAutomaticMode()
+        {
+            lock (_sendLock)
+            {
+                SendReport(BuildReport(0, HatNone, 0x80, 0x80, 0x80, 0x80));
+                _automaticMode = false;
+            }
+        }
+
+        public void ReleaseAutomaticInputs()
+        {
+            SendAutomaticReport(0);
+        }
+
+        private void SendReport(byte[] report)
+        {
+            lock (_sendLock)
+            {
+                if (!_serialPort.IsOpen)
+                {
+                    throw new InvalidOperationException($"{_portName}ポートが開かれていません。");
+                }
+
+                _serialPort.Write(report, 0, report.Length);
+                if (_lastLoggedReport is null || !_lastLoggedReport.SequenceEqual(report))
+                {
+                    AppLog.Write($"コントローラー信号 ({_portName}): {Convert.ToHexString(report)}");
+                    _lastLoggedReport = report;
+                }
+            }
+        }
+
+        private static byte[] BuildManualReport()
         {
             ushort buttons = 0;
             AddButton(ref buttons, "H", 1 << 2);
@@ -105,6 +153,11 @@ namespace AutoGameApprication
                 : IsKeyPressed(0xBA) && IsKeyPressed(0x10) ? (byte)0xFF
                 : (byte)0x80;
 
+            return BuildReport(buttons, hat, leftX, leftY, rightX, rightY);
+        }
+
+        private static byte[] BuildReport(ushort buttons, byte hat, byte leftX, byte leftY, byte rightX, byte rightY)
+        {
             byte[] report = new byte[8];
             BinaryPrimitives.WriteUInt16LittleEndian(report, buttons);
             report[2] = hat;

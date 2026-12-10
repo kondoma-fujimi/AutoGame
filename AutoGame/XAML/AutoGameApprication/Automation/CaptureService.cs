@@ -1,0 +1,126 @@
+using System.Collections.Concurrent;
+using OpenCvSharp;
+
+namespace AutoGameApprication.Automation;
+
+public interface IFrameSource : IDisposable
+{
+    bool IsOpened { get; }
+    bool TryRead(out Mat? frame);
+}
+
+public sealed class OpenCvCaptureSource : IFrameSource
+{
+    private readonly VideoCapture _capture;
+
+    public OpenCvCaptureSource(int deviceIndex, int width = 1920, int height = 1080)
+    {
+        _capture = new VideoCapture(deviceIndex, VideoCaptureAPIs.DSHOW);
+        if (!_capture.IsOpened())
+        {
+            _capture.Dispose();
+            throw new InvalidOperationException($"キャプチャデバイス番号{deviceIndex}を開けませんでした。");
+        }
+
+        _capture.Set(VideoCaptureProperties.FrameWidth, width);
+        _capture.Set(VideoCaptureProperties.FrameHeight, height);
+    }
+
+    public bool IsOpened => _capture.IsOpened();
+
+    public bool TryRead(out Mat? frame)
+    {
+        var candidate = new Mat();
+        if (!_capture.Read(candidate) || candidate.Empty())
+        {
+            candidate.Dispose();
+            frame = null;
+            return false;
+        }
+
+        frame = candidate;
+        return true;
+    }
+
+    public void Dispose()
+    {
+        _capture.Release();
+        _capture.Dispose();
+    }
+}
+
+public sealed class CaptureService : IDisposable
+{
+    private readonly IFrameSource _source;
+    private readonly BlockingCollection<FramePacket> _output;
+    private readonly TimeSpan _interval;
+    private readonly CancellationTokenSource _stop = new();
+    private Thread? _thread;
+
+    public CaptureService(IFrameSource source, BlockingCollection<FramePacket> output, TimeSpan? interval = null)
+    {
+        _source = source;
+        _output = output;
+        _interval = interval ?? TimeSpan.FromMilliseconds(33);
+    }
+
+    public void Start()
+    {
+        if (_thread is not null)
+        {
+            throw new InvalidOperationException("CaptureServiceは既に開始されています。");
+        }
+
+        _thread = new Thread(Run)
+        {
+            IsBackground = true,
+            Name = "AutoGame-Capture"
+        };
+        _thread.Start();
+    }
+
+    private void Run()
+    {
+        try
+        {
+            while (!_stop.IsCancellationRequested && _source.IsOpened)
+            {
+                if (_source.TryRead(out Mat? frame) && frame is not null)
+                {
+                    var packet = new FramePacket(frame, DateTimeOffset.UtcNow);
+                    if (!_output.TryAdd(packet))
+                    {
+                        packet.Dispose();
+                    }
+                }
+
+                _stop.Token.WaitHandle.WaitOne(_interval);
+            }
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            AppLog.Write($"Captureスレッドエラー: {exception.Message}");
+        }
+        finally
+        {
+            _output.CompleteAdding();
+        }
+    }
+
+    public void Dispose()
+    {
+        _stop.Cancel();
+        if (_thread is not null && _thread != Thread.CurrentThread)
+        {
+            _thread.Join(TimeSpan.FromSeconds(2));
+        }
+
+        while (_output.TryTake(out FramePacket? packet))
+        {
+            packet.Dispose();
+        }
+
+        _source.Dispose();
+        _stop.Dispose();
+    }
+}
