@@ -1,0 +1,297 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="930" height="718" viewBox="0 0 930 718">
+<style>
+  text { font-family: "Meiryo", "Yu Gothic", "Hiragino Sans", "Noto Sans CJK JP", sans-serif; }
+  .key { fill: #f4f4f5; stroke: #b9bbc6; stroke-width: 1.5; }
+  .kl { fill: #80838d; text-anchor: middle; }
+  .kk { font-weight: bold; }
+  .ic { text-anchor: middle; font-weight: bold; }
+  .h1 { font-size: 24px; font-weight: bold; fill: #1c2024; }
+  .h2 { font-size: 16px; font-weight: bold; fill: #1c2024; }
+  .lt { font-size: 14px; fill: #1c2024; }
+  .lk { font-size: 15px; font-weight: bold; fill: #1c2024; font-family: Consolas, "Courier New", monospace; }
+  .nt { font-size: 12px; fill: #60646c; }
+</style>
+<rect width="930" height="718" fill="#ffffff"/>
+<text x="30" y="45" class="h1">Switchコントローラー キー割り当て図（キーボード操作）</text>
+<text x="30" y="70" class="nt" style="font-size:13px">色付きのキーを押すと、そのキー上に描かれた Switch コントローラーのボタンが入力されます。</text>
+<rect x="18" y="78" width="888" height="308" rx="12" fill="#e8e8ec"/>
+<rect x="30" y="90" width="52" height="52" rx="6" class="key"/>
+<text x="56.0" y="121.0" class="kl" font-size="12">半/全</text>
+<rect x="88" y="90" width="52" height="52" rx="6" class="key"/>
+<text x="114.0" y="121.0" class="kl" font-size="16">1</text>
+<rect x="146" y="90" width="52" height="52" rx="6" fill="#f76b15" fill-opacity="0.16" stroke="#f76b15" stroke-width="2.5"/>
+<text x="152" y="105" class="kk" font-size="13" fill="#222">2</text>
+<path d="M170.0,102.0 h12 v11 h11 v12 h-11 v11 h-12 v-11 h-11 v-12 h11 z" fill="#2b2b2b" stroke="#2b2b2b" stroke-width="1"/>
+<polygon points="176.0,135.0 172.0,127.5 180.0,127.5" fill="#f76b15"/>
+<rect x="204" y="90" width="52" height="52" rx="6" class="key"/>
+<text x="230.0" y="121.0" class="kl" font-size="16">3</text>
+<rect x="262" y="90" width="52" height="52" rx="6" fill="#f76b15" fill-opacity="0.16" stroke="#f76b15" stroke-width="2.5"/>
+<text x="268" y="105" class="kk" font-size="13" fill="#222">4</text>
+<path d="M286.0,102.0 h12 v11 h11 v12 h-11 v11 h-12 v-11 h-11 v-12 h11 z" fill="#2b2b2b" stroke="#2b2b2b" stroke-width="1"/>
+<polygon points="276.0,119.0 283.5,115.0 283.5,123.0" fill="#f76b15"/>
+<rect x="320" y="90" width="52" height="52" rx="6" class="key"/>
+<text x="346.0" y="121.0" class="kl" font-size="16">5</text>
+<rect x="378" y="90" width="52" height="52" rx="6" fill="#f76b15" fill-opacity="0.16" stroke="#f76b15" stroke-width="2.5"/>
+<text x="384" y="105" class="kk" font-size="13" fill="#222">6</text>
+<path d="M402.0,102.0 h12 v11 h11 v12 h-11 v11 h-12 v-11 h-11 v-12 h11 z" fill="#2b2b2b" stroke="#2b2b2b" stroke-width="1"/>
+<polygon points="424.0,119.0 416.5,115.0 416.5,123.0" fill="#f76b15"/>
+<rect x="436" y="90" width="52" height="52" rx="6" class="key"/>
+<text x="462.0" y="121.0" class="kl" font-size="16">7</text>
+<rect x="494" y="90" width="52" height="52" rx="6" fill="#f76b15" fill-opacity="0.16" stroke="#f76b15" stroke-width="2.5"/>
+<text x="500" y="105" class="kk" font-size="13" fill="#222">8</text>
+<path d="M518.0,102.0 h12 v11 h11 v12 h-11 v11 h-12 v-11 h-11 v-12 h11 z" fill="#2b2b2b" stroke="#2b2b2b" stroke-width="1"/>
+<polygon points="524.0,103.0 520.0,110.5 528.0,110.5" fill="#f76b15"/>
+<rect x="552" y="90" width="52" height="52" rx="6" class="key"/>
+<text x="578.0" y="121.0" class="kl" font-size="16">9</text>
+<rect x="610" y="90" width="52" height="52" rx="6" class="key"/>
+<text x="636.0" y="121.0" class="kl" font-size="16">0</text>
+<rect x="668" y="90" width="52" height="52" rx="6" class="key"/>
+<text x="694.0" y="121.0" class="kl" font-size="16">-</text>
+<rect x="726" y="90" width="52" height="52" rx="6" class="key"/>
+<text x="752.0" y="121.0" class="kl" font-size="16">^</text>
+<rect x="784" y="90" width="52" height="52" rx="6" class="key"/>
+<text x="810.0" y="121.0" class="kl" font-size="16">¥</text>
+<rect x="842" y="90" width="52" height="52" rx="6" class="key"/>
+<text x="868.0" y="121.0" class="kl" font-size="12">BS</text>
+<rect x="30" y="148" width="81.0" height="52" rx="6" class="key"/>
+<text x="70.5" y="179.0" class="kl" font-size="12">Tab</text>
+<rect x="117.0" y="148" width="52" height="52" rx="6" class="key"/>
+<text x="143.0" y="179.0" class="kl" font-size="16">Q</text>
+<rect x="175.0" y="148" width="52" height="52" rx="6" fill="#12a594" fill-opacity="0.16" stroke="#12a594" stroke-width="2.5"/>
+<text x="181.0" y="163" class="kk" font-size="13" fill="#222">W</text>
+<circle cx="205.0" cy="177.0" r="15" fill="#2b2b2b" stroke="#12a594" stroke-width="2.5"/>
+<circle cx="205.0" cy="177.0" r="8" fill="#555"/>
+<text x="205.0" y="181.0" class="ic" font-size="11" fill="#fff">L</text>
+<polygon points="205.0,150.5 200.6,158.8 209.4,158.8" fill="#12a594"/>
+<rect x="233.0" y="148" width="52" height="52" rx="6" class="key"/>
+<text x="259.0" y="179.0" class="kl" font-size="16">E</text>
+<rect x="291.0" y="148" width="52" height="52" rx="6" fill="#6e56cf" fill-opacity="0.16" stroke="#6e56cf" stroke-width="2.5"/>
+<text x="297.0" y="163" class="kk" font-size="13" fill="#222">R</text>
+<circle cx="321.0" cy="177.0" r="12" fill="#2b2b2b" stroke="#6e56cf" stroke-width="2.5"/>
+<text x="321.0" y="184.0" class="ic" font-size="20" fill="#fff">−</text>
+<rect x="349.0" y="148" width="52" height="52" rx="6" fill="#6e56cf" fill-opacity="0.16" stroke="#6e56cf" stroke-width="2.5"/>
+<text x="355.0" y="163" class="kk" font-size="13" fill="#222">T</text>
+<circle cx="379.0" cy="177.0" r="12" fill="#2b2b2b" stroke="#6e56cf" stroke-width="2.5"/>
+<text x="379.0" y="184.0" class="ic" font-size="20" fill="#fff">+</text>
+<rect x="407.0" y="148" width="52" height="52" rx="6" fill="#3e63dd" fill-opacity="0.16" stroke="#3e63dd" stroke-width="2.5"/>
+<text x="413.0" y="163" class="kk" font-size="13" fill="#222">Y</text>
+<path d="M423.0,187.0 v-12 q0,-8 8,-8 h12 q8,0 8,8 v12 z" fill="#2b2b2b" stroke="#3e63dd" stroke-width="2.5"/>
+<text x="437.0" y="184.0" class="ic" font-size="14" fill="#fff">L</text>
+<rect x="465.0" y="148" width="52" height="52" rx="6" fill="#3e63dd" fill-opacity="0.16" stroke="#3e63dd" stroke-width="2.5"/>
+<text x="471.0" y="163" class="kk" font-size="13" fill="#222">U</text>
+<path d="M481.0,187.0 v-12 q0,-8 8,-8 h12 q8,0 8,8 v12 z" fill="#2b2b2b" stroke="#3e63dd" stroke-width="2.5"/>
+<text x="495.0" y="184.0" class="ic" font-size="14" fill="#fff">R</text>
+<rect x="523.0" y="148" width="52" height="52" rx="6" fill="#3e63dd" fill-opacity="0.16" stroke="#3e63dd" stroke-width="2.5"/>
+<text x="529.0" y="163" class="kk" font-size="13" fill="#222">I</text>
+<path d="M536.0,187.0 v-12 q0,-8 8,-8 h18 q8,0 8,8 v12 z" fill="#2b2b2b" stroke="#3e63dd" stroke-width="2.5"/>
+<text x="553.0" y="184.0" class="ic" font-size="14" fill="#fff">ZL</text>
+<rect x="581.0" y="148" width="52" height="52" rx="6" fill="#3e63dd" fill-opacity="0.16" stroke="#3e63dd" stroke-width="2.5"/>
+<text x="587.0" y="163" class="kk" font-size="13" fill="#222">O</text>
+<path d="M594.0,187.0 v-12 q0,-8 8,-8 h18 q8,0 8,8 v12 z" fill="#2b2b2b" stroke="#3e63dd" stroke-width="2.5"/>
+<text x="611.0" y="184.0" class="ic" font-size="14" fill="#fff">ZR</text>
+<rect x="639.0" y="148" width="52" height="52" rx="6" class="key"/>
+<text x="665.0" y="179.0" class="kl" font-size="16">P</text>
+<rect x="697.0" y="148" width="52" height="52" rx="6" fill="#0090ff" fill-opacity="0.16" stroke="#0090ff" stroke-width="2.5"/>
+<text x="703.0" y="163" class="kk" font-size="13" fill="#222">@</text>
+<circle cx="727.0" cy="177.0" r="15" fill="#2b2b2b" stroke="#0090ff" stroke-width="2.5"/>
+<circle cx="727.0" cy="177.0" r="8" fill="#555"/>
+<text x="727.0" y="181.0" class="ic" font-size="11" fill="#fff">R</text>
+<polygon points="727.0,150.5 722.6,158.8 731.4,158.8" fill="#0090ff"/>
+<rect x="755.0" y="148" width="52" height="52" rx="6" class="key"/>
+<text x="781.0" y="179.0" class="kl" font-size="16">[</text>
+<path d="M813.0,148 h81.0 v110 h-66.5 v-58 h-14.5 z" class="key"/>
+<text x="853.5" y="179.0" class="kl" font-size="13">Enter</text>
+<rect x="30" y="206" width="95.5" height="52" rx="6" class="key"/>
+<text x="77.75" y="237.0" class="kl" font-size="12">Caps</text>
+<rect x="131.5" y="206" width="52" height="52" rx="6" fill="#12a594" fill-opacity="0.16" stroke="#12a594" stroke-width="2.5"/>
+<text x="137.5" y="221" class="kk" font-size="13" fill="#222">A</text>
+<circle cx="161.5" cy="235.0" r="15" fill="#2b2b2b" stroke="#12a594" stroke-width="2.5"/>
+<circle cx="161.5" cy="235.0" r="8" fill="#555"/>
+<text x="161.5" y="239.0" class="ic" font-size="11" fill="#fff">L</text>
+<polygon points="135.0,235.0 143.2,230.6 143.2,239.4" fill="#12a594"/>
+<rect x="189.5" y="206" width="52" height="52" rx="6" fill="#12a594" fill-opacity="0.16" stroke="#12a594" stroke-width="2.5"/>
+<text x="195.5" y="221" class="kk" font-size="13" fill="#222">S</text>
+<circle cx="219.5" cy="235.0" r="15" fill="#2b2b2b" stroke="#12a594" stroke-width="2.5"/>
+<circle cx="219.5" cy="235.0" r="8" fill="#555"/>
+<text x="219.5" y="239.0" class="ic" font-size="11" fill="#fff">L</text>
+<polygon points="219.5,261.5 215.1,253.2 223.9,253.2" fill="#12a594"/>
+<rect x="247.5" y="206" width="52" height="52" rx="6" fill="#12a594" fill-opacity="0.16" stroke="#12a594" stroke-width="2.5"/>
+<text x="253.5" y="221" class="kk" font-size="13" fill="#222">D</text>
+<circle cx="277.5" cy="235.0" r="15" fill="#2b2b2b" stroke="#12a594" stroke-width="2.5"/>
+<circle cx="277.5" cy="235.0" r="8" fill="#555"/>
+<text x="277.5" y="239.0" class="ic" font-size="11" fill="#fff">L</text>
+<polygon points="304.0,235.0 295.8,230.6 295.8,239.4" fill="#12a594"/>
+<rect x="305.5" y="206" width="52" height="52" rx="6" fill="#6e56cf" fill-opacity="0.16" stroke="#6e56cf" stroke-width="2.5"/>
+<text x="311.5" y="221" class="kk" font-size="13" fill="#222">F</text>
+<circle cx="335.5" cy="235.0" r="15" fill="#2b2b2b" stroke="#6e56cf" stroke-width="2.5"/>
+<path d="M327.5,235.0 L335.5,227.0 L343.5,235.0 M330.0,232.5 v9 h11 v-9" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/>
+<rect x="363.5" y="206" width="52" height="52" rx="6" fill="#6e56cf" fill-opacity="0.16" stroke="#6e56cf" stroke-width="2.5"/>
+<text x="369.5" y="221" class="kk" font-size="13" fill="#222">G</text>
+<rect x="379.5" y="221.0" width="28" height="28" rx="4" fill="#2b2b2b" stroke="#6e56cf" stroke-width="2.5"/>
+<circle cx="393.5" cy="235.0" r="7" fill="none" stroke="#fff" stroke-width="2.2"/>
+<rect x="421.5" y="206" width="52" height="52" rx="6" fill="#e5484d" fill-opacity="0.16" stroke="#e5484d" stroke-width="2.5"/>
+<text x="427.5" y="221" class="kk" font-size="13" fill="#222">H</text>
+<circle cx="451.5" cy="235.0" r="15" fill="#2b2b2b" stroke="#e5484d" stroke-width="2.5"/>
+<text x="451.5" y="241.0" class="ic" font-size="17" fill="#fff">A</text>
+<rect x="479.5" y="206" width="52" height="52" rx="6" fill="#e5484d" fill-opacity="0.16" stroke="#e5484d" stroke-width="2.5"/>
+<text x="485.5" y="221" class="kk" font-size="13" fill="#222">J</text>
+<circle cx="509.5" cy="235.0" r="15" fill="#2b2b2b" stroke="#e5484d" stroke-width="2.5"/>
+<text x="509.5" y="241.0" class="ic" font-size="17" fill="#fff">B</text>
+<rect x="537.5" y="206" width="52" height="52" rx="6" fill="#e5484d" fill-opacity="0.16" stroke="#e5484d" stroke-width="2.5"/>
+<text x="543.5" y="221" class="kk" font-size="13" fill="#222">K</text>
+<circle cx="567.5" cy="235.0" r="15" fill="#2b2b2b" stroke="#e5484d" stroke-width="2.5"/>
+<text x="567.5" y="241.0" class="ic" font-size="17" fill="#fff">X</text>
+<rect x="595.5" y="206" width="52" height="52" rx="6" fill="#e5484d" fill-opacity="0.16" stroke="#e5484d" stroke-width="2.5"/>
+<text x="601.5" y="221" class="kk" font-size="13" fill="#222">L</text>
+<circle cx="625.5" cy="235.0" r="15" fill="#2b2b2b" stroke="#e5484d" stroke-width="2.5"/>
+<text x="625.5" y="241.0" class="ic" font-size="17" fill="#fff">Y</text>
+<rect x="653.5" y="206" width="52" height="52" rx="6" fill="#0090ff" fill-opacity="0.16" stroke="#0090ff" stroke-width="2.5"/>
+<text x="659.5" y="221" class="kk" font-size="13" fill="#222">;</text>
+<circle cx="683.5" cy="235.0" r="15" fill="#2b2b2b" stroke="#0090ff" stroke-width="2.5"/>
+<circle cx="683.5" cy="235.0" r="8" fill="#555"/>
+<text x="683.5" y="239.0" class="ic" font-size="11" fill="#fff">R</text>
+<polygon points="657.0,235.0 665.2,230.6 665.2,239.4" fill="#0090ff"/>
+<rect x="711.5" y="206" width="52" height="52" rx="6" fill="#0090ff" fill-opacity="0.16" stroke="#0090ff" stroke-width="2.5"/>
+<text x="717.5" y="221" class="kk" font-size="13" fill="#222">:</text>
+<circle cx="741.5" cy="235.0" r="15" fill="#2b2b2b" stroke="#0090ff" stroke-width="2.5"/>
+<circle cx="741.5" cy="235.0" r="8" fill="#555"/>
+<text x="741.5" y="239.0" class="ic" font-size="11" fill="#fff">R</text>
+<polygon points="741.5,261.5 737.1,253.2 745.9,253.2" fill="#0090ff"/>
+<rect x="769.5" y="206" width="52" height="52" rx="6" fill="#0090ff" fill-opacity="0.16" stroke="#0090ff" stroke-width="2.5"/>
+<text x="775.5" y="221" class="kk" font-size="13" fill="#222">]</text>
+<circle cx="799.5" cy="235.0" r="15" fill="#2b2b2b" stroke="#0090ff" stroke-width="2.5"/>
+<circle cx="799.5" cy="235.0" r="8" fill="#555"/>
+<text x="799.5" y="239.0" class="ic" font-size="11" fill="#fff">R</text>
+<polygon points="826.0,235.0 817.8,230.6 817.8,239.4" fill="#0090ff"/>
+<rect x="30" y="264" width="124.5" height="52" rx="6" class="key"/>
+<text x="92.25" y="295.0" class="kl" font-size="12">Shift</text>
+<rect x="160.5" y="264" width="52" height="52" rx="6" class="key"/>
+<text x="186.5" y="295.0" class="kl" font-size="16">Z</text>
+<rect x="218.5" y="264" width="52" height="52" rx="6" class="key"/>
+<text x="244.5" y="295.0" class="kl" font-size="16">X</text>
+<rect x="276.5" y="264" width="52" height="52" rx="6" class="key"/>
+<text x="302.5" y="295.0" class="kl" font-size="16">C</text>
+<rect x="334.5" y="264" width="52" height="52" rx="6" class="key"/>
+<text x="360.5" y="295.0" class="kl" font-size="16">V</text>
+<rect x="392.5" y="264" width="52" height="52" rx="6" class="key"/>
+<text x="418.5" y="295.0" class="kl" font-size="16">B</text>
+<rect x="450.5" y="264" width="52" height="52" rx="6" class="key"/>
+<text x="476.5" y="295.0" class="kl" font-size="16">N</text>
+<rect x="508.5" y="264" width="52" height="52" rx="6" class="key"/>
+<text x="534.5" y="295.0" class="kl" font-size="16">M</text>
+<rect x="566.5" y="264" width="52" height="52" rx="6" class="key"/>
+<text x="592.5" y="295.0" class="kl" font-size="16">,</text>
+<rect x="624.5" y="264" width="52" height="52" rx="6" class="key"/>
+<text x="650.5" y="295.0" class="kl" font-size="16">.</text>
+<rect x="682.5" y="264" width="52" height="52" rx="6" class="key"/>
+<text x="708.5" y="295.0" class="kl" font-size="16">/</text>
+<rect x="740.5" y="264" width="52" height="52" rx="6" class="key"/>
+<text x="766.5" y="295.0" class="kl" font-size="16">\</text>
+<rect x="798.5" y="264" width="95.5" height="52" rx="6" class="key"/>
+<text x="846.25" y="295.0" class="kl" font-size="12">Shift</text>
+<rect x="30" y="322" width="66.5" height="52" rx="6" class="key"/>
+<text x="63.25" y="353.0" class="kl" font-size="12">Ctrl</text>
+<rect x="102.5" y="322" width="66.5" height="52" rx="6" class="key"/>
+<text x="135.75" y="353.0" class="kl" font-size="12">Win</text>
+<rect x="175.0" y="322" width="66.5" height="52" rx="6" class="key"/>
+<text x="208.25" y="353.0" class="kl" font-size="12">Alt</text>
+<rect x="247.5" y="322" width="66.5" height="52" rx="6" class="key"/>
+<text x="280.75" y="353.0" class="kl" font-size="12">無変換</text>
+<rect x="320.0" y="322" width="255.0" height="52" rx="6" class="key"/>
+<text x="447.5" y="353.0" class="kl" font-size="12">Space</text>
+<rect x="581.0" y="322" width="66.5" height="52" rx="6" class="key"/>
+<text x="614.25" y="353.0" class="kl" font-size="12">変換</text>
+<rect x="653.5" y="322" width="66.5" height="52" rx="6" class="key"/>
+<text x="686.75" y="353.0" class="kl" font-size="12">かな</text>
+<rect x="726.0" y="322" width="66.5" height="52" rx="6" class="key"/>
+<text x="759.25" y="353.0" class="kl" font-size="12">Alt</text>
+<rect x="798.5" y="322" width="81.0" height="52" rx="6" class="key"/>
+<text x="839.0" y="353.0" class="kl" font-size="12">Ctrl</text>
+<text x="30" y="420" class="h2">凡例（Switchのボタン と 割り当てキー）</text>
+<circle cx="56.0" cy="460" r="15" fill="#2b2b2b" stroke="#e5484d" stroke-width="2.5"/>
+<text x="56.0" y="466" class="ic" font-size="17" fill="#fff">A</text>
+<text x="86.0" y="465" class="lt">A ボタン</text>
+<rect x="186.0" y="447" width="24" height="26" rx="5" fill="#f4f4f5" stroke="#b9bbc6"/>
+<text x="194.0" y="465" class="lk">H</text>
+<circle cx="273.5" cy="460" r="15" fill="#2b2b2b" stroke="#e5484d" stroke-width="2.5"/>
+<text x="273.5" y="466" class="ic" font-size="17" fill="#fff">B</text>
+<text x="303.5" y="465" class="lt">B ボタン</text>
+<rect x="403.5" y="447" width="24" height="26" rx="5" fill="#f4f4f5" stroke="#b9bbc6"/>
+<text x="411.5" y="465" class="lk">J</text>
+<circle cx="491.0" cy="460" r="15" fill="#2b2b2b" stroke="#e5484d" stroke-width="2.5"/>
+<text x="491.0" y="466" class="ic" font-size="17" fill="#fff">X</text>
+<text x="521.0" y="465" class="lt">X ボタン</text>
+<rect x="621.0" y="447" width="24" height="26" rx="5" fill="#f4f4f5" stroke="#b9bbc6"/>
+<text x="629.0" y="465" class="lk">K</text>
+<circle cx="708.5" cy="460" r="15" fill="#2b2b2b" stroke="#e5484d" stroke-width="2.5"/>
+<text x="708.5" y="466" class="ic" font-size="17" fill="#fff">Y</text>
+<text x="738.5" y="465" class="lt">Y ボタン</text>
+<rect x="838.5" y="447" width="24" height="26" rx="5" fill="#f4f4f5" stroke="#b9bbc6"/>
+<text x="846.5" y="465" class="lk">L</text>
+<path d="M42.0,522 v-12 q0,-8 8,-8 h12 q8,0 8,8 v12 z" fill="#2b2b2b" stroke="#3e63dd" stroke-width="2.5"/>
+<text x="56.0" y="519" class="ic" font-size="14" fill="#fff">L</text>
+<text x="86.0" y="517" class="lt">L ボタン</text>
+<rect x="186.0" y="499" width="24" height="26" rx="5" fill="#f4f4f5" stroke="#b9bbc6"/>
+<text x="194.0" y="517" class="lk">Y</text>
+<path d="M259.5,522 v-12 q0,-8 8,-8 h12 q8,0 8,8 v12 z" fill="#2b2b2b" stroke="#3e63dd" stroke-width="2.5"/>
+<text x="273.5" y="519" class="ic" font-size="14" fill="#fff">R</text>
+<text x="303.5" y="517" class="lt">R ボタン</text>
+<rect x="403.5" y="499" width="24" height="26" rx="5" fill="#f4f4f5" stroke="#b9bbc6"/>
+<text x="411.5" y="517" class="lk">U</text>
+<path d="M474.0,522 v-12 q0,-8 8,-8 h18 q8,0 8,8 v12 z" fill="#2b2b2b" stroke="#3e63dd" stroke-width="2.5"/>
+<text x="491.0" y="519" class="ic" font-size="14" fill="#fff">ZL</text>
+<text x="521.0" y="517" class="lt">ZL ボタン</text>
+<rect x="621.0" y="499" width="24" height="26" rx="5" fill="#f4f4f5" stroke="#b9bbc6"/>
+<text x="629.0" y="517" class="lk">I</text>
+<path d="M691.5,522 v-12 q0,-8 8,-8 h18 q8,0 8,8 v12 z" fill="#2b2b2b" stroke="#3e63dd" stroke-width="2.5"/>
+<text x="708.5" y="519" class="ic" font-size="14" fill="#fff">ZR</text>
+<text x="738.5" y="517" class="lt">ZR ボタン</text>
+<rect x="838.5" y="499" width="24" height="26" rx="5" fill="#f4f4f5" stroke="#b9bbc6"/>
+<text x="846.5" y="517" class="lk">O</text>
+<circle cx="56.0" cy="564" r="12" fill="#2b2b2b" stroke="#6e56cf" stroke-width="2.5"/>
+<text x="56.0" y="571" class="ic" font-size="20" fill="#fff">+</text>
+<text x="86.0" y="569" class="lt">＋ ボタン</text>
+<rect x="186.0" y="551" width="24" height="26" rx="5" fill="#f4f4f5" stroke="#b9bbc6"/>
+<text x="194.0" y="569" class="lk">T</text>
+<circle cx="273.5" cy="564" r="12" fill="#2b2b2b" stroke="#6e56cf" stroke-width="2.5"/>
+<text x="273.5" y="571" class="ic" font-size="20" fill="#fff">−</text>
+<text x="303.5" y="569" class="lt">− ボタン</text>
+<rect x="403.5" y="551" width="24" height="26" rx="5" fill="#f4f4f5" stroke="#b9bbc6"/>
+<text x="411.5" y="569" class="lk">R</text>
+<circle cx="491.0" cy="564" r="15" fill="#2b2b2b" stroke="#6e56cf" stroke-width="2.5"/>
+<path d="M483.0,564 L491.0,556 L499.0,564 M485.5,561.5 v9 h11 v-9" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/>
+<text x="521.0" y="569" class="lt">HOME ボタン</text>
+<rect x="621.0" y="551" width="24" height="26" rx="5" fill="#f4f4f5" stroke="#b9bbc6"/>
+<text x="629.0" y="569" class="lk">F</text>
+<rect x="694.5" y="550" width="28" height="28" rx="4" fill="#2b2b2b" stroke="#6e56cf" stroke-width="2.5"/>
+<circle cx="708.5" cy="564" r="7" fill="none" stroke="#fff" stroke-width="2.2"/>
+<text x="738.5" y="569" class="lt">キャプチャー</text>
+<rect x="838.5" y="551" width="24" height="26" rx="5" fill="#f4f4f5" stroke="#b9bbc6"/>
+<text x="846.5" y="569" class="lk">G</text>
+<path d="M50.0,599 h12 v11 h11 v12 h-11 v11 h-12 v-11 h-11 v-12 h11 z" fill="#2b2b2b" stroke="#2b2b2b" stroke-width="1"/>
+<polygon points="56.0,600.0 52.0,607.5 60.0,607.5" fill="#f76b15"/>
+<text x="86.0" y="621" class="lt">十字キー 上/下</text>
+<rect x="186.0" y="603" width="44" height="26" rx="5" fill="#f4f4f5" stroke="#b9bbc6"/>
+<text x="194.0" y="621" class="lk">8/2</text>
+<path d="M267.5,599 h12 v11 h11 v12 h-11 v11 h-12 v-11 h-11 v-12 h11 z" fill="#2b2b2b" stroke="#2b2b2b" stroke-width="1"/>
+<polygon points="257.5,616.0 265.0,612.0 265.0,620.0" fill="#f76b15"/>
+<text x="303.5" y="621" class="lt">十字キー 左/右</text>
+<rect x="403.5" y="603" width="44" height="26" rx="5" fill="#f4f4f5" stroke="#b9bbc6"/>
+<text x="411.5" y="621" class="lk">4/6</text>
+<circle cx="491.0" cy="616" r="15" fill="#2b2b2b" stroke="#12a594" stroke-width="2.5"/>
+<circle cx="491.0" cy="616" r="8" fill="#555"/>
+<text x="491.0" y="620" class="ic" font-size="11" fill="#fff">L</text>
+<polygon points="491.0,589.5 486.6,597.8 495.4,597.8" fill="#12a594"/>
+<text x="521.0" y="621" class="lt">Lスティック</text>
+<rect x="621.0" y="603" width="54" height="26" rx="5" fill="#f4f4f5" stroke="#b9bbc6"/>
+<text x="629.0" y="621" class="lk">WASD</text>
+<circle cx="708.5" cy="616" r="15" fill="#2b2b2b" stroke="#0090ff" stroke-width="2.5"/>
+<circle cx="708.5" cy="616" r="8" fill="#555"/>
+<text x="708.5" y="620" class="ic" font-size="11" fill="#fff">R</text>
+<polygon points="708.5,589.5 704.1,597.8 712.9,597.8" fill="#0090ff"/>
+<text x="738.5" y="621" class="lt">Rスティック</text>
+<rect x="838.5" y="603" width="84" height="26" rx="5" fill="#f4f4f5" stroke="#b9bbc6"/>
+<text x="846.5" y="621" class="lk">@ ; : ]</text>
+<text x="30" y="680" class="nt">※ JIS（日本語）配列のキーボードを想定。数字キーはキーボード上段の数字キー（テンキーではない）。</text>
+<text x="30" y="698" class="nt">※ 出典: AutoGame/MainWindow/SwitchController.py の build_report()。十字キーを同時押ししたときは 上(8)・右(6)・下(2)・左(4) の順で優先。</text>
+</svg>
