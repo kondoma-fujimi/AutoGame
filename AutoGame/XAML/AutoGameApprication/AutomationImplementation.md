@@ -179,3 +179,21 @@ Controllerを使用する統合テストでは、COMポートを開くため実�
 5. 実機を使わないControllerコマンド検証用のインターフェースを追加する。
 6. 各状態の操作シーケンスをゲーム画面に合わせて調整する。
 7. 色違い検出時に通知音・画面表示・自動停止を追加する。
+
+## 画面判定（テンプレートマッチング）
+
+`Automation/Vision/TemplateVisionAnalyzer.cs` が、キャプチャ画像を 1280x720 に揃えてから、画面ごとに決まった位置のUI部品（メニュー見出しやボタン案内）をテンプレートマッチングで探し、`GameScreen` を判定します。
+
+- テンプレート定義と画像: `VisionTemplates/templates.json`（ビルド時に出力フォルダーへコピー）
+- 対応している画面: `MainMenu`、`Box`、`Map`、`RestaurantMenu`、`Picnic`（いずれも SV）
+- `MainMenu` と `RestaurantMenu` では、黄色い選択バーの位置からカーソルが何番目の項目にあるかを `VisionResult.CursorIndex` に入れます（0 始まり、不明なら -1）
+- `AutomationRuntime` は、出力フォルダーに `VisionTemplates` があれば `TemplateVisionAnalyzer` を使い、無ければ従来の `OpenCvVisionAnalyzer` を使います
+- 判定結果は Vision スレッドのログに `screen=..., confidence=..., scores=[...]` として出ます
+
+保存画像で判定を確かめるには `../VisionCheck/README.md` のツールを使います。
+`GameScreen`、`VisionResult`、`FramePacket`、`IVisionAnalyzer` は、このツールからも参照できるように `Automation/VisionModels.cs` へ移しました（名前空間は同じです）。
+
+## キャプチャの共有
+
+自動化の Start ではキャプチャボードを開き直しません。ゲーム画面（`MainWindow`）が表示中の映像を `SharedFrameSource` 経由で受け取ります。
+キャプチャボードに未接続のときだけ、Start 時にゲーム画面側で接続します。自動化を End しても、ゲーム画面の接続はそのまま残ります。

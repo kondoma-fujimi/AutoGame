@@ -49,6 +49,34 @@ public sealed class OpenCvCaptureSource : IFrameSource
     }
 }
 
+public delegate bool LatestFrameCopier(ref long lastFrameNumber, out Mat? frame);
+
+/// <summary>
+/// ゲーム画面がすでに読み込んでいる映像を受け取るフレームソース。
+/// キャプチャボードを自分では開かないので、自動化を開始・停止してもゲーム画面の接続は切れない。
+/// </summary>
+public sealed class SharedFrameSource : IFrameSource
+{
+    private readonly LatestFrameCopier _copyLatestFrame;
+    private readonly Func<bool> _isCapturing;
+    private long _lastFrameNumber;
+
+    public SharedFrameSource(LatestFrameCopier copyLatestFrame, Func<bool> isCapturing)
+    {
+        _copyLatestFrame = copyLatestFrame;
+        _isCapturing = isCapturing;
+    }
+
+    public bool IsOpened => _isCapturing();
+
+    public bool TryRead(out Mat? frame) => _copyLatestFrame(ref _lastFrameNumber, out frame);
+
+    public void Dispose()
+    {
+        // キャプチャボードの接続はゲーム画面が持っているので、ここでは閉じない。
+    }
+}
+
 public sealed class CaptureService : IDisposable
 {
     private readonly IFrameSource _source;
