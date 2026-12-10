@@ -148,10 +148,9 @@ namespace AutoGameApprication
 
             byte leftX = IsKeyPressed(0x41) ? (byte)0x00 : IsKeyPressed(0x44) ? (byte)0xFF : (byte)0x80;
             byte leftY = IsKeyPressed(0x57) ? (byte)0x00 : IsKeyPressed(0x53) ? (byte)0xFF : (byte)0x80;
-            byte rightX = IsKeyPressed(0xBA) ? (byte)0x00 : IsKeyPressed(0xDD) ? (byte)0xFF : (byte)0x80;
-            byte rightY = IsKeyPressed(0x32) && IsKeyPressed(0x10) ? (byte)0x00
-                : IsKeyPressed(0xBA) && IsKeyPressed(0x10) ? (byte)0xFF
-                : (byte)0x80;
+            // 右スティック（JIS配列）: ';'=左, ']'=右, '@'=上, ':'=下
+            byte rightX = IsKeyPressed(0xBB) ? (byte)0x00 : IsKeyPressed(0xDD) ? (byte)0xFF : (byte)0x80;
+            byte rightY = IsKeyPressed(0xC0) ? (byte)0x00 : IsKeyPressed(0xBA) ? (byte)0xFF : (byte)0x80;
 
             return BuildReport(buttons, hat, leftX, leftY, rightX, rightY);
         }
