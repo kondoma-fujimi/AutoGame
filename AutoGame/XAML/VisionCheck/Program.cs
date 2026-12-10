@@ -1,0 +1,143 @@
+using System.Text.RegularExpressions;
+using AutoGameApprication.Automation;
+using AutoGameApprication.Automation.Vision;
+using OpenCvSharp;
+
+// 使い方は README.md を参照。
+// VisionCheck フォルダーで `dotnet run -- <コマンド>` として実行する。
+
+const string DefaultTemplates = "../AutoGameApprication/VisionTemplates";
+string[] imageExtensions = [".png", ".jpg", ".jpeg", ".bmp"];
+
+if (args.Length == 0)
+{
+    PrintUsage();
+    return 1;
+}
+
+try
+{
+    return args[0] switch
+    {
+        "eval" when args.Length >= 2 => Evaluate(args[1], TemplateDir(args, 2)),
+        "classify" when args.Length >= 2 => ClassifyPath(args[1], TemplateDir(args, 2)),
+        "crop" when args.Length >= 7 => Crop(args[1], int.Parse(args[2]), int.Parse(args[3]), int.Parse(args[4]), int.Parse(args[5]), args[6]),
+        _ => Usage()
+    };
+}
+catch (Exception exception)
+{
+    Console.Error.WriteLine($"エラー: {exception.Message}");
+    return 2;
+}
+
+int Usage()
+{
+    PrintUsage();
+    return 1;
+}
+
+static void PrintUsage()
+{
+    Console.WriteLine("""
+        使い方:
+          eval <サンプルフォルダー> [テンプレートフォルダー]
+              サンプルフォルダー直下の「画面名フォルダー」(MainMenu, Box, Unknown など)の画像を判定し、正解率を表示します。
+              ファイル名に「.cursor2」のように書くと、カーソル位置(0始まり)も確認します。
+          classify <画像またはフォルダー> [テンプレートフォルダー]
+              画像を判定して、各画面の一致度を表示します。
+          crop <画像> <x> <y> <幅> <高さ> <出力.png>
+              画像を 1280x720 に合わせてから指定範囲を切り出し、テンプレート画像(グレースケール)として保存します。
+        テンプレートフォルダーの既定値: ../AutoGameApprication/VisionTemplates
+        """);
+}
+
+string TemplateDir(string[] arguments, int index) => arguments.Length > index ? arguments[index] : DefaultTemplates;
+
+IEnumerable<string> Images(string directory) =>
+    Directory.EnumerateFiles(directory)
+        .Where(path => imageExtensions.Contains(Path.GetExtension(path).ToLowerInvariant()))
+        .Order(StringComparer.Ordinal);
+
+int Evaluate(string samplesDirectory, string templatesDirectory)
+{
+    using TemplateVisionAnalyzer analyzer = TemplateVisionAnalyzer.Load(templatesDirectory);
+    int total = 0;
+    int passed = 0;
+    foreach (string screenDirectory in Directory.EnumerateDirectories(samplesDirectory).Order(StringComparer.Ordinal))
+    {
+        string folderName = Path.GetFileName(screenDirectory);
+        if (!Enum.TryParse(folderName, out GameScreen expected))
+        {
+            Console.WriteLine($"[スキップ] フォルダー名が画面名ではありません: {folderName}");
+            continue;
+        }
+
+        foreach (string imagePath in Images(screenDirectory))
+        {
+            using Mat image = Cv2.ImRead(imagePath, ImreadModes.Color);
+            ScreenClassification result = analyzer.Classify(image);
+            int? expectedCursor = ExpectedCursor(imagePath);
+            bool ok = result.Screen == expected && (expectedCursor is null || expectedCursor == result.CursorIndex);
+            total++;
+            if (ok)
+            {
+                passed++;
+            }
+
+            string cursorText = expectedCursor is null ? "" : $" (期待カーソル={expectedCursor})";
+            Console.WriteLine($"{(ok ? "OK  " : "NG  ")}{folderName}/{Path.GetFileName(imagePath)}{cursorText}: {result.Describe()}");
+        }
+    }
+
+    Console.WriteLine();
+    Console.WriteLine($"結果: {passed}/{total} 枚が正解");
+    return passed == total ? 0 : 3;
+}
+
+static int? ExpectedCursor(string path)
+{
+    Match match = Regex.Match(Path.GetFileName(path), @"\.cursor(\d+)\.");
+    return match.Success ? int.Parse(match.Groups[1].Value) : null;
+}
+
+int ClassifyPath(string path, string templatesDirectory)
+{
+    using TemplateVisionAnalyzer analyzer = TemplateVisionAnalyzer.Load(templatesDirectory);
+    IEnumerable<string> paths = Directory.Exists(path) ? Images(path) : [path];
+    foreach (string imagePath in paths)
+    {
+        using Mat image = Cv2.ImRead(imagePath, ImreadModes.Color);
+        if (image.Empty())
+        {
+            Console.WriteLine($"{imagePath}: 画像を読み込めません");
+            continue;
+        }
+
+        Console.WriteLine($"{Path.GetFileName(imagePath)}: {analyzer.Classify(image).Describe()}");
+    }
+
+    return 0;
+}
+
+static int Crop(string imagePath, int x, int y, int width, int height, string outputPath)
+{
+    using Mat image = Cv2.ImRead(imagePath, ImreadModes.Grayscale);
+    if (image.Empty())
+    {
+        throw new InvalidDataException($"画像を読み込めません: {imagePath}");
+    }
+
+    using var normalized = new Mat();
+    InterpolationFlags interpolation = image.Width > 1280 ? InterpolationFlags.Area : InterpolationFlags.Linear;
+    Cv2.Resize(image, normalized, new Size(1280, 720), 0, 0, interpolation);
+    using var cropped = new Mat(normalized, new Rect(x, y, width, height));
+    Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outputPath))!);
+    Cv2.ImWrite(outputPath, cropped);
+    Console.WriteLine($$"""
+        保存しました: {{outputPath}}
+        templates.json に追加する例:
+          { "file": "{{Path.GetFileName(outputPath)}}", "x": {{x}}, "y": {{y}}, "width": {{width}}, "height": {{height}}, "margin": 16 }
+        """);
+    return 0;
+}

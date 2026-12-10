@@ -1,18 +1,4 @@
-using OpenCvSharp;
-
 namespace AutoGameApprication.Automation;
-
-public enum GameScreen
-{
-    Unknown,
-    MainMenu,
-    Picnic,
-    Box,
-    Overworld,
-    Battle,
-    Hatching,
-    PokemonSummary
-}
 
 public enum GameState
 {
@@ -27,36 +13,6 @@ public enum GameState
     Stopped,
     Completed,
     Faulted
-}
-
-public sealed class FramePacket : IDisposable
-{
-    public FramePacket(Mat frame, DateTimeOffset capturedAt)
-    {
-        Frame = frame ?? throw new ArgumentNullException(nameof(frame));
-        CapturedAt = capturedAt;
-    }
-
-    public Mat Frame { get; }
-    public DateTimeOffset CapturedAt { get; }
-
-    public void Dispose() => Frame.Dispose();
-}
-
-public sealed record VisionResult(
-    DateTimeOffset AnalyzedAt,
-    GameScreen Screen,
-    bool IsPicnicOpen,
-    bool IsBoxOpen,
-    bool HasEggPower,
-    bool IsEggHatched,
-    bool IsShinyCandidate,
-    int EggCount,
-    double Confidence,
-    string? Diagnostic = null)
-{
-    public static VisionResult Unknown(DateTimeOffset analyzedAt, string? diagnostic = null) =>
-        new(analyzedAt, GameScreen.Unknown, false, false, false, false, false, 0, 0, diagnostic);
 }
 
 public sealed record GameStateSnapshot(

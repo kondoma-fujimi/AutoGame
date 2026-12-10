@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using AutoGameApprication.Automation.Vision;
 
 namespace AutoGameApprication.Automation;
 
@@ -10,6 +11,7 @@ public sealed class AutomationRuntime : IDisposable
     private readonly IFrameSource _frameSource;
     private readonly SwitchController _controller;
     private readonly IVisionAnalyzer _analyzer;
+    private readonly bool _ownsAnalyzer;
     private readonly object _syncRoot = new();
     private bool _started;
     private bool _disposed;
@@ -26,7 +28,15 @@ public sealed class AutomationRuntime : IDisposable
     {
         _frameSource = frameSource;
         _controller = controller;
-        _analyzer = analyzer ?? new OpenCvVisionAnalyzer();
+        if (analyzer is not null)
+        {
+            _analyzer = analyzer;
+        }
+        else
+        {
+            _analyzer = CreateDefaultAnalyzer();
+            _ownsAnalyzer = true;
+        }
         SharedState = new SharedGameState();
     }
 
@@ -116,6 +126,19 @@ public sealed class AutomationRuntime : IDisposable
         SharedState.Update(GameState.Stopped, SharedState.Snapshot.Vision);
     }
 
+    private static IVisionAnalyzer CreateDefaultAnalyzer()
+    {
+        TemplateVisionAnalyzer? templateAnalyzer = TemplateVisionAnalyzer.TryLoadDefault(out string? error);
+        if (templateAnalyzer is not null)
+        {
+            AppLog.Write($"画面判定テンプレートを読み込みました: {ScreenTemplateCatalog.DefaultDirectory}");
+            return templateAnalyzer;
+        }
+
+        AppLog.Write($"画面判定テンプレートを使わずに起動します（{error}）。");
+        return new OpenCvVisionAnalyzer();
+    }
+
     private static void CompleteAdding<T>(BlockingCollection<T> collection)
     {
         if (!collection.IsAddingCompleted)
@@ -144,6 +167,10 @@ public sealed class AutomationRuntime : IDisposable
             _frames.Dispose();
             _visionResults.Dispose();
             _commands.Dispose();
+            if (_ownsAnalyzer && _analyzer is IDisposable disposableAnalyzer)
+            {
+                disposableAnalyzer.Dispose();
+            }
         }
     }
 }

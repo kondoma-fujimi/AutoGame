@@ -3,11 +3,6 @@ using OpenCvSharp;
 
 namespace AutoGameApprication.Automation;
 
-public interface IVisionAnalyzer
-{
-    VisionResult Analyze(FramePacket frame, CancellationToken cancellationToken);
-}
-
 public sealed class OpenCvVisionAnalyzer : IVisionAnalyzer
 {
     public VisionResult Analyze(FramePacket frame, CancellationToken cancellationToken)
