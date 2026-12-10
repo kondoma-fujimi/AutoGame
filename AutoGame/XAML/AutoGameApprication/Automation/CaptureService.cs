@@ -113,11 +113,18 @@ public sealed class CaptureService : IDisposable
         {
             while (!_stop.IsCancellationRequested && _source.IsOpened)
             {
+                if (_output.IsAddingCompleted)
+                {
+                    // 後段（画面判定）が終了したので、フレームの取得もやめる。
+                    break;
+                }
+
                 if (_source.TryRead(out Mat? frame) && frame is not null)
                 {
                     var packet = new FramePacket(frame, DateTimeOffset.UtcNow);
-                    if (!_output.TryAdd(packet))
+                    if (!TryAdd(_output, packet))
                     {
+                        // キューが満杯（判定が追いついていない）か終了済み。このフレームは使わない。
                         packet.Dispose();
                     }
                 }
@@ -132,6 +139,19 @@ public sealed class CaptureService : IDisposable
         finally
         {
             _output.CompleteAdding();
+        }
+    }
+
+    private static bool TryAdd(BlockingCollection<FramePacket> output, FramePacket packet)
+    {
+        try
+        {
+            return output.TryAdd(packet);
+        }
+        catch (InvalidOperationException)
+        {
+            // 後段が CompleteAdding した直後に追加しようとした場合。
+            return false;
         }
     }
 
