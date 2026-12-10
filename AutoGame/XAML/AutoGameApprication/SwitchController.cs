@@ -63,7 +63,11 @@ namespace AutoGameApprication
                     return;
                 }
 
-                SendReport(BuildManualReport());
+                // AutoGameのウィンドウがアクティブな時だけキーボード操作を反映する。
+                // 非アクティブ時はニュートラルを送り、押しっぱなしのまま切り替えた入力も解放する。
+                SendReport(IsAppForeground()
+                    ? BuildManualReport()
+                    : BuildReport(0, HatNone, 0x80, 0x80, 0x80, 0x80));
             }
             catch (Exception exception)
             {
@@ -176,6 +180,18 @@ namespace AutoGameApprication
             }
         }
 
+        private static bool IsAppForeground()
+        {
+            IntPtr foreground = GetForegroundWindow();
+            if (foreground == IntPtr.Zero)
+            {
+                return false;
+            }
+
+            GetWindowThreadProcessId(foreground, out uint processId);
+            return processId == (uint)Environment.ProcessId;
+        }
+
         private static bool IsKeyPressed(int virtualKey)
         {
             return (GetAsyncKeyState(virtualKey) & 0x8000) != 0;
@@ -193,5 +209,11 @@ namespace AutoGameApprication
 
         [DllImport("user32.dll")]
         private static extern short GetAsyncKeyState(int virtualKey);
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetForegroundWindow();
+
+        [DllImport("user32.dll")]
+        private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
     }
 }
