@@ -411,8 +411,7 @@ namespace AutoGameApprication
             {
                 _autoGameWindow = new AutoGameWindow(
                     _mainWindow,
-                    () => _switchController,
-                    _mainWindow.StopCaptureForAutomation)
+                    () => _switchController)
                 {
                     Owner = _mainWindow
                 };

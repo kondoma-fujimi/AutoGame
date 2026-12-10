@@ -8,7 +8,6 @@ namespace AutoGameApprication
     {
         private readonly MainWindow _mainWindow;
         private readonly Func<SwitchController?> _controllerAccessor;
-        private readonly Action _stopCapture;
         private readonly DispatcherTimer _statusTimer;
         private AutomationRuntime? _runtime;
 
@@ -16,12 +15,10 @@ namespace AutoGameApprication
 
         public AutoGameWindow(
             MainWindow mainWindow,
-            Func<SwitchController?> controllerAccessor,
-            Action stopCapture)
+            Func<SwitchController?> controllerAccessor)
         {
             _mainWindow = mainWindow;
             _controllerAccessor = controllerAccessor;
-            _stopCapture = stopCapture;
             InitializeComponent();
             _statusTimer = new DispatcherTimer
             {
@@ -40,8 +37,10 @@ namespace AutoGameApprication
                     throw new InvalidOperationException("先にManualコントローラーを接続してください。");
                 }
 
-                _stopCapture();
-                var source = new OpenCvCaptureSource(_mainWindow.Settings.CaptureDeviceIndex);
+                // キャプチャボードは開き直さず、ゲーム画面で表示中の映像をそのまま使う。
+                // 未接続のときだけ、ゲーム画面側で接続する。
+                _mainWindow.EnsureCapturing();
+                var source = new SharedFrameSource(_mainWindow.TryCopyLatestFrame, () => _mainWindow.IsCapturingForBackground);
                 _runtime = new AutomationRuntime(source, controller);
                 _runtime.Start();
                 _statusTimer.Start();

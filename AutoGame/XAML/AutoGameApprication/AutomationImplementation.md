@@ -192,3 +192,8 @@ Controllerを使用する統合テストでは、COMポートを開くため実�
 
 保存画像で判定を確かめるには `../VisionCheck/README.md` のツールを使います。
 `GameScreen`、`VisionResult`、`FramePacket`、`IVisionAnalyzer` は、このツールからも参照できるように `Automation/VisionModels.cs` へ移しました（名前空間は同じです）。
+
+## キャプチャの共有
+
+自動化の Start ではキャプチャボードを開き直しません。ゲーム画面（`MainWindow`）が表示中の映像を `SharedFrameSource` 経由で受け取ります。
+キャプチャボードに未接続のときだけ、Start 時にゲーム画面側で接続します。自動化を End しても、ゲーム画面の接続はそのまま残ります。

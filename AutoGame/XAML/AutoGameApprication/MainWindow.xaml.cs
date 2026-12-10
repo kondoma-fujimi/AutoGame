@@ -15,11 +15,17 @@ namespace AutoGameApprication
         private readonly ControlWindow _controlWindow;
         private readonly DispatcherTimer _captureTimer;
         private VideoCapture? _capture;
+        private readonly object _frameLock = new();
         private Mat? _currentFrame;
+        private long _frameNumber;
+        private volatile bool _isCapturing;
         private bool _isRecording;
         private int _recordingFrameIndex;
 
         public bool IsCapturing => _capture?.IsOpened() == true;
+
+        // 自動化スレッドなど、UIスレッド以外からキャプチャ中かどうかを確認するためのフラグ。
+        public bool IsCapturingForBackground => _isCapturing;
         public bool IsRecording => _isRecording;
         public GameSettings Settings { get; set; }
         public string OutputDirectory
@@ -73,13 +79,15 @@ namespace AutoGameApprication
             capture.Set(VideoCaptureProperties.FrameWidth, 1920);
             capture.Set(VideoCaptureProperties.FrameHeight, 1080);
             _capture = capture;
+            _isCapturing = true;
             _captureTimer.Start();
             AppLog.Write($"キャプチャデバイス番号{deviceIndex}に接続しました。");
         }
 
         public void SaveScreenshot()
         {
-            if (_currentFrame is null || _currentFrame.Empty())
+            using Mat? frame = CopyCurrentFrame();
+            if (frame is null || frame.Empty())
             {
                 throw new InvalidOperationException("保存できる映像フレームがありません。");
             }
@@ -87,7 +95,7 @@ namespace AutoGameApprication
             string directory = Path.Combine(OutputDirectory, "image");
             Directory.CreateDirectory(directory);
             string path = Path.Combine(directory, $"capture_{DateTime.Now:yyyyMMdd_HHmmss}.png");
-            if (!Cv2.ImWrite(path, _currentFrame))
+            if (!Cv2.ImWrite(path, frame))
             {
                 throw new IOException($"スクリーンショットを保存できませんでした: {path}");
             }
@@ -115,9 +123,41 @@ namespace AutoGameApprication
             AppLog.Write("録画を開始しました。");
         }
 
-        public void StopCaptureForAutomation()
+        /// <summary>キャプチャボードに未接続なら接続する。接続済みなら何もしない。</summary>
+        public void EnsureCapturing()
         {
-            StopCapture();
+            if (!IsCapturing)
+            {
+                ToggleCapture();
+            }
+        }
+
+        /// <summary>
+        /// 画面に表示中の最新フレームのコピーを返す。別スレッドから呼んでよい。
+        /// lastFrameNumber より新しいフレームが無ければ false。
+        /// </summary>
+        public bool TryCopyLatestFrame(ref long lastFrameNumber, out Mat? frame)
+        {
+            lock (_frameLock)
+            {
+                if (_currentFrame is null || _currentFrame.Empty() || _frameNumber == lastFrameNumber)
+                {
+                    frame = null;
+                    return false;
+                }
+
+                lastFrameNumber = _frameNumber;
+                frame = _currentFrame.Clone();
+                return true;
+            }
+        }
+
+        private Mat? CopyCurrentFrame()
+        {
+            lock (_frameLock)
+            {
+                return _currentFrame?.Clone();
+            }
         }
 
         private void CaptureTimer_Tick(object? sender, EventArgs e)
@@ -133,8 +173,13 @@ namespace AutoGameApprication
                 return;
             }
 
-            _currentFrame?.Dispose();
-            _currentFrame = frame.Clone();
+            lock (_frameLock)
+            {
+                _currentFrame?.Dispose();
+                _currentFrame = frame.Clone();
+                _frameNumber++;
+            }
+
             GameScreen.Source = BitmapSourceConverter.ToBitmapSource(frame);
 
             if (_isRecording)
@@ -152,6 +197,7 @@ namespace AutoGameApprication
             bool wasCapturing = _capture is not null;
             bool wasRecording = _isRecording;
             _captureTimer.Stop();
+            _isCapturing = false;
             _isRecording = false;
             _capture?.Release();
             _capture?.Dispose();
@@ -164,8 +210,12 @@ namespace AutoGameApprication
             {
                 AppLog.Write("キャプチャボードの接続を終了しました。");
             }
-            _currentFrame?.Dispose();
-            _currentFrame = null;
+            lock (_frameLock)
+            {
+                _currentFrame?.Dispose();
+                _currentFrame = null;
+            }
+
             GameScreen.Source = null;
         }
     }
