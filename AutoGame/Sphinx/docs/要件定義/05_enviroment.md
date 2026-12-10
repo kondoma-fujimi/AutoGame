@@ -1,8 +1,8 @@
 # 5. 開発環境
 
 ## 5.1 GUIアプリ
-- 言語：C# または Python
-- IDE：Visual Studio / PyCharm / VS Code
+- 言語：C#
+- IDE：Visual Studio / VS Code
 
 ## 5.2 コントローラー側
 - 言語：C

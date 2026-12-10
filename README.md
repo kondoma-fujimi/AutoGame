@@ -9,7 +9,6 @@
 └── AutoGame/
     ├── .vscode/
     ├── AI/
-    ├── MainWindow/
     ├── Sphinx/
     │   └── docs/
     │       ├── manual/
@@ -28,7 +27,6 @@
 - `AutoGame/`: アプリケーション本体のプロジェクトフォルダです。
 - `AutoGame/.vscode/`: VS Code の設定やビルドタスクを管理します。
 - `AutoGame/AI/`: AI 関連機能を置くためのフォルダです。現在はプレースホルダーです。
-- `AutoGame/MainWindow/`: Python / PySide6 版の GUI と、コントローラー・映像処理に関するコードや UI 定義を置きます。
 - `AutoGame/Sphinx/`: Sphinx ドキュメントの設定、依存パッケージ、ビルド用スクリプトを置きます。
   - `docs/manual/`: 機器の接続方法や Git の使い方など、利用・作業マニュアルです。
   - `docs/要件定義/`: システムの背景、機能、制約などの要件定義資料です。
@@ -39,4 +37,4 @@
   - `.vscode/`: Pico SDK を使った VS Code のビルド・デバッグ設定です。
 - `AutoGame/XAML/AutoGameApprication/`: C# / WPF 版のデスクトップアプリケーションです。画面、シリアルポート接続、コントローラー制御などを扱います。
 
-`AutoGame/requirements.txt` は Python 側の依存パッケージ一覧、`AutoGame/AutoGaming.drawio` はシステム構成図です。
+`AutoGame/AutoGaming.drawio` はシステム構成図です。

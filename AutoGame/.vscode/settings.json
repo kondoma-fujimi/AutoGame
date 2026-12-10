@@ -5,7 +5,6 @@
     "git.openRepositoryInParentFolders": "never",
     "git.ignoredRepositories": [
         "D:/dev/my_Project",
-        "D:/dev/my_Project/AutoGame/MainWindow",
         "D:/dev/my_Project/AutoGame/switch_controller/pico-sdk",
         "D:/dev/my_Project/AutoGame/switch_controller/tinyusb"
     ],
