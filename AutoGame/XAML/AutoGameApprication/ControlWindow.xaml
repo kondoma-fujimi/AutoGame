@@ -146,7 +146,8 @@
                 <ColumnDefinition Width="1*" />
                 <ColumnDefinition Width="58" />
                 <ColumnDefinition Width="70" />
-                <ColumnDefinition Width="1*" />
+                <ColumnDefinition Width="1.6*" />
+                <ColumnDefinition Width="58" />
                 <ColumnDefinition Width="112" />
             </Grid.ColumnDefinitions>
             <TextBlock Grid.Column="0"
@@ -164,16 +165,22 @@
                     Padding="4,1"
                     Click="RefreshComPortsButton_Click" />
             <TextBlock Grid.Column="3"
-                       Text="映像番号"
+                       Text="映像デバイス"
                        HorizontalAlignment="Center"
                        VerticalAlignment="Center" />
             <ComboBox x:Name="CaptureDeviceComboBox"
                       Grid.Column="4"
                       Margin="4,2"
                       VerticalContentAlignment="Center"
+                      ToolTip="キャプチャボードを名前で選択します"
                       SelectionChanged="CaptureDeviceComboBox_SelectionChanged" />
+            <Button Grid.Column="5"
+                    Content="再取得"
+                    Margin="2"
+                    Padding="4,1"
+                    Click="RefreshCaptureDevicesButton_Click" />
             <TextBlock x:Name="ComPortInfoText"
-                       Grid.Column="5"
+                       Grid.Column="6"
                        Text="115200 bps / 8N1"
                        HorizontalAlignment="Center"
                        VerticalAlignment="Center" />

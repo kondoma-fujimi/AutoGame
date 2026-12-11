@@ -1,7 +1,7 @@
 using Microsoft.Win32;
-using OpenCvSharp;
 using System.IO;
 using System.IO.Ports;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
@@ -26,7 +26,7 @@ namespace AutoGameApprication
             GameTitleLabel.Text = _mainWindow.Settings.GameTitle;
             RefreshOutputDirectoryLabel();
             RefreshComPorts(_mainWindow.Settings.ComPortName);
-            RefreshCaptureDevices(_mainWindow.Settings.CaptureDeviceIndex);
+            RefreshCaptureDevices();
             Closed += (_, _) =>
             {
                 _autoGameWindow?.StopAutomation();
@@ -134,9 +134,9 @@ namespace AutoGameApprication
                     string.IsNullOrWhiteSpace(settings.GameTitle) ||
                     string.IsNullOrWhiteSpace(settings.OutputDirectory) ||
                     string.IsNullOrWhiteSpace(settings.ComPortName) ||
-                    settings.CaptureDeviceIndex < 0)
+                    (settings.CaptureDeviceIndex < 0 && string.IsNullOrWhiteSpace(settings.CaptureDeviceName)))
                 {
-                    throw new InvalidDataException("設定ファイルにゲームタイトル、出力先、COMポート、有効なキャプチャデバイス番号を指定してください。");
+                    throw new InvalidDataException("設定ファイルにゲームタイトル、出力先、COMポート、キャプチャデバイスを指定してください。");
                 }
 
                 if (_switchController is not null)
@@ -149,7 +149,8 @@ namespace AutoGameApprication
                 GameTitleLabel.Text = settings.GameTitle;
                 RefreshOutputDirectoryLabel();
                 RefreshComPorts(settings.ComPortName);
-                RefreshCaptureDevices(settings.CaptureDeviceIndex);
+                settings.CaptureDeviceName ??= string.Empty;
+                RefreshCaptureDevices();
                 AppLog.Write($"設定ファイルを開きました: {dialog.FileName} ({settings.GameTitle})");
                 StatusText.Text = $"設定を読み込みました: {settings.GameTitle}";
             }
@@ -261,13 +262,26 @@ namespace AutoGameApprication
 
         private void CaptureDeviceComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            if (_updatingCaptureDevices || CaptureDeviceComboBox.SelectedItem is not int deviceIndex)
+            if (_updatingCaptureDevices || CaptureDeviceComboBox.SelectedItem is not CaptureDeviceInfo device)
             {
                 return;
             }
 
-            _mainWindow.Settings.CaptureDeviceIndex = deviceIndex;
-            AppLog.Write($"キャプチャデバイス番号を変更しました: {deviceIndex}");
+            _mainWindow.Settings.CaptureDeviceName = device.Name;
+            _mainWindow.Settings.CaptureDeviceIndex = device.Index;
+            AppLog.Write($"キャプチャデバイスを変更しました: {device.DisplayName}");
+            if (_mainWindow.IsCapturing)
+            {
+                StatusText.Text = "キャプチャデバイスは次回の接続から切り替わります（一度「接続」を押して切断してください）";
+            }
+        }
+
+        private void RefreshCaptureDevicesButton_Click(object sender, RoutedEventArgs e)
+        {
+            RefreshCaptureDevices();
+            StatusText.Text = CaptureDeviceComboBox.Items.Count == 0
+                ? "映像デバイスが見つかりません。キャプチャボードの接続を確認して再取得してください"
+                : $"映像デバイス候補を再取得しました（{CaptureDeviceComboBox.Items.Count}件）";
         }
 
         private void ChangeOutputDirectoryButton_Click(object sender, RoutedEventArgs e)
@@ -331,39 +345,52 @@ namespace AutoGameApprication
                 : "115200 bps / 8N1";
         }
 
-        private void RefreshCaptureDevices(int selectedDeviceIndex)
+        private void RefreshCaptureDevices()
         {
+            GameSettings settings = _mainWindow.Settings;
+            IReadOnlyList<CaptureDeviceInfo> devices;
+            try
+            {
+                devices = CaptureDeviceEnumerator.GetVideoInputDevices();
+            }
+            catch (Exception exception) when (exception is COMException or InvalidCastException)
+            {
+                AppLog.Write($"映像デバイス一覧を取得できませんでした: {exception.Message}");
+                devices = Array.Empty<CaptureDeviceInfo>();
+            }
+
             _updatingCaptureDevices = true;
             try
             {
                 CaptureDeviceComboBox.Items.Clear();
-                for (int deviceIndex = 0; deviceIndex <= 9; deviceIndex++)
+                foreach (CaptureDeviceInfo device in devices)
                 {
-                    try
-                    {
-                        using var capture = new VideoCapture(deviceIndex, VideoCaptureAPIs.DSHOW);
-                        if (capture.IsOpened())
-                        {
-                            CaptureDeviceComboBox.Items.Add(deviceIndex);
-                        }
-                    }
-                    catch (OpenCvSharpException exception)
-                    {
-                        AppLog.Write($"キャプチャデバイス番号{deviceIndex}を確認できませんでした: {exception.Message}");
-                    }
+                    CaptureDeviceComboBox.Items.Add(device);
                 }
 
-                if (!CaptureDeviceComboBox.Items.Contains(selectedDeviceIndex))
+                // 名前で選択。旧設定（名前なし）の場合は番号で選択し、名前を補完する。
+                CaptureDeviceInfo? selected = string.IsNullOrWhiteSpace(settings.CaptureDeviceName)
+                    ? devices.FirstOrDefault(device => device.Index == settings.CaptureDeviceIndex)
+                    : CaptureDeviceEnumerator.FindByName(devices, settings.CaptureDeviceName, settings.CaptureDeviceIndex);
+                CaptureDeviceComboBox.SelectedItem = selected;
+                if (selected is not null)
                 {
-                    CaptureDeviceComboBox.Items.Add(selectedDeviceIndex);
+                    settings.CaptureDeviceName = selected.Name;
+                    settings.CaptureDeviceIndex = selected.Index;
                 }
-
-                CaptureDeviceComboBox.SelectedItem = selectedDeviceIndex;
+                else if (!string.IsNullOrWhiteSpace(settings.CaptureDeviceName))
+                {
+                    AppLog.Write($"設定のキャプチャデバイス「{settings.CaptureDeviceName}」が見つかりません。接続を確認して再取得してください。");
+                }
             }
             finally
             {
                 _updatingCaptureDevices = false;
             }
+
+            AppLog.Write(devices.Count == 0
+                ? "映像デバイスが見つかりませんでした。"
+                : $"映像デバイス: {string.Join(", ", devices.Select(device => device.DisplayName))}");
         }
 
         private void ToggleManualControl()
