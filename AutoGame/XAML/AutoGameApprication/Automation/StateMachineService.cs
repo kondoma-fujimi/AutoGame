@@ -65,9 +65,15 @@ public sealed class StateMachineService : IDisposable
         }
         finally
         {
-            _currentState = GameState.Stopped;
-            _sharedState.Update(_currentState, _sharedState.Snapshot.Vision);
+            if (_currentState != GameState.Faulted)
+            {
+                _currentState = GameState.Stopped;
+            }
+
+            _sharedState.Update(_currentState, _sharedState.Snapshot.Vision, _sharedState.Snapshot.Error);
             _commands.CompleteAdding();
+            // 前段（画面判定）にも終了を知らせる。これが無いと判定だけが動き続けていた。
+            _input.CompleteAdding();
         }
     }
 
@@ -79,7 +85,11 @@ public sealed class StateMachineService : IDisposable
             return;
         }
 
-        if (result.Confidence <= 0 && DateTimeOffset.UtcNow - _lastRecognized > _recognitionTimeout)
+        // 最初の「孵化パワー待ち」はボタンを押さずに画面判定だけを行う段階なので、
+        // 知らない画面（フィールドなど）が続いてもタイムアウトさせない。
+        if (_currentState != GameState.GetEggPower
+            && result.Confidence <= 0
+            && DateTimeOffset.UtcNow - _lastRecognized > _recognitionTimeout)
         {
             Fault("画面認識がタイムアウトしました。");
             return;

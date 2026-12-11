@@ -34,7 +34,10 @@ public sealed class VisionService : IDisposable
     private readonly BlockingCollection<VisionResult> _output;
     private readonly IVisionAnalyzer _analyzer;
     private readonly CancellationTokenSource _stop = new();
+    private static readonly TimeSpan LogInterval = TimeSpan.FromSeconds(1);
     private Thread? _thread;
+    private GameScreen? _lastLoggedScreen;
+    private DateTimeOffset _lastLoggedAt;
 
     public VisionService(
         BlockingCollection<FramePacket> input,
@@ -69,11 +72,23 @@ public sealed class VisionService : IDisposable
             {
                 using (frame)
                 {
-                    VisionResult result = _analyzer.Analyze(frame, _stop.Token);
-                    AppLog.Write($"Vision結果: screen={result.Screen}, confidence={result.Confidence:F2}, eggs={result.EggCount}, {result.Diagnostic}");
-                    if (!_output.TryAdd(result))
+                    if (_output.IsAddingCompleted)
                     {
-                        AppLog.Write("Vision結果キューが終了しているため、認識結果を破棄しました。");
+                        AppLog.Write("自動操作が停止したため、画面判定を終了します。");
+                        break;
+                    }
+
+                    VisionResult result = _analyzer.Analyze(frame, _stop.Token);
+                    WriteLog(result);
+                    try
+                    {
+                        // 満杯のとき（状態遷移側が処理中）は、この結果を使わずに次のフレームへ進む。
+                        _output.TryAdd(result);
+                    }
+                    catch (InvalidOperationException)
+                    {
+                        AppLog.Write("自動操作が停止したため、画面判定を終了します。");
+                        break;
                     }
                 }
             }
@@ -88,7 +103,26 @@ public sealed class VisionService : IDisposable
         finally
         {
             _output.CompleteAdding();
+            // 前段（キャプチャ）にも終了を知らせる。
+            _input.CompleteAdding();
         }
+    }
+
+    // 毎フレーム書くとログが流れてしまうので、画面が変わったときと、1秒に1回だけ書く。
+    private void WriteLog(VisionResult result)
+    {
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        if (result.Screen == _lastLoggedScreen && now - _lastLoggedAt < LogInterval)
+        {
+            return;
+        }
+
+        _lastLoggedScreen = result.Screen;
+        _lastLoggedAt = now;
+        string detail = result.Diagnostic is { } diagnostic && diagnostic.StartsWith("screen=", StringComparison.Ordinal)
+            ? diagnostic
+            : $"screen={result.Screen}, confidence={result.Confidence:F2}, eggs={result.EggCount}, {result.Diagnostic}";
+        AppLog.Write($"Vision結果: {detail}");
     }
 
     public void Dispose()
