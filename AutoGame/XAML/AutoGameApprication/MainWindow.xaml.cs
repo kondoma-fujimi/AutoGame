@@ -68,12 +68,12 @@ namespace AutoGameApprication
                 return;
             }
 
-            int deviceIndex = Settings.CaptureDeviceIndex;
+            (int deviceIndex, string deviceLabel) = ResolveCaptureDevice();
             var capture = new VideoCapture(deviceIndex, VideoCaptureAPIs.DSHOW);
             if (!capture.IsOpened())
             {
                 capture.Dispose();
-                throw new InvalidOperationException($"キャプチャデバイス番号{deviceIndex}を開けませんでした。接続と選択したデバイス番号を確認してください。");
+                throw new InvalidOperationException($"キャプチャデバイス「{deviceLabel}」を開けませんでした。接続と選択したデバイスを確認してください。");
             }
 
             capture.Set(VideoCaptureProperties.FrameWidth, 1920);
@@ -81,7 +81,33 @@ namespace AutoGameApprication
             _capture = capture;
             _isCapturing = true;
             _captureTimer.Start();
-            AppLog.Write($"キャプチャデバイス番号{deviceIndex}に接続しました。");
+            AppLog.Write($"キャプチャデバイス「{deviceLabel}」に接続しました。");
+        }
+
+        private (int Index, string Label) ResolveCaptureDevice()
+        {
+            string deviceName = Settings.CaptureDeviceName;
+            if (string.IsNullOrWhiteSpace(deviceName))
+            {
+                // 旧設定ファイル（番号のみ）との互換用
+                return (Settings.CaptureDeviceIndex, $"番号{Settings.CaptureDeviceIndex}");
+            }
+
+            IReadOnlyList<CaptureDeviceInfo> devices = CaptureDeviceEnumerator.GetVideoInputDevices();
+            CaptureDeviceInfo? device = CaptureDeviceEnumerator.FindByName(devices, deviceName, Settings.CaptureDeviceIndex);
+            if (device is null)
+            {
+                throw new InvalidOperationException(
+                    $"キャプチャデバイス「{deviceName}」が見つかりません。キャプチャボードが接続されているか確認し、「再取得」を押してデバイスを選び直してください。");
+            }
+
+            if (device.Index != Settings.CaptureDeviceIndex)
+            {
+                AppLog.Write($"キャプチャデバイス「{deviceName}」の番号が{Settings.CaptureDeviceIndex}から{device.Index}に変わっていたため、名前に合わせました。");
+                Settings.CaptureDeviceIndex = device.Index;
+            }
+
+            return (device.Index, device.DisplayName);
         }
 
         public void SaveScreenshot()
