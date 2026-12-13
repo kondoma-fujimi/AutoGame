@@ -100,3 +100,10 @@ C:\Users\Mining-Base\AppData\Local\Temp\AutoGameBuild\bin\Debug\net8.0-windows\A
 C:\Users\Mining-Base\AppData\Local\Temp\AutoGameBuild\bin\Debug\net8.0-windows\AutoGameApprication.runtimeconfig.json
 C:\Users\Mining-Base\AppData\Local\Temp\AutoGameBuild\bin\Debug\net8.0-windows\AutoGameApprication.dll
 C:\Users\Mining-Base\AppData\Local\Temp\AutoGameBuild\bin\Debug\net8.0-windows\AutoGameApprication.pdb
+D:\dev\my_Project\AutoGame\AutoGame\XAML\AutoGameApprication\bin\Debug\net8.0-windows\VisionTemplates\box_temochi.png
+D:\dev\my_Project\AutoGame\AutoGame\XAML\AutoGameApprication\bin\Debug\net8.0-windows\VisionTemplates\mainmenu_header.png
+D:\dev\my_Project\AutoGame\AutoGame\XAML\AutoGameApprication\bin\Debug\net8.0-windows\VisionTemplates\map_header.png
+D:\dev\my_Project\AutoGame\AutoGame\XAML\AutoGameApprication\bin\Debug\net8.0-windows\VisionTemplates\picnic_quit.png
+D:\dev\my_Project\AutoGame\AutoGame\XAML\AutoGameApprication\bin\Debug\net8.0-windows\VisionTemplates\restaurant_special.png
+D:\dev\my_Project\AutoGame\AutoGame\XAML\AutoGameApprication\bin\Debug\net8.0-windows\VisionTemplates\templates.json
+D:\dev\my_Project\AutoGame\AutoGame\XAML\AutoGameApprication\bin\Debug\net8.0-windows\AutoGameApprication.runtimeconfig.dev.json

@@ -21,7 +21,8 @@
         "runtime": {
           "lib/net8.0/Microsoft.Win32.SystemEvents.dll": {
             "assemblyVersion": "10.0.0.0",
-            "fileVersion": "10.0.926.27113"
+            "fileVersion": "10.0.926.27113",
+            "localPath": "Microsoft.Win32.SystemEvents.dll"
           }
         },
         "runtimeTargets": {
@@ -29,7 +30,8 @@
             "rid": "win",
             "assetType": "runtime",
             "assemblyVersion": "10.0.0.0",
-            "fileVersion": "10.0.926.27113"
+            "fileVersion": "10.0.926.27113",
+            "localPath": "runtimes/win/lib/net8.0/Microsoft.Win32.SystemEvents.dll"
           }
         }
       },
@@ -37,7 +39,8 @@
         "runtime": {
           "lib/net8.0/OpenCvSharp.dll": {
             "assemblyVersion": "4.0.0.0",
-            "fileVersion": "4.0.0.0"
+            "fileVersion": "4.0.0.0",
+            "localPath": "OpenCvSharp.dll"
           }
         }
       },
@@ -46,12 +49,14 @@
           "runtimes/win-x64/native/OpenCvSharpExtern.dll": {
             "rid": "win-x64",
             "assetType": "native",
-            "fileVersion": "0.0.0.0"
+            "fileVersion": "0.0.0.0",
+            "localPath": "runtimes/win-x64/native/OpenCvSharpExtern.dll"
           },
           "runtimes/win-x64/native/opencv_videoio_ffmpeg4130_64.dll": {
             "rid": "win-x64",
             "assetType": "native",
-            "fileVersion": "2025.12.0.0"
+            "fileVersion": "2025.12.0.0",
+            "localPath": "runtimes/win-x64/native/opencv_videoio_ffmpeg4130_64.dll"
           }
         }
       },
@@ -63,7 +68,8 @@
         "runtime": {
           "lib/net8.0-windows7.0/OpenCvSharp.WpfExtensions.dll": {
             "assemblyVersion": "4.0.0.0",
-            "fileVersion": "4.0.0.0"
+            "fileVersion": "4.0.0.0",
+            "localPath": "OpenCvSharp.WpfExtensions.dll"
           }
         }
       },
@@ -72,7 +78,8 @@
           "runtimes/linux-arm/native/libSystem.IO.Ports.Native.so": {
             "rid": "linux-arm",
             "assetType": "native",
-            "fileVersion": "0.0.0.0"
+            "fileVersion": "0.0.0.0",
+            "localPath": "runtimes/linux-arm/native/libSystem.IO.Ports.Native.so"
           }
         }
       },
@@ -81,7 +88,8 @@
           "runtimes/linux-arm64/native/libSystem.IO.Ports.Native.so": {
             "rid": "linux-arm64",
             "assetType": "native",
-            "fileVersion": "0.0.0.0"
+            "fileVersion": "0.0.0.0",
+            "localPath": "runtimes/linux-arm64/native/libSystem.IO.Ports.Native.so"
           }
         }
       },
@@ -90,7 +98,8 @@
           "runtimes/linux-x64/native/libSystem.IO.Ports.Native.so": {
             "rid": "linux-x64",
             "assetType": "native",
-            "fileVersion": "0.0.0.0"
+            "fileVersion": "0.0.0.0",
+            "localPath": "runtimes/linux-x64/native/libSystem.IO.Ports.Native.so"
           }
         }
       },
@@ -108,7 +117,8 @@
           "runtimes/osx-arm64/native/libSystem.IO.Ports.Native.dylib": {
             "rid": "osx-arm64",
             "assetType": "native",
-            "fileVersion": "0.0.0.0"
+            "fileVersion": "0.0.0.0",
+            "localPath": "runtimes/osx-arm64/native/libSystem.IO.Ports.Native.dylib"
           }
         }
       },
@@ -117,7 +127,8 @@
           "runtimes/osx-x64/native/libSystem.IO.Ports.Native.dylib": {
             "rid": "osx-x64",
             "assetType": "native",
-            "fileVersion": "0.0.0.0"
+            "fileVersion": "0.0.0.0",
+            "localPath": "runtimes/osx-x64/native/libSystem.IO.Ports.Native.dylib"
           }
         }
       },
@@ -128,15 +139,18 @@
         "runtime": {
           "lib/net8.0/System.Drawing.Common.dll": {
             "assemblyVersion": "10.0.0.0",
-            "fileVersion": "10.0.926.27113"
+            "fileVersion": "10.0.926.27113",
+            "localPath": "System.Drawing.Common.dll"
           },
           "lib/net8.0/System.Private.Windows.Core.dll": {
             "assemblyVersion": "10.0.0.0",
-            "fileVersion": "10.0.926.27113"
+            "fileVersion": "10.0.926.27113",
+            "localPath": "System.Private.Windows.Core.dll"
           },
           "lib/net8.0/System.Private.Windows.GdiPlus.dll": {
             "assemblyVersion": "10.0.0.0",
-            "fileVersion": "10.0.926.27113"
+            "fileVersion": "10.0.926.27113",
+            "localPath": "System.Private.Windows.GdiPlus.dll"
           }
         }
       },
@@ -147,7 +161,8 @@
         "runtime": {
           "lib/net8.0/System.IO.Ports.dll": {
             "assemblyVersion": "8.0.0.0",
-            "fileVersion": "8.0.23.53103"
+            "fileVersion": "8.0.23.53103",
+            "localPath": "System.IO.Ports.dll"
           }
         },
         "runtimeTargets": {
@@ -155,13 +170,15 @@
             "rid": "unix",
             "assetType": "runtime",
             "assemblyVersion": "8.0.0.0",
-            "fileVersion": "8.0.23.53103"
+            "fileVersion": "8.0.23.53103",
+            "localPath": "runtimes/unix/lib/net8.0/System.IO.Ports.dll"
           },
           "runtimes/win/lib/net8.0/System.IO.Ports.dll": {
             "rid": "win",
             "assetType": "runtime",
             "assemblyVersion": "8.0.0.0",
-            "fileVersion": "8.0.23.53103"
+            "fileVersion": "8.0.23.53103",
+            "localPath": "runtimes/win/lib/net8.0/System.IO.Ports.dll"
           }
         }
       }
