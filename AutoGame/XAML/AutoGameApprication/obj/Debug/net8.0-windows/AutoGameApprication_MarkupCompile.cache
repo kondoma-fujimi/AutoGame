@@ -1,5 +1,5 @@
 ﻿AutoGameApprication
-
+1.0.0.0
 
 winexe
 C#
@@ -12,9 +12,9 @@ TRACE;DEBUG;NET;NET8_0;NETCOREAPP;WINDOWS;WINDOWS7_0;NET5_0_OR_GREATER;NET6_0_OR
 D:\dev\my_Project\AutoGame\AutoGame\XAML\AutoGameApprication\App.xaml
 7112254138
 
-24576692877
+27-332055200
 2041907811107
 AutoGameWindow.xaml;ComPortSelectionWindow.xaml;ControlWindow.xaml;LogWindow.xaml;MainWindow.xaml;MenuWindow.xaml;ProjectSelectionWindow.xaml;
 
-False
+True
 
