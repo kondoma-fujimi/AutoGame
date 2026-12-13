@@ -4,6 +4,10 @@
   "id": "pokemon_swsh",
   "displayName": "ポケットモンスター ソード・シールド",
   "order": 2,
+  // タイトル判定用の画像（設計資料 AutoGaming.drawio の「ゲームタイトルの解析」シートから切り出し）
+  "detection": {
+    "homeIcons": [ "images/pokemon_swsh_sword_icon.png", "images/pokemon_swsh_shield_icon.png" ]
+  },
   "buttons": [
     { "button": "A", "action": "Confirm", "description": "決定、話しかける・調べる" },
     { "button": "B", "action": "Back", "description": "戻る、自転車のブースト" },

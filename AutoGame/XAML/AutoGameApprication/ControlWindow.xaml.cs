@@ -450,6 +450,11 @@ namespace AutoGameApprication
             }
         }
 
+        internal void ShowStatus(string text)
+        {
+            StatusText.Text = text;
+        }
+
         private void ShowOperationError(Exception exception)
         {
             MessageBox.Show(this, exception.Message, "操作エラー", MessageBoxButton.OK, MessageBoxImage.Error);

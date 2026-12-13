@@ -4,6 +4,13 @@
   "id": "pokemon_legends_za",
   "displayName": "Pokémon LEGENDS Z-A",
   "order": 5,
+  // タイトル判定用の画像（設計資料 AutoGaming.drawio の「ゲームタイトルの解析」シートから切り出し）
+  "detection": {
+    "titleScreens": [
+      { "file": "images/pokemon_legends_za_title.png", "x": 192, "y": 112 }
+    ],
+    "homeIcons": [ "images/pokemon_legends_za_icon.png" ]
+  },
   "buttons": [
     { "button": "A", "action": "Confirm", "description": "決定、調べる・話しかける" },
     { "button": "B", "action": "Dash", "description": "ダッシュ" },

@@ -6,6 +6,14 @@
   "id": "pokemon_sv",
   "displayName": "ポケットモンスター スカーレット・バイオレット",
   "order": 1,
+  // タイトル判定用の画像（設計資料 AutoGaming.drawio の「ゲームタイトルの解析」シートから切り出し）
+  "detection": {
+    "titleScreens": [
+      { "file": "images/pokemon_sv_scarlet_title.png", "x": 688, "y": 107 },
+      { "file": "images/pokemon_sv_violet_title.png", "x": 688, "y": 107 }
+    ],
+    "homeIcons": [ "images/pokemon_sv_scarlet_icon.png", "images/pokemon_sv_violet_icon.png" ]
+  },
   "buttons": [
     { "button": "A", "action": "Confirm", "description": "決定" },
     { "button": "B", "action": "Back", "description": "戻る" },

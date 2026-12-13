@@ -20,6 +20,30 @@ namespace AutoGameApprication.Controller
     }
 
     /// <summary>
+    /// 映像に映っている画面がどのタイトルかを判定するための画像。
+    /// 画像ファイルは GameTitles フォルダーからの相対パスで書く。
+    /// </summary>
+    public sealed class TitleDetectionSettings
+    {
+        /// <summary>タイトル画面のロゴ。位置が決まっているので、その周りだけを探す。</summary>
+        public List<TitleScreenTemplate> TitleScreens { get; set; } = new();
+
+        /// <summary>HOME メニューのソフトアイコン。左端（起動中のソフト）の範囲を、大きさを変えながら探す。</summary>
+        public List<string> HomeIcons { get; set; } = new();
+    }
+
+    /// <summary>タイトル画面のロゴ画像と、1280x720 に縮めた画面での左上の位置。</summary>
+    public sealed class TitleScreenTemplate
+    {
+        public string File { get; set; } = string.Empty;
+        public int X { get; set; }
+        public int Y { get; set; }
+
+        /// <summary>位置のずれを吸収するため、この画素数まで周りを探す（1280x720 基準）。</summary>
+        public int Margin { get; set; } = 48;
+    }
+
+    /// <summary>
     /// ゲームタイトル毎のコントローラー設定。GameTitles/*.json を 1 ファイル 1 タイトルで読み込む。
     /// </summary>
     public sealed class GameControllerProfile
@@ -34,6 +58,9 @@ namespace AutoGameApprication.Controller
         public int Order { get; set; } = 100;
 
         public List<ControllerButtonAssignment> Buttons { get; set; } = new();
+
+        /// <summary>映像からこのタイトルを見分けるための画像。省略可。</summary>
+        public TitleDetectionSettings? Detection { get; set; }
 
         /// <summary>操作名に割り当てられたボタンを返す（複数ある場合は先頭）。</summary>
         public SwitchButton? FindButton(string action)

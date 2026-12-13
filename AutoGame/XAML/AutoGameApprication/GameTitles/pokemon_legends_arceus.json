@@ -4,6 +4,13 @@
   "id": "pokemon_legends_arceus",
   "displayName": "Pokémon LEGENDS アルセウス",
   "order": 4,
+  // タイトル判定用の画像（設計資料 AutoGaming.drawio の「ゲームタイトルの解析」シートから切り出し）
+  "detection": {
+    "titleScreens": [
+      { "file": "images/pokemon_legends_arceus_title.png", "x": 821, "y": 197 }
+    ],
+    "homeIcons": [ "images/pokemon_legends_arceus_icon.png" ]
+  },
   "buttons": [
     { "button": "A", "action": "Confirm", "description": "決定、調べる・話しかける" },
     { "button": "B", "action": "Crouch", "description": "しゃがむ・立つ" },
