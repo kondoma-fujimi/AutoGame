@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <None Include="VisionTemplates\**\*" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="GameTitles\*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

@@ -1,4 +1,5 @@
-﻿using OpenCvSharp;
+﻿using AutoGameApprication.Controller;
+using OpenCvSharp;
 using OpenCvSharp.WpfExtensions;
 using System.IO;
 using System.Windows;
@@ -28,15 +29,23 @@ namespace AutoGameApprication
         public bool IsCapturingForBackground => _isCapturing;
         public bool IsRecording => _isRecording;
         public GameSettings Settings { get; set; }
+
+        /// <summary>開いているプロジェクトファイルのパス。未保存なら null。</summary>
+        public string? ProjectFilePath { get; set; }
+
+        /// <summary>プロジェクトのゲームタイトルに対応するコントローラー設定。見つからなければ null。</summary>
+        public GameControllerProfile? ControllerProfile { get; private set; }
         public string OutputDirectory
         {
             get => Settings.OutputDirectory;
             set => Settings.OutputDirectory = value;
         }
 
-        public MainWindow(GameSettings? settings = null)
+        public MainWindow(GameSettings? settings = null, string? projectFilePath = null)
         {
             Settings = settings ?? new GameSettings();
+            ProjectFilePath = projectFilePath;
+            LoadControllerProfile();
             InitializeComponent();
             _captureTimer = new DispatcherTimer
             {
@@ -49,6 +58,21 @@ namespace AutoGameApprication
             Loaded += MainWindow_Loaded;
             Closed += (_, _) => StopCapture();
             AppLog.Write($"ゲーム画面を開始しました: {Settings.GameTitle}");
+        }
+
+        /// <summary>Settings のゲームタイトルに合わせてコントローラー設定を読み込み直す。</summary>
+        public void LoadControllerProfile()
+        {
+            ControllerProfile = GameTitleCatalog.Find(Settings);
+            if (ControllerProfile is null)
+            {
+                AppLog.Write($"ゲームタイトル「{Settings.GameTitle}」のコントローラー設定が見つかりません（{GameTitleCatalog.DirectoryPath}）。");
+                return;
+            }
+
+            // 古い設定ファイル（タイトル名のみ）の場合は識別子を補う
+            Settings.GameTitleId = ControllerProfile.Id;
+            AppLog.Write($"コントローラー設定を読み込みました: {ControllerProfile.DisplayName}（{ControllerProfile.Buttons.Count}件）");
         }
 
         private void MainWindow_Loaded(object sender, RoutedEventArgs e)

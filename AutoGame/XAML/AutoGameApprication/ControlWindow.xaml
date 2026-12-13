@@ -56,9 +56,9 @@
               BorderThickness="1"
               Background="White">
             <MenuItem Header="ファイル">
-                <MenuItem Header="設定ファイルを開く..." Click="OpenSettingsMenuItem_Click" />
+                <MenuItem Header="プロジェクトを開く..." Click="OpenSettingsMenuItem_Click" />
                 <Separator />
-                <MenuItem Header="設定ファイルを保存" Click="SaveSettingsMenuItem_Click" />
+                <MenuItem Header="プロジェクトを保存" Click="SaveSettingsMenuItem_Click" />
                 <MenuItem Header="名前を付けて保存..." Click="SaveSettingsAsMenuItem_Click" />
             </MenuItem>
             <MenuItem Header="表示">

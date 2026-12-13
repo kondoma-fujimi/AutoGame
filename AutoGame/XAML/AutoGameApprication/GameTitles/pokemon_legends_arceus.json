@@ -1,0 +1,28 @@
+{
+  // ゲームタイトル毎のコントローラー設定（1ファイル1タイトル）。
+  // 出典: Sphinx/docs/設計資料/AI/controller.md の「LEGENDS アルセウス」（Web の攻略情報から作成。実機で要確認）
+  "id": "pokemon_legends_arceus",
+  "displayName": "Pokémon LEGENDS アルセウス",
+  "order": 4,
+  "buttons": [
+    { "button": "A", "action": "Confirm", "description": "決定、調べる・話しかける" },
+    { "button": "B", "action": "Crouch", "description": "しゃがむ・立つ" },
+    { "button": "Home", "action": "Home", "description": "ホーム戻る" },
+    { "button": "Capture", "action": "ScreenCapture", "description": "画面キャプチャ" },
+    { "button": "LeftStick", "action": "Move", "description": "移動" },
+    { "button": "RightStick", "action": "CameraMove", "description": "カメラ操作、狙いを付ける" },
+    { "button": "LeftStickClick", "action": "Dash", "description": "ダッシュ" },
+    { "button": "X", "action": "ToggleItemOrPokemon", "description": "道具とポケモンの切り替え" },
+    { "button": "Y", "action": "Dodge", "description": "回避" },
+    { "button": "L", "action": "SelectPrevious", "description": "道具・ポケモンの選択（前）" },
+    { "button": "R", "action": "SelectNext", "description": "道具・ポケモンの選択（次）" },
+    { "button": "ZL", "action": "Focus", "description": "近くの対象に注目する" },
+    { "button": "ZR", "action": "Throw", "description": "狙って投げる（道具・ポケモン）" },
+    { "button": "Plus", "action": "RidePokemon", "description": "ポケモンに乗る" },
+    { "button": "Minus", "action": "ArcPhone", "description": "アルセウスフォンを見る" },
+    { "button": "DpadUp", "action": "OpenMenu", "description": "メニュー画面を開く" },
+    { "button": "DpadDown", "action": "Pokedex", "description": "図鑑" },
+    { "button": "DpadLeft", "action": "ChangeRide", "description": "乗るポケモンの切り替え" },
+    { "button": "DpadRight", "action": "ChangeRide", "description": "乗るポケモンの切り替え" }
+  ]
+}
