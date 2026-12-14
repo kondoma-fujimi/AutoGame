@@ -8,15 +8,123 @@
         MinHeight="280"
         WindowStartupLocation="CenterOwner"
         ResizeMode="CanResize"
-        Background="White">
+        Background="{DynamicResource PcbBaseBrush}"
+        Foreground="{DynamicResource SilkBrush}">
     <Window.Resources>
+        <!--
+            カラーパレット（組込み / 基板風）
+            色を変えたいときは、ここの Color だけ直せば画面全体に反映される。
+              緑   = 基板（ソルダーレジスト）
+              銅   = 配線・パッド
+              銀   = はんだ・金属部品
+              白   = シルク印刷（基板上の文字）
+        -->
+        <Color x:Key="PcbBaseColor">#0E3B27</Color>
+        <Color x:Key="PcbBoardColor">#17573A</Color>
+        <Color x:Key="PcbBoardHoverColor">#20714B</Color>
+        <Color x:Key="PcbPanelColor">#0A2C1D</Color>
+        <Color x:Key="CopperColor">#B87333</Color>
+        <Color x:Key="CopperLightColor">#E0A066</Color>
+        <Color x:Key="CopperDarkColor">#7A4A1F</Color>
+        <Color x:Key="SilverColor">#C4CAD0</Color>
+        <Color x:Key="SilverLightColor">#E6EAED</Color>
+        <Color x:Key="SilverDarkColor">#8A939B</Color>
+        <Color x:Key="SilkColor">#EEF3EC</Color>
+        <Color x:Key="InkColor">#14231B</Color>
+
+        <SolidColorBrush x:Key="PcbBaseBrush" Color="{StaticResource PcbBaseColor}" />
+        <SolidColorBrush x:Key="PcbBoardBrush" Color="{StaticResource PcbBoardColor}" />
+        <SolidColorBrush x:Key="PcbBoardHoverBrush" Color="{StaticResource PcbBoardHoverColor}" />
+        <SolidColorBrush x:Key="PcbPanelBrush" Color="{StaticResource PcbPanelColor}" />
+        <SolidColorBrush x:Key="CopperBrush" Color="{StaticResource CopperColor}" />
+        <SolidColorBrush x:Key="CopperLightBrush" Color="{StaticResource CopperLightColor}" />
+        <SolidColorBrush x:Key="CopperDarkBrush" Color="{StaticResource CopperDarkColor}" />
+        <SolidColorBrush x:Key="SilverBrush" Color="{StaticResource SilverColor}" />
+        <SolidColorBrush x:Key="SilverLightBrush" Color="{StaticResource SilverLightColor}" />
+        <SolidColorBrush x:Key="SilverDarkBrush" Color="{StaticResource SilverDarkColor}" />
+        <SolidColorBrush x:Key="SilkBrush" Color="{StaticResource SilkColor}" />
+        <SolidColorBrush x:Key="InkBrush" Color="{StaticResource InkColor}" />
+
+        <!-- 銀色の金属っぽいグラデーション（小さいボタン用） -->
+        <LinearGradientBrush x:Key="SilverGradientBrush" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Offset="0" Color="{StaticResource SilverLightColor}" />
+            <GradientStop Offset="1" Color="{StaticResource SilverColor}" />
+        </LinearGradientBrush>
+
+        <!-- 銅のパッドっぽいグラデーション（丸ボタン用） -->
+        <RadialGradientBrush x:Key="CopperPadBrush" GradientOrigin="0.35,0.3">
+            <GradientStop Offset="0" Color="{StaticResource CopperLightColor}" />
+            <GradientStop Offset="1" Color="{StaticResource CopperColor}" />
+        </RadialGradientBrush>
+
+        <!--
+            ボタンの土台テンプレート。
+            WPF標準のボタンはマウスを乗せると水色になるので、
+            色を自分で決めるためにテンプレートを差し替えている（形・余白は標準と同じ）。
+        -->
+        <ControlTemplate x:Key="FlatButtonTemplate" TargetType="Button">
+            <Border x:Name="Root"
+                    Background="{TemplateBinding Background}"
+                    BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="{TemplateBinding BorderThickness}"
+                    SnapsToDevicePixels="True">
+                <ContentPresenter Margin="{TemplateBinding Padding}"
+                                  HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                  VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                  RecognizesAccessKey="True" />
+            </Border>
+            <ControlTemplate.Triggers>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter TargetName="Root" Property="Opacity" Value="0.5" />
+                </Trigger>
+            </ControlTemplate.Triggers>
+        </ControlTemplate>
+
+        <!-- 普通のボタン（Capture先変更 / Defaultに戻す / 再取得）＝ 銀色の金属パーツ -->
+        <Style TargetType="Button">
+            <Setter Property="Background" Value="{StaticResource SilverGradientBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource SilverDarkBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Padding" Value="1" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template" Value="{StaticResource FlatButtonTemplate}" />
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{StaticResource SilverLightBrush}" />
+                    <Setter Property="BorderBrush" Value="{StaticResource CopperBrush}" />
+                </Trigger>
+                <Trigger Property="IsPressed" Value="True">
+                    <Setter Property="Background" Value="{StaticResource SilverDarkBrush}" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- Auto / Manual ＝ 緑の基板に銅の配線ライン -->
         <Style x:Key="ToolbarButtonStyle" TargetType="Button">
-            <Setter Property="Background" Value="White" />
-            <Setter Property="BorderBrush" Value="Black" />
+            <Setter Property="Background" Value="{StaticResource PcbBoardBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource CopperBrush}" />
             <Setter Property="BorderThickness" Value="0,0,1,1" />
+            <Setter Property="Foreground" Value="{StaticResource SilkBrush}" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
             <Setter Property="FontSize" Value="14" />
             <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template" Value="{StaticResource FlatButtonTemplate}" />
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{StaticResource PcbBoardHoverBrush}" />
+                    <Setter Property="Foreground" Value="{StaticResource CopperLightBrush}" />
+                </Trigger>
+                <Trigger Property="IsPressed" Value="True">
+                    <Setter Property="Background" Value="{StaticResource PcbPanelBrush}" />
+                </Trigger>
+            </Style.Triggers>
         </Style>
+
+        <!-- 接続 / Capture / 録画 ＝ 銅のスルーホールパッド（縁が銀のはんだ） -->
         <Style x:Key="RoundToolbarButtonStyle"
                TargetType="Button"
                BasedOn="{StaticResource ToolbarButtonStyle}">
@@ -26,19 +134,57 @@
             <Setter Property="HorizontalAlignment" Value="Center" />
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="FontSize" Value="11" />
+            <Setter Property="Background" Value="{StaticResource CopperPadBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource SilverBrush}" />
+            <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Grid>
-                            <Ellipse Fill="{TemplateBinding Background}"
+                        <Grid x:Name="Root">
+                            <Ellipse x:Name="Pad"
+                                     Fill="{TemplateBinding Background}"
                                      Stroke="{TemplateBinding BorderBrush}"
-                                     StrokeThickness="1" />
+                                     StrokeThickness="2" />
                             <ContentPresenter HorizontalAlignment="Center"
                                               VerticalAlignment="Center" />
                         </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Pad" Property="Fill" Value="{StaticResource CopperLightBrush}" />
+                                <Setter TargetName="Pad" Property="Stroke" Value="{StaticResource SilverLightBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Pad" Property="Fill" Value="{StaticResource CopperDarkBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Root" Property="Opacity" Value="0.5" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
+            <Style.Triggers>
+                <!-- 親スタイルのホバー時の文字色(銅)を打ち消して、銅の上でも読める黒文字のままにする -->
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <!--
+            メニュー。一番上の「ファイル」「表示」だけ白文字にして、
+            開いたときに出る中身(白っぽい背景)は黒文字のままにする。
+        -->
+        <Style x:Key="PcbMenuItemStyle" TargetType="MenuItem">
+            <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
+            <Style.Triggers>
+                <Trigger Property="Role" Value="TopLevelHeader">
+                    <Setter Property="Foreground" Value="{StaticResource SilkBrush}" />
+                </Trigger>
+                <Trigger Property="Role" Value="TopLevelItem">
+                    <Setter Property="Foreground" Value="{StaticResource SilkBrush}" />
+                </Trigger>
+            </Style.Triggers>
         </Style>
     </Window.Resources>
 
@@ -52,9 +198,12 @@
         </Grid.RowDefinitions>
 
         <Menu Grid.Row="0"
-              BorderBrush="Black"
+              BorderBrush="{StaticResource CopperBrush}"
               BorderThickness="1"
-              Background="White">
+              Background="{StaticResource PcbBoardBrush}">
+            <Menu.Resources>
+                <Style TargetType="MenuItem" BasedOn="{StaticResource PcbMenuItemStyle}" />
+            </Menu.Resources>
             <MenuItem Header="ファイル">
                 <MenuItem Header="プロジェクトを開く..." Click="OpenSettingsMenuItem_Click" />
                 <Separator />
@@ -84,11 +233,12 @@
                        Grid.Column="2"
                        Margin="8,0"
                        VerticalAlignment="Center"
+                       Foreground="{StaticResource SilverBrush}"
                        TextTrimming="CharacterEllipsis"
                        ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
         </Grid>
 
-        <Border Grid.Row="2" BorderBrush="Black" BorderThickness="0,0,1,1">
+        <Border Grid.Row="2" BorderBrush="{StaticResource CopperBrush}" BorderThickness="0,0,1,1">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="1.05*" />
@@ -124,6 +274,7 @@
                            Text="タイトル未設定"
                            HorizontalAlignment="Center"
                            VerticalAlignment="Center"
+                           Foreground="{StaticResource CopperLightBrush}"
                            TextTrimming="CharacterEllipsis"
                            ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
                            FontSize="14" />
@@ -131,7 +282,8 @@
         </Border>
 
         <Border Grid.Row="3"
-                BorderBrush="Black"
+                Background="{StaticResource PcbPanelBrush}"
+                BorderBrush="{StaticResource CopperBrush}"
                 BorderThickness="0,0,1,1">
             <TextBlock x:Name="StatusText"
                        Text="Control画面 / Autoの設定画面"
@@ -158,6 +310,7 @@
                       Grid.Column="1"
                       Margin="4,2"
                       VerticalContentAlignment="Center"
+                      BorderBrush="{StaticResource SilverDarkBrush}"
                       SelectionChanged="ComPortComboBox_SelectionChanged" />
             <Button Grid.Column="2"
                     Content="再取得"
@@ -172,6 +325,7 @@
                       Grid.Column="4"
                       Margin="4,2"
                       VerticalContentAlignment="Center"
+                      BorderBrush="{StaticResource SilverDarkBrush}"
                       ToolTip="キャプチャボードを名前で選択します"
                       SelectionChanged="CaptureDeviceComboBox_SelectionChanged" />
             <Button Grid.Column="5"
@@ -183,7 +337,8 @@
                        Grid.Column="6"
                        Text="115200 bps / 8N1"
                        HorizontalAlignment="Center"
-                       VerticalAlignment="Center" />
+                       VerticalAlignment="Center"
+                       Foreground="{StaticResource CopperLightBrush}" />
         </Grid>
     </Grid>
 </Window>
