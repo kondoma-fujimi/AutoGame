@@ -1,3 +1,5 @@
+using AutoGameApprication.EggHatching;
+
 namespace AutoGameApprication
 {
     /// <summary>
@@ -20,5 +22,8 @@ namespace AutoGameApprication
         // キャプチャボードのデバイス名。設定されていれば番号よりも優先して使う
         // （USBの抜き差しなどで番号が変わっても同じキャプチャボードを開けるようにするため）。
         public string CaptureDeviceName { get; set; } = string.Empty;
+
+        /// <summary>孵化メニュー（AUTO）で入力した内容。</summary>
+        public EggHatchSettings EggHatch { get; set; } = new();
     }
 }

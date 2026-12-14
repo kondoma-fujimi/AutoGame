@@ -19,6 +19,7 @@
     <None Include="VisionTemplates\**\*" CopyToOutputDirectory="PreserveNewest" />
     <None Include="GameTitles\*.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="GameTitles\images\*.png" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="PokemonData\*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
