@@ -143,6 +143,7 @@ namespace AutoGameApprication
                 _mainWindow.ProjectFilePath = dialog.FileName;
                 _mainWindow.LoadControllerProfile();
                 ProjectStore.AddRecentProject(dialog.FileName, settings);
+                _autoGameWindow?.LoadFromSettings();
                 RefreshGameTitleLabel();
                 RefreshOutputDirectoryLabel();
                 RefreshComPorts(settings.ComPortName);
@@ -188,6 +189,7 @@ namespace AutoGameApprication
 
         private void SaveSettingsToFile(string filePath)
         {
+            _autoGameWindow?.ApplyToSettings();
             try
             {
                 ProjectStore.Save(_mainWindow.Settings, filePath);
@@ -479,6 +481,7 @@ namespace AutoGameApprication
         private void SaveProjectOnClose()
         {
             string? filePath = _mainWindow.ProjectFilePath;
+            _autoGameWindow?.ApplyToSettings();
             if (string.IsNullOrWhiteSpace(filePath))
             {
                 return;

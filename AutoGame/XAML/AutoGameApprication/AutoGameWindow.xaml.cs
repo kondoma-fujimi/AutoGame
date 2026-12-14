@@ -1,6 +1,12 @@
+using System.IO;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Threading;
 using AutoGameApprication.Automation;
+using AutoGameApprication.EggHatching;
+using AutoGameApprication.PokemonData;
+using AutoGameApprication.Projects;
 
 namespace AutoGameApprication
 {
@@ -25,7 +31,265 @@ namespace AutoGameApprication
                 Interval = TimeSpan.FromMilliseconds(250)
             };
             _statusTimer.Tick += (_, _) => UpdateStatus();
-            Closed += (_, _) => StopAutomation();
+            Closed += (_, _) =>
+            {
+                StopAutomation();
+                // 閉じたときも入力内容をプロジェクトの設定に残す（プロジェクトの保存時に一緒に保存される）
+                ApplyToSettings();
+            };
+            LoadFromSettings();
+        }
+
+        private EggHatchSettings EggSettings => _mainWindow.Settings.EggHatch ??= new EggHatchSettings();
+
+        /// <summary>
+        /// プロジェクトの設定を画面に反映する。ゲームタイトルに出現するポケモンだけをリストに出す。
+        /// 別のプロジェクトを開いたときにも呼ぶ。
+        /// </summary>
+        public void LoadFromSettings()
+        {
+            GameSettings settings = _mainWindow.Settings;
+            EggHatchSettings egg = EggSettings;
+            egg.Normalize();
+
+            IReadOnlyList<PokemonEntry> candidates = PokemonDatabase.ForGame(settings.GameTitleId);
+            GameTitleText.Text = $"{settings.GameTitle}（{candidates.Count}種）";
+            MessageText.Text = PokemonDatabase.LoadError ?? string.Empty;
+
+            foreach (ComboBox comboBox in PokemonComboBoxes)
+            {
+                comboBox.ItemsSource = candidates;
+            }
+
+            SelectPokemon(Parent1ComboBox, egg.Parent1);
+            SelectPokemon(Parent2ComboBox, egg.Parent2);
+            SelectPokemon(HatchComboBox, egg.Hatch);
+
+            RefreshBoxLists(egg.BoxNames);
+            SelectBox(Parent1BoxComboBox, egg.Parent1);
+            SelectBox(Parent2BoxComboBox, egg.Parent2);
+            SelectBox(HatchBoxComboBox, egg.Hatch);
+
+            DesiredCountTextBox.Text = egg.DesiredCount.ToString();
+        }
+
+        /// <summary>画面の入力内容をプロジェクトの設定に書き込む。</summary>
+        public void ApplyToSettings()
+        {
+            EggHatchSettings egg = EggSettings;
+            ReadSelection(Parent1ComboBox, Parent1BoxComboBox, egg.Parent1);
+            ReadSelection(Parent2ComboBox, Parent2BoxComboBox, egg.Parent2);
+            ReadSelection(HatchComboBox, HatchBoxComboBox, egg.Hatch);
+            if (int.TryParse(DesiredCountTextBox.Text.Trim(), out int desiredCount) && desiredCount > 0)
+            {
+                egg.DesiredCount = desiredCount;
+            }
+        }
+
+        private IEnumerable<ComboBox> PokemonComboBoxes => new[] { Parent1ComboBox, Parent2ComboBox, HatchComboBox };
+
+        private IEnumerable<ComboBox> BoxComboBoxes => new[] { Parent1BoxComboBox, Parent2BoxComboBox, HatchBoxComboBox };
+
+        private static void SelectPokemon(ComboBox comboBox, PokemonBoxSelection selection)
+        {
+            PokemonEntry? entry = selection.DexNo > 0
+                ? ((IEnumerable<PokemonEntry>)comboBox.ItemsSource).FirstOrDefault(item => item.DexNo == selection.DexNo)
+                : null;
+            comboBox.SelectedItem = entry;
+            if (entry is null)
+            {
+                // このゲームタイトルに出ないポケモンが保存されていた場合も名前は残しておく
+                comboBox.Text = selection.DexNo > 0 ? selection.PokemonName : string.Empty;
+            }
+        }
+
+        private static void SelectBox(ComboBox comboBox, PokemonBoxSelection selection)
+        {
+            var names = (List<string>)comboBox.ItemsSource;
+            int index = selection.BoxIndex;
+            if (index < 0 || index >= names.Count)
+            {
+                index = string.IsNullOrEmpty(selection.BoxName) ? -1 : names.IndexOf(selection.BoxName);
+            }
+
+            comboBox.SelectedIndex = index;
+        }
+
+        private void ReadSelection(ComboBox pokemonComboBox, ComboBox boxComboBox, PokemonBoxSelection selection)
+        {
+            PokemonEntry? entry = ResolvePokemon(pokemonComboBox);
+            if (entry is not null)
+            {
+                selection.DexNo = entry.DexNo;
+                selection.PokemonName = entry.Name;
+            }
+            else if (string.IsNullOrWhiteSpace(pokemonComboBox.Text))
+            {
+                selection.DexNo = 0;
+                selection.PokemonName = string.Empty;
+            }
+
+            selection.BoxIndex = boxComboBox.SelectedIndex;
+            selection.BoxName = boxComboBox.SelectedItem as string ?? string.Empty;
+        }
+
+        /// <summary>選択中、または入力された文字（名前・図鑑No.）に合うポケモンを返す。</summary>
+        private static PokemonEntry? ResolvePokemon(ComboBox comboBox)
+        {
+            var candidates = (IEnumerable<PokemonEntry>)comboBox.ItemsSource;
+            if (comboBox.SelectedItem is PokemonEntry selected &&
+                (string.IsNullOrWhiteSpace(comboBox.Text) || comboBox.Text == selected.Name))
+            {
+                return selected;
+            }
+
+            return PokemonDatabase.Find(comboBox.Text, candidates);
+        }
+
+        private void RefreshBoxLists(List<string> boxNames)
+        {
+            foreach (ComboBox comboBox in BoxComboBoxes)
+            {
+                comboBox.ItemsSource = boxNames.ToList();
+            }
+        }
+
+        private void PokemonComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (sender is ComboBox comboBox)
+            {
+                UpdateSprite(comboBox);
+            }
+        }
+
+        private void PokemonComboBox_LostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
+        {
+            if (sender is ComboBox comboBox && !comboBox.IsKeyboardFocusWithin)
+            {
+                CommitTypedPokemon(comboBox);
+            }
+        }
+
+        private void PokemonComboBox_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Enter && sender is ComboBox comboBox)
+            {
+                CommitTypedPokemon(comboBox);
+            }
+        }
+
+        /// <summary>テキスト入力された名前・図鑑No.をリストの項目に確定させる。</summary>
+        private void CommitTypedPokemon(ComboBox comboBox)
+        {
+            if (string.IsNullOrWhiteSpace(comboBox.Text))
+            {
+                comboBox.SelectedItem = null;
+                UpdateSprite(comboBox);
+                return;
+            }
+
+            PokemonEntry? entry = ResolvePokemon(comboBox);
+            if (entry is null)
+            {
+                MessageText.Text = $"「{comboBox.Text}」は{_mainWindow.Settings.GameTitle}のポケモンに見つかりません。";
+                return;
+            }
+
+            MessageText.Text = PokemonDatabase.LoadError ?? string.Empty;
+            comboBox.SelectedItem = entry;
+            comboBox.Text = entry.Name;
+            UpdateSprite(comboBox);
+        }
+
+        private void UpdateSprite(ComboBox comboBox)
+        {
+            Image image = comboBox == Parent1ComboBox ? Parent1Sprite
+                : comboBox == Parent2ComboBox ? Parent2Sprite
+                : HatchSprite;
+            if (comboBox.SelectedItem is not PokemonEntry entry)
+            {
+                image.Source = null;
+                return;
+            }
+
+            image.Source = entry.Sprite;
+            if (entry.Sprite is null)
+            {
+                _ = DownloadSpriteForAsync(entry, image);
+            }
+        }
+
+        private static async Task DownloadSpriteForAsync(PokemonEntry entry, Image image)
+        {
+            await PokemonDatabase.DownloadMissingSpritesAsync(new[] { entry }, CancellationToken.None);
+            image.Source = entry.Sprite;
+        }
+
+        private void PickPokemonButton_Click(object sender, RoutedEventArgs e)
+        {
+            ComboBox comboBox = (sender as FrameworkElement)?.Tag switch
+            {
+                "Parent1" => Parent1ComboBox,
+                "Parent2" => Parent2ComboBox,
+                _ => HatchComboBox
+            };
+
+            var candidates = (IReadOnlyList<PokemonEntry>)comboBox.ItemsSource;
+            var picker = new PokemonPickerWindow(candidates, ResolvePokemon(comboBox), _mainWindow.Settings.GameTitle)
+            {
+                Owner = this
+            };
+            if (picker.ShowDialog() == true && picker.SelectedPokemon is PokemonEntry entry)
+            {
+                comboBox.SelectedItem = entry;
+                comboBox.Text = entry.Name;
+                UpdateSprite(comboBox);
+            }
+        }
+
+        private void EditBoxNamesButton_Click(object sender, RoutedEventArgs e)
+        {
+            var editor = new BoxNameEditorWindow(EggSettings.BoxNames)
+            {
+                Owner = this
+            };
+            if (editor.ShowDialog() != true)
+            {
+                return;
+            }
+
+            // 選択は位置（ボックス何番目か）で引き継ぐ
+            int[] selectedIndexes = BoxComboBoxes.Select(comboBox => comboBox.SelectedIndex).ToArray();
+            EggSettings.BoxNames = editor.BoxNames;
+            RefreshBoxLists(editor.BoxNames);
+            int i = 0;
+            foreach (ComboBox comboBox in BoxComboBoxes)
+            {
+                int index = selectedIndexes[i++];
+                comboBox.SelectedIndex = index < editor.BoxNames.Count ? index : -1;
+            }
+        }
+
+        private void SaveButton_Click(object sender, RoutedEventArgs e)
+        {
+            ApplyToSettings();
+            GameSettings settings = _mainWindow.Settings;
+            string filePath = string.IsNullOrWhiteSpace(_mainWindow.ProjectFilePath)
+                ? ProjectStore.CreateDefaultFilePath(string.IsNullOrWhiteSpace(settings.ProjectName) ? settings.GameTitle : settings.ProjectName)
+                : _mainWindow.ProjectFilePath;
+            try
+            {
+                ProjectStore.Save(settings, filePath);
+                _mainWindow.ProjectFilePath = filePath;
+                ProjectStore.AddRecentProject(filePath, settings);
+                StatusText.Text = $"保存しました: {Path.GetFileName(filePath)}";
+                AppLog.Write($"孵化の設定をプロジェクトに保存しました: {filePath}");
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                AppLog.Write($"孵化の設定を保存できませんでした: {exception.Message}");
+                MessageBox.Show(this, exception.Message, "保存エラー", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
         }
 
         private void StartButton_Click(object sender, RoutedEventArgs e)

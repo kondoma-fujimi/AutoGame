@@ -64,6 +64,8 @@ namespace AutoGameApprication.Projects
             // 古い設定ファイルには無い項目を補う
             settings.CaptureDeviceName ??= string.Empty;
             settings.GameTitleId ??= string.Empty;
+            settings.EggHatch ??= new EggHatching.EggHatchSettings();
+            settings.EggHatch.Normalize();
             if (string.IsNullOrWhiteSpace(settings.ProjectName))
             {
                 settings.ProjectName = Path.GetFileNameWithoutExtension(filePath);
