@@ -1,7 +1,17 @@
 namespace AutoGameApprication
 {
+    /// <summary>
+    /// プロジェクトの設定。プロジェクトファイル（*.json）としてそのまま保存する。
+    /// </summary>
     public sealed class GameSettings
     {
+        /// <summary>プロジェクト名。既存プロジェクト一覧に表示する。</summary>
+        public string ProjectName { get; set; } = string.Empty;
+
+        /// <summary>ゲームタイトルの識別子（GameTitles/*.json の id）。コントローラー設定の読み込みに使う。</summary>
+        public string GameTitleId { get; set; } = string.Empty;
+
+        /// <summary>ゲームタイトルの表示名。</summary>
         public string GameTitle { get; set; } = "タイトル未設定";
         public string OutputDirectory { get; set; } = Environment.CurrentDirectory;
         public string ComPortName { get; set; } = "COM3";

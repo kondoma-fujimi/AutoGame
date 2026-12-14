@@ -1,0 +1,35 @@
+{
+  // ゲームタイトル毎のコントローラー設定（1ファイル1タイトル）。
+  // 出典: Sphinx/docs/設計資料/AI/controller.md の「LEGENDS Z-A」（Web の攻略情報から作成。実機で要確認）
+  "id": "pokemon_legends_za",
+  "displayName": "Pokémon LEGENDS Z-A",
+  "order": 5,
+  // タイトル判定用の画像（設計資料 AutoGaming.drawio の「ゲームタイトルの解析」シートから切り出し）
+  "detection": {
+    "titleScreens": [
+      { "file": "images/pokemon_legends_za_title.png", "x": 192, "y": 112 }
+    ],
+    "homeIcons": [ "images/pokemon_legends_za_icon.png" ]
+  },
+  "buttons": [
+    { "button": "A", "action": "Confirm", "description": "決定、調べる・話しかける" },
+    { "button": "B", "action": "Dash", "description": "ダッシュ" },
+    { "button": "Home", "action": "Home", "description": "ホーム戻る" },
+    { "button": "Capture", "action": "ScreenCapture", "description": "画面キャプチャ" },
+    { "button": "LeftStick", "action": "Move", "description": "移動" },
+    { "button": "RightStick", "action": "CameraMove", "description": "カメラ操作（ZL中は注目対象の切り替え）" },
+    { "button": "LeftStickClick", "action": "Crouch", "description": "しゃがむ・立つ" },
+    { "button": "RightStickClick", "action": "MegaEvolution", "description": "メガシンカ" },
+    { "button": "X", "action": "OpenMenu", "description": "メニュー画面を開く" },
+    { "button": "Y", "action": "Roll", "description": "回避（ローリング）" },
+    { "button": "L", "action": "CameraReset", "description": "カメラを正面に戻す" },
+    { "button": "ZL", "action": "Focus", "description": "長押しで対象に注目（中は X/A/B/Y で技）" },
+    { "button": "ZR", "action": "ThrowBall", "description": "モンスターボールを投げる（長押しで狙う）" },
+    { "button": "Plus", "action": "Map", "description": "マップ（注目中はプラス技の切り替え）" },
+    { "button": "Minus", "action": "PhotoMode", "description": "フォトモード" },
+    { "button": "DpadUp", "action": "SendOutPokemon", "description": "ポケモンを出す" },
+    { "button": "DpadDown", "action": "ReturnPokemon", "description": "ポケモンを戻す" },
+    { "button": "DpadLeft", "action": "SelectPokemon", "description": "ポケモンの選択" },
+    { "button": "DpadRight", "action": "SelectPokemon", "description": "ポケモンの選択" }
+  ]
+}

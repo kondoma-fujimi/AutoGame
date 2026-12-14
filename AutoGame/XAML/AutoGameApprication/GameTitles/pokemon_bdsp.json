@@ -1,0 +1,23 @@
+{
+  // ゲームタイトル毎のコントローラー設定（1ファイル1タイトル）。
+  // 出典: Sphinx/docs/設計資料/AI/controller.md の「BDSP（ブリリアントダイヤモンド・シャイニングパール）」（Web の攻略情報から作成。実機で要確認）
+  "id": "pokemon_bdsp",
+  "displayName": "ポケットモンスター ブリリアントダイヤモンド・シャイニングパール",
+  "order": 3,
+  "buttons": [
+    { "button": "A", "action": "Confirm", "description": "決定" },
+    { "button": "B", "action": "Back", "description": "キャンセル" },
+    { "button": "Home", "action": "Home", "description": "ホーム戻る" },
+    { "button": "Capture", "action": "ScreenCapture", "description": "画面キャプチャ" },
+    { "button": "LeftStick", "action": "Move", "description": "移動" },
+    { "button": "DpadUp", "action": "Move", "description": "移動（十字キー）" },
+    { "button": "DpadDown", "action": "Move", "description": "移動（十字キー）" },
+    { "button": "DpadLeft", "action": "Move", "description": "移動（十字キー）" },
+    { "button": "DpadRight", "action": "Move", "description": "移動（十字キー）" },
+    { "button": "X", "action": "OpenMenu", "description": "メニュー画面を開く" },
+    { "button": "Y", "action": "UnionRoom", "description": "ユニオンルームへ（クロガネジムクリア後）" },
+    { "button": "R", "action": "Poketch", "description": "ポケッチを使う（長押しで閉じる）" },
+    { "button": "Plus", "action": "Shortcut", "description": "ショートカット" },
+    { "button": "Minus", "action": "Shortcut", "description": "ショートカット" }
+  ]
+}

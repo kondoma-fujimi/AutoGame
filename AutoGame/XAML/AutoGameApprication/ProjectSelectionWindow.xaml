@@ -2,10 +2,10 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="AutoGame - プロジェクト選択"
-        Width="460"
-        Height="330"
-        MinWidth="420"
-        MinHeight="300"
+        Width="560"
+        Height="380"
+        MinWidth="460"
+        MinHeight="320"
         WindowStartupLocation="CenterScreen"
         Background="White">
     <Grid Margin="24">
@@ -29,31 +29,69 @@
                 <ColumnDefinition Width="88" />
             </Grid.ColumnDefinitions>
 
-            <Border Grid.Column="0"
-                    Padding="12"
-                    Background="White"
-                    BorderBrush="#888888"
-                    BorderThickness="1">
-                <TextBlock Text="既存プロジェクト一覧は未実装です。&#10;設定ファイル形式の決定後に対応します。"
-                           HorizontalAlignment="Center"
-                           VerticalAlignment="Center"
-                           TextAlignment="Center"
-                           Foreground="#555555"
-                           TextWrapping="Wrap" />
-            </Border>
+            <ListBox x:Name="ProjectListBox"
+                     Grid.Column="0"
+                     BorderBrush="#888888"
+                     BorderThickness="1"
+                     HorizontalContentAlignment="Stretch"
+                     SelectionChanged="ProjectListBox_SelectionChanged"
+                     MouseDoubleClick="ProjectListBox_MouseDoubleClick">
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel Margin="2,3" ToolTip="{Binding FilePath}">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Right"
+                                           Foreground="#777777"
+                                           Text="{Binding LastOpenedText}" />
+                                <TextBlock FontSize="14"
+                                           FontWeight="SemiBold"
+                                           TextTrimming="CharacterEllipsis"
+                                           Text="{Binding ProjectName}" />
+                            </DockPanel>
+                            <TextBlock Foreground="#555555"
+                                       TextTrimming="CharacterEllipsis"
+                                       Text="{Binding GameTitle}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
 
-            <Button Grid.Column="1"
-                    Content="削除"
-                    IsEnabled="False"
-                    Background="#F2F2F2"
-                    BorderBrush="#888888"
-                    BorderThickness="1"
-                    Margin="6,0,0,0" />
+            <TextBlock x:Name="EmptyListText"
+                       Grid.Column="0"
+                       Text="開いたことのあるプロジェクトはまだありません。&#10;「新規プロジェクト作成」から始めてください。"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center"
+                       TextAlignment="Center"
+                       Foreground="#555555"
+                       TextWrapping="Wrap"
+                       IsHitTestVisible="False" />
+
+            <StackPanel Grid.Column="1" Margin="6,0,0,0">
+                <Button x:Name="RemoveButton"
+                        Content="一覧から削除"
+                        Height="32"
+                        IsEnabled="False"
+                        Click="RemoveButton_Click"
+                        Background="#F2F2F2"
+                        BorderBrush="#888888"
+                        BorderThickness="1"
+                        ToolTip="一覧から外します（プロジェクトファイルは削除しません）" />
+                <Button Content="参照..."
+                        Height="32"
+                        Margin="0,6,0,0"
+                        Click="BrowseButton_Click"
+                        Background="#F2F2F2"
+                        BorderBrush="#888888"
+                        BorderThickness="1"
+                        ToolTip="一覧にないプロジェクトファイル（*.auto_gprjct）を開きます" />
+            </StackPanel>
         </Grid>
 
-        <Button Grid.Row="2"
+        <Button x:Name="OpenButton"
+                Grid.Row="2"
                 Content="プロジェクトを開く"
                 IsEnabled="False"
+                Click="OpenButton_Click"
                 Background="#F2F2F2"
                 BorderBrush="#888888"
                 BorderThickness="1"

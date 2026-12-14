@@ -1,0 +1,264 @@
+using System.IO;
+using AutoGameApprication.Controller;
+using OpenCvSharp;
+
+namespace AutoGameApprication.Automation.Vision;
+
+/// <summary>判定結果。Source は "タイトル画面" か "HOMEアイコン"。</summary>
+public sealed record GameTitleDetection(GameControllerProfile Profile, double Score, string Source, string TemplateFile);
+
+/// <summary>
+/// キャプチャ映像に映っている画面が、どのゲームタイトルのものかを判定する。
+/// 各タイトルの JSON（GameTitles/*.json）の detection に書かれた
+/// タイトル画面のロゴと、HOME メニュー左端（起動中のソフト）のアイコンをテンプレートマッチングで探す。
+/// 判定できるのはタイトル画面か HOME メニューが映っているときだけで、ゲーム中の画面では何も返さない。
+/// </summary>
+public sealed class GameTitleDetector : IDisposable
+{
+    // 判定は 1280x720 基準の半分（640x360）のグレースケールで行う（処理を軽くするため）。
+    private const int BaseWidth = 1280;
+    private const int BaseHeight = 720;
+    private const double WorkScale = 0.5;
+
+    // HOME メニューのアイコンの一辺（1280x720 基準）として探す範囲。
+    // Switch / Switch 2 や選択中かどうかで大きさが変わるため幅を持たせる。
+    private const int MinIconSize = 90;
+    private const int MaxIconSize = 260;
+    private const double IconScaleStep = 1.12;
+
+    // HOME メニューのソフトの列を探す範囲（1280x720 基準）。
+    // 起動中（最後に遊んだ）ソフトは左端に並ぶので、見つかったアイコンのうち一番左のものを採用する。
+    private static readonly Rect HomeIconArea = new(0, 60, 1280, 420);
+
+    public const double DefaultTitleScreenThreshold = 0.70;
+    public const double DefaultHomeIconThreshold = 0.78;
+
+    private readonly List<LoadedTitleScreen> _titleScreens = new();
+    private readonly List<LoadedHomeIcon> _homeIcons = new();
+
+    public double TitleScreenThreshold { get; set; } = DefaultTitleScreenThreshold;
+    public double HomeIconThreshold { get; set; } = DefaultHomeIconThreshold;
+
+    public bool HasTemplates => _titleScreens.Count > 0 || _homeIcons.Count > 0;
+
+    public static GameTitleDetector Load(IEnumerable<GameControllerProfile> profiles, string directory)
+    {
+        var detector = new GameTitleDetector();
+        foreach (GameControllerProfile profile in profiles)
+        {
+            TitleDetectionSettings? detection = profile.Detection;
+            if (detection is null)
+            {
+                continue;
+            }
+
+            foreach (TitleScreenTemplate template in detection.TitleScreens ?? new List<TitleScreenTemplate>())
+            {
+                Mat? image = LoadGray(directory, template.File, WorkScale);
+                if (image is not null)
+                {
+                    detector._titleScreens.Add(new LoadedTitleScreen(profile, template, image));
+                }
+            }
+
+            foreach (string file in detection.HomeIcons ?? new List<string>())
+            {
+                Mat? image = LoadGray(directory, file, 1.0);
+                if (image is not null)
+                {
+                    detector._homeIcons.Add(new LoadedHomeIcon(profile, file, CreateIconScales(image)));
+                    image.Dispose();
+                }
+            }
+        }
+
+        return detector;
+    }
+
+    /// <summary>実行フォルダーの GameTitles から読み込む。</summary>
+    public static GameTitleDetector LoadDefault() => Load(GameTitleCatalog.Profiles, GameTitleCatalog.DirectoryPath);
+
+    /// <summary>
+    /// フレーム（BGR、大きさは自由）に映っているタイトルを返す。分からなければ null。
+    /// UI スレッド以外から呼んでよい。
+    /// </summary>
+    public GameTitleDetection? Detect(Mat frame)
+    {
+        if (frame.Empty() || !HasTemplates)
+        {
+            return null;
+        }
+
+        using Mat gray = Normalize(frame);
+        GameTitleDetection? best = null;
+
+        foreach (LoadedTitleScreen titleScreen in _titleScreens)
+        {
+            double score = MatchTitleScreen(gray, titleScreen);
+            if (score >= TitleScreenThreshold && (best is null || score > best.Score))
+            {
+                best = new GameTitleDetection(titleScreen.Profile, score, "タイトル画面", titleScreen.Template.File);
+            }
+        }
+
+        if (best is not null)
+        {
+            return best;
+        }
+
+        // 他にインストールされているソフトのアイコンも並ぶため、一致したもののうち一番左を起動中のソフトとみなす。
+        (GameTitleDetection Detection, int X)? leftmost = null;
+        foreach (LoadedHomeIcon icon in _homeIcons)
+        {
+            (double score, int x) = MatchHomeIcon(gray, icon);
+            if (score < HomeIconThreshold)
+            {
+                continue;
+            }
+
+            if (leftmost is null || x < leftmost.Value.X)
+            {
+                leftmost = (new GameTitleDetection(icon.Profile, score, "HOMEアイコン", icon.File), x);
+            }
+        }
+
+        best = leftmost?.Detection;
+        return best;
+    }
+
+    private static Mat Normalize(Mat frame)
+    {
+        var size = new Size((int)(BaseWidth * WorkScale), (int)(BaseHeight * WorkScale));
+        using var resized = new Mat();
+        Cv2.Resize(frame, resized, size, 0, 0, InterpolationFlags.Area);
+        var gray = new Mat();
+        if (resized.Channels() == 1)
+        {
+            resized.CopyTo(gray);
+        }
+        else
+        {
+            Cv2.CvtColor(resized, gray, resized.Channels() == 4 ? ColorConversionCodes.BGRA2GRAY : ColorConversionCodes.BGR2GRAY);
+        }
+
+        return gray;
+    }
+
+    private static double MatchTitleScreen(Mat gray, LoadedTitleScreen titleScreen)
+    {
+        TitleScreenTemplate template = titleScreen.Template;
+        int margin = (int)(template.Margin * WorkScale);
+        Rect search = new Rect(
+                (int)(template.X * WorkScale) - margin,
+                (int)(template.Y * WorkScale) - margin,
+                titleScreen.Image.Width + margin * 2,
+                titleScreen.Image.Height + margin * 2)
+            .Intersect(new Rect(0, 0, gray.Width, gray.Height));
+        return Match(gray, search, titleScreen.Image);
+    }
+
+    /// <summary>一番よく一致した大きさでのスコアと、その左端の X 座標を返す。</summary>
+    private static (double Score, int X) MatchHomeIcon(Mat gray, LoadedHomeIcon icon)
+    {
+        var area = new Rect(
+                (int)(HomeIconArea.X * WorkScale),
+                (int)(HomeIconArea.Y * WorkScale),
+                (int)(HomeIconArea.Width * WorkScale),
+                (int)(HomeIconArea.Height * WorkScale))
+            .Intersect(new Rect(0, 0, gray.Width, gray.Height));
+        double bestScore = 0;
+        int bestX = int.MaxValue;
+        foreach (Mat scaled in icon.Scales)
+        {
+            (double score, Point location) = MatchWithLocation(gray, area, scaled);
+            if (score > bestScore)
+            {
+                bestScore = score;
+                bestX = area.X + location.X;
+            }
+        }
+
+        return (bestScore, bestX);
+    }
+
+    private static double Match(Mat gray, Rect search, Mat template) => MatchWithLocation(gray, search, template).Score;
+
+    private static (double Score, Point Location) MatchWithLocation(Mat gray, Rect search, Mat template)
+    {
+        if (search.Width < template.Width || search.Height < template.Height)
+        {
+            return (0, default);
+        }
+
+        using var region = new Mat(gray, search);
+        using var result = new Mat();
+        Cv2.MatchTemplate(region, template, result, TemplateMatchModes.CCoeffNormed);
+        Cv2.MinMaxLoc(result, out _, out double max, out _, out Point location);
+        return (double.IsFinite(max) ? max : 0, location);
+    }
+
+    private static List<Mat> CreateIconScales(Mat icon)
+    {
+        var scales = new List<Mat>();
+        for (double size = MinIconSize; size <= MaxIconSize; size *= IconScaleStep)
+        {
+            int side = Math.Max(8, (int)Math.Round(size * WorkScale));
+            var scaled = new Mat();
+            Cv2.Resize(icon, scaled, new Size(side, side), 0, 0, side < icon.Width ? InterpolationFlags.Area : InterpolationFlags.Linear);
+            scales.Add(scaled);
+        }
+
+        return scales;
+    }
+
+    private static Mat? LoadGray(string directory, string file, double scale)
+    {
+        string path = Path.Combine(directory, file);
+        if (!File.Exists(path))
+        {
+            AppLog.Write($"タイトル判定用の画像が見つかりません: {path}");
+            return null;
+        }
+
+        Mat image = Cv2.ImRead(path, ImreadModes.Grayscale);
+        if (image.Empty())
+        {
+            image.Dispose();
+            AppLog.Write($"タイトル判定用の画像を読み込めませんでした: {path}");
+            return null;
+        }
+
+        if (Math.Abs(scale - 1.0) < 0.001)
+        {
+            return image;
+        }
+
+        var resized = new Mat();
+        Cv2.Resize(image, resized, new Size(), scale, scale, InterpolationFlags.Area);
+        image.Dispose();
+        return resized;
+    }
+
+    public void Dispose()
+    {
+        foreach (LoadedTitleScreen titleScreen in _titleScreens)
+        {
+            titleScreen.Image.Dispose();
+        }
+
+        foreach (LoadedHomeIcon icon in _homeIcons)
+        {
+            foreach (Mat scaled in icon.Scales)
+            {
+                scaled.Dispose();
+            }
+        }
+
+        _titleScreens.Clear();
+        _homeIcons.Clear();
+    }
+
+    private sealed record LoadedTitleScreen(GameControllerProfile Profile, TitleScreenTemplate Template, Mat Image);
+
+    private sealed record LoadedHomeIcon(GameControllerProfile Profile, string File, List<Mat> Scales);
+}

@@ -1,0 +1,38 @@
+{
+  // ゲームタイトル毎のコントローラー設定（1ファイル1タイトル）。
+  // 出典: Sphinx/docs/設計資料/AI/controller.md の「SV」
+  // button に使える名前: A, B, X, Y, L, R, ZL, ZR, Plus, Minus, Home, Capture,
+  //   LeftStickClick, RightStickClick, DpadUp, DpadDown, DpadLeft, DpadRight, LeftStick, RightStick
+  "id": "pokemon_sv",
+  "displayName": "ポケットモンスター スカーレット・バイオレット",
+  "order": 1,
+  // タイトル判定用の画像（設計資料 AutoGaming.drawio の「ゲームタイトルの解析」シートから切り出し）
+  "detection": {
+    "titleScreens": [
+      { "file": "images/pokemon_sv_scarlet_title.png", "x": 688, "y": 107 },
+      { "file": "images/pokemon_sv_violet_title.png", "x": 688, "y": 107 }
+    ],
+    "homeIcons": [ "images/pokemon_sv_scarlet_icon.png", "images/pokemon_sv_violet_icon.png" ]
+  },
+  "buttons": [
+    { "button": "A", "action": "Confirm", "description": "決定" },
+    { "button": "B", "action": "Back", "description": "戻る" },
+    { "button": "Home", "action": "Home", "description": "ホーム戻る" },
+    { "button": "Capture", "action": "ScreenCapture", "description": "画面キャプチャ" },
+    { "button": "LeftStick", "action": "Move", "description": "移動" },
+    { "button": "RightStick", "action": "CameraMove", "description": "画面操作" },
+
+    { "button": "X", "action": "OpenMenu", "description": "メニュー画面を開く" },
+    { "button": "Y", "action": "Map", "description": "マップ" },
+    { "button": "L", "action": "Camera", "description": "カメラ" },
+    { "button": "R", "action": "LetsGo", "description": "レッツゴー" },
+    { "button": "ZL", "action": "Camera", "description": "カメラ" },
+    { "button": "ZR", "action": "TogglePartner", "description": "連れ歩き出す、戻す" },
+    { "button": "Plus", "action": "RideLegendary", "description": "コライドン/ミライドンライド" },
+    { "button": "Minus", "action": "Pokedex", "description": "図鑑" },
+    { "button": "DpadUp", "action": "CameraEmote", "description": "カメラアプリのエモート" },
+    { "button": "DpadDown", "action": "CameraEmote", "description": "カメラアプリのエモート" },
+    { "button": "DpadLeft", "action": "ChangeOutfit", "description": "服装の変更" },
+    { "button": "DpadRight", "action": "PowerStatus", "description": "孵化パワーなどのパワーの残り時間、ブルエクのミッション" }
+  ]
+}

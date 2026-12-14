@@ -1,4 +1,6 @@
-﻿using OpenCvSharp;
+﻿using AutoGameApprication.Automation.Vision;
+using AutoGameApprication.Controller;
+using OpenCvSharp;
 using OpenCvSharp.WpfExtensions;
 using System.IO;
 using System.Windows;
@@ -22,21 +24,37 @@ namespace AutoGameApprication
         private bool _isRecording;
         private int _recordingFrameIndex;
 
+        // 映っている画面のタイトル判定（プロジェクトと違うタイトルなら警告する）
+        private static readonly TimeSpan TitleCheckInterval = TimeSpan.FromSeconds(2);
+        private GameTitleDetector? _titleDetector;
+        private bool _titleDetectorLoaded;
+        private bool _titleCheckRunning;
+        private DateTime _lastTitleCheck = DateTime.MinValue;
+        private readonly HashSet<string> _reportedTitleIds = new(StringComparer.OrdinalIgnoreCase);
+
         public bool IsCapturing => _capture?.IsOpened() == true;
 
         // 自動化スレッドなど、UIスレッド以外からキャプチャ中かどうかを確認するためのフラグ。
         public bool IsCapturingForBackground => _isCapturing;
         public bool IsRecording => _isRecording;
         public GameSettings Settings { get; set; }
+
+        /// <summary>開いているプロジェクトファイルのパス。未保存なら null。</summary>
+        public string? ProjectFilePath { get; set; }
+
+        /// <summary>プロジェクトのゲームタイトルに対応するコントローラー設定。見つからなければ null。</summary>
+        public GameControllerProfile? ControllerProfile { get; private set; }
         public string OutputDirectory
         {
             get => Settings.OutputDirectory;
             set => Settings.OutputDirectory = value;
         }
 
-        public MainWindow(GameSettings? settings = null)
+        public MainWindow(GameSettings? settings = null, string? projectFilePath = null)
         {
             Settings = settings ?? new GameSettings();
+            ProjectFilePath = projectFilePath;
+            LoadControllerProfile();
             InitializeComponent();
             _captureTimer = new DispatcherTimer
             {
@@ -47,8 +65,34 @@ namespace AutoGameApprication
             // ウィンドウが表示された後（Loaded イベント）に行う
             _controlWindow = new ControlWindow(this);
             Loaded += MainWindow_Loaded;
-            Closed += (_, _) => StopCapture();
+            Closed += (_, _) =>
+            {
+                StopCapture();
+                // 判定中なら別スレッドが画像を使っているので破棄しない（アプリ終了時に解放される）
+                if (!_titleCheckRunning)
+                {
+                    _titleDetector?.Dispose();
+                }
+
+                _titleDetector = null;
+            };
             AppLog.Write($"ゲーム画面を開始しました: {Settings.GameTitle}");
+        }
+
+        /// <summary>Settings のゲームタイトルに合わせてコントローラー設定を読み込み直す。</summary>
+        public void LoadControllerProfile()
+        {
+            ControllerProfile = GameTitleCatalog.Find(Settings);
+            _reportedTitleIds.Clear();
+            if (ControllerProfile is null)
+            {
+                AppLog.Write($"ゲームタイトル「{Settings.GameTitle}」のコントローラー設定が見つかりません（{GameTitleCatalog.DirectoryPath}）。");
+                return;
+            }
+
+            // 古い設定ファイル（タイトル名のみ）の場合は識別子を補う
+            Settings.GameTitleId = ControllerProfile.Id;
+            AppLog.Write($"コントローラー設定を読み込みました: {ControllerProfile.DisplayName}（{ControllerProfile.Buttons.Count}件）");
         }
 
         private void MainWindow_Loaded(object sender, RoutedEventArgs e)
@@ -81,6 +125,7 @@ namespace AutoGameApprication
             _capture = capture;
             _isCapturing = true;
             _captureTimer.Start();
+            _reportedTitleIds.Clear();
             AppLog.Write($"キャプチャデバイス「{deviceLabel}」に接続しました。");
         }
 
@@ -207,6 +252,7 @@ namespace AutoGameApprication
             }
 
             GameScreen.Source = BitmapSourceConverter.ToBitmapSource(frame);
+            CheckGameTitle(frame);
 
             if (_isRecording)
             {
@@ -216,6 +262,93 @@ namespace AutoGameApprication
                     $"frame_{_recordingFrameIndex++:D5}.png");
                 Cv2.ImWrite(path, frame);
             }
+        }
+
+        /// <summary>
+        /// 一定間隔で、映っている画面（タイトル画面・HOME メニュー）のタイトルを判定する。
+        /// 判定は別スレッドで行い、結果は UI スレッドで OnGameTitleDetected に渡す。
+        /// </summary>
+        private void CheckGameTitle(Mat frame)
+        {
+            if (_titleCheckRunning || DateTime.Now - _lastTitleCheck < TitleCheckInterval)
+            {
+                return;
+            }
+
+            if (!_titleDetectorLoaded)
+            {
+                _titleDetectorLoaded = true;
+                try
+                {
+                    _titleDetector = GameTitleDetector.LoadDefault();
+                    if (!_titleDetector.HasTemplates)
+                    {
+                        AppLog.Write("タイトル判定用の画像が無いため、タイトル判定は行いません。");
+                    }
+                }
+                catch (Exception exception) when (exception is OpenCVException or IOException)
+                {
+                    AppLog.Write($"タイトル判定の準備に失敗しました: {exception.Message}");
+                    _titleDetector = null;
+                }
+            }
+
+            GameTitleDetector? detector = _titleDetector;
+            if (detector is null || !detector.HasTemplates)
+            {
+                return;
+            }
+
+            _lastTitleCheck = DateTime.Now;
+            _titleCheckRunning = true;
+            Mat copy = frame.Clone();
+            Task.Run(() =>
+            {
+                try
+                {
+                    return detector.Detect(copy);
+                }
+                finally
+                {
+                    copy.Dispose();
+                }
+            }).ContinueWith(task =>
+            {
+                _titleCheckRunning = false;
+                if (task.IsFaulted)
+                {
+                    AppLog.Write($"タイトル判定でエラーが発生しました: {task.Exception?.GetBaseException().Message}");
+                    return;
+                }
+
+                if (task.Result is not null && _isCapturing)
+                {
+                    OnGameTitleDetected(task.Result);
+                }
+            }, TaskScheduler.FromCurrentSynchronizationContext());
+        }
+
+        private void OnGameTitleDetected(GameTitleDetection detection)
+        {
+            string detectedId = detection.Profile.Id;
+            if (!_reportedTitleIds.Add(detectedId))
+            {
+                return;
+            }
+
+            if (string.Equals(detectedId, Settings.GameTitleId, StringComparison.OrdinalIgnoreCase))
+            {
+                AppLog.Write($"映像のタイトルがプロジェクトと一致しました: {detection.Profile.DisplayName}（{detection.Source} {detection.Score:F2}）");
+                return;
+            }
+
+            string message =
+                $"映っている画面は「{detection.Profile.DisplayName}」のようです（{detection.Source}で判定）。\n" +
+                $"このプロジェクトのゲームタイトルは「{Settings.GameTitle}」です。\n\n" +
+                "コントローラーの割り当てがタイトルと合っていない可能性があります。ゲームソフトかプロジェクトを確認してください。";
+            AppLog.Write($"警告: 映像のタイトル「{detection.Profile.DisplayName}」がプロジェクトのタイトル「{Settings.GameTitle}」と違います（{detection.Source} {detection.Score:F2}, {detection.TemplateFile}）");
+            _controlWindow.ShowStatus($"警告: 映像は「{detection.Profile.DisplayName}」です（プロジェクトは「{Settings.GameTitle}」）");
+            MessageBox.Show(this, message, "ゲームタイトルの確認", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
 
         private void StopCapture()

@@ -1,0 +1,28 @@
+{
+  // ゲームタイトル毎のコントローラー設定（1ファイル1タイトル）。
+  // 出典: Sphinx/docs/設計資料/AI/controller.md の「SS（ソード・シールド）」（Web の攻略情報から作成。実機で要確認）
+  "id": "pokemon_swsh",
+  "displayName": "ポケットモンスター ソード・シールド",
+  "order": 2,
+  // タイトル判定用の画像（設計資料 AutoGaming.drawio の「ゲームタイトルの解析」シートから切り出し）
+  "detection": {
+    "homeIcons": [ "images/pokemon_swsh_sword_icon.png", "images/pokemon_swsh_shield_icon.png" ]
+  },
+  "buttons": [
+    { "button": "A", "action": "Confirm", "description": "決定、話しかける・調べる" },
+    { "button": "B", "action": "Back", "description": "戻る、自転車のブースト" },
+    { "button": "Home", "action": "Home", "description": "ホーム戻る" },
+    { "button": "Capture", "action": "ScreenCapture", "description": "画面キャプチャ" },
+    { "button": "LeftStick", "action": "Move", "description": "移動" },
+    { "button": "RightStick", "action": "CameraMove", "description": "カメラ操作（ワイルドエリアのみ）" },
+    { "button": "X", "action": "OpenMenu", "description": "メニュー画面を開く" },
+    { "button": "Y", "action": "YComm", "description": "Y通信（ワイヤレス通信）を開く・閉じる" },
+    { "button": "L", "action": "CameraReset", "description": "カメラを正面に戻す（ワイルドエリアのみ）" },
+    { "button": "ZL", "action": "Confirm", "description": "話しかける・調べる（Aと同じ）" },
+    { "button": "ZR", "action": "Confirm", "description": "話しかける・調べる（Aと同じ）" },
+    { "button": "Plus", "action": "ToggleBicycle", "description": "自転車に乗る・降りる" },
+    { "button": "Minus", "action": "ToggleBicycle", "description": "自転車に乗る・降りる" },
+    { "button": "LeftStickClick", "action": "Whistle", "description": "口笛を吹く" },
+    { "button": "RightStickClick", "action": "CameraZoom", "description": "カメラのズーム（ワイルドエリアのみ）" }
+  ]
+}

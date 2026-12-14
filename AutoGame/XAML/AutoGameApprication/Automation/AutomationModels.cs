@@ -23,14 +23,16 @@ public sealed record GameStateSnapshot(
 
 public static class ControllerButtons
 {
-    public const ushort A = 1 << 0;
+    // ビット配置はファームウェア（SwitchDescriptors.h）と Manual 操作に合わせる。
+    // 以前は A=1<<0 などになっており、Auto で A を押すと Y が入力されていた。
+    public const ushort A = 1 << 2;
     public const ushort B = 1 << 1;
-    public const ushort X = 1 << 2;
-    public const ushort Y = 1 << 3;
-    public const ushort Plus = 1 << 4;
-    public const ushort Minus = 1 << 5;
-    public const ushort Home = 1 << 6;
-    public const ushort Capture = 1 << 7;
+    public const ushort X = 1 << 3;
+    public const ushort Y = 1 << 0;
+    public const ushort Plus = 1 << 9;
+    public const ushort Minus = 1 << 8;
+    public const ushort Home = 1 << 12;
+    public const ushort Capture = 1 << 13;
 }
 
 public interface IControllerCommand

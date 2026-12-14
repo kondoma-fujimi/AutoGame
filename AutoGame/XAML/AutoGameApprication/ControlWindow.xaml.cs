@@ -1,3 +1,4 @@
+using AutoGameApprication.Projects;
 using Microsoft.Win32;
 using System.IO;
 using System.IO.Ports;
@@ -15,7 +16,6 @@ namespace AutoGameApprication
         private SwitchController? _switchController;
         private AutoGameWindow? _autoGameWindow;
         private LogWindow? _logWindow;
-        private string? _settingsFilePath;
         private bool _updatingComPorts;
         private bool _updatingCaptureDevices;
 
@@ -23,7 +23,7 @@ namespace AutoGameApprication
         {
             _mainWindow = mainWindow;
             InitializeComponent();
-            GameTitleLabel.Text = _mainWindow.Settings.GameTitle;
+            RefreshGameTitleLabel();
             RefreshOutputDirectoryLabel();
             RefreshComPorts(_mainWindow.Settings.ComPortName);
             RefreshCaptureDevices();
@@ -31,6 +31,7 @@ namespace AutoGameApprication
             {
                 _autoGameWindow?.StopAutomation();
                 StopManualControl();
+                SaveProjectOnClose();
             };
             AppLog.Write($"設定を読み込みました: {_mainWindow.Settings.GameTitle}");
         }
@@ -116,8 +117,8 @@ namespace AutoGameApprication
         {
             var dialog = new OpenFileDialog
             {
-                Title = "設定ファイルを開く",
-                Filter = "AutoGame設定 (*.json)|*.json|すべてのファイル (*.*)|*.*",
+                Title = "プロジェクトを開く",
+                Filter = ProjectStore.OpenFileFilter,
                 CheckFileExists = true
             };
 
@@ -128,31 +129,26 @@ namespace AutoGameApprication
 
             try
             {
-                string json = File.ReadAllText(dialog.FileName);
-                GameSettings? settings = JsonSerializer.Deserialize<GameSettings>(json);
-                if (settings is null ||
-                    string.IsNullOrWhiteSpace(settings.GameTitle) ||
-                    string.IsNullOrWhiteSpace(settings.OutputDirectory) ||
-                    string.IsNullOrWhiteSpace(settings.ComPortName) ||
-                    (settings.CaptureDeviceIndex < 0 && string.IsNullOrWhiteSpace(settings.CaptureDeviceName)))
-                {
-                    throw new InvalidDataException("設定ファイルにゲームタイトル、出力先、COMポート、キャプチャデバイスを指定してください。");
-                }
+                GameSettings settings = ProjectStore.Load(dialog.FileName);
 
                 if (_switchController is not null)
                 {
                     StopManualControl();
                 }
 
+                // 開いていたプロジェクトの変更を失わないよう、切り替える前に保存する
+                SaveProjectOnClose();
+
                 _mainWindow.Settings = settings;
-                _settingsFilePath = dialog.FileName;
-                GameTitleLabel.Text = settings.GameTitle;
+                _mainWindow.ProjectFilePath = dialog.FileName;
+                _mainWindow.LoadControllerProfile();
+                ProjectStore.AddRecentProject(dialog.FileName, settings);
+                RefreshGameTitleLabel();
                 RefreshOutputDirectoryLabel();
                 RefreshComPorts(settings.ComPortName);
-                settings.CaptureDeviceName ??= string.Empty;
                 RefreshCaptureDevices();
-                AppLog.Write($"設定ファイルを開きました: {dialog.FileName} ({settings.GameTitle})");
-                StatusText.Text = $"設定を読み込みました: {settings.GameTitle}";
+                AppLog.Write($"プロジェクトを開きました: {dialog.FileName} ({settings.GameTitle})");
+                StatusText.Text = $"プロジェクトを読み込みました: {settings.ProjectName}（{settings.GameTitle}）";
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
             {
@@ -163,24 +159,24 @@ namespace AutoGameApprication
 
         private void SaveSettingsMenuItem_Click(object sender, RoutedEventArgs e)
         {
-            if (string.IsNullOrWhiteSpace(_settingsFilePath))
+            if (string.IsNullOrWhiteSpace(_mainWindow.ProjectFilePath))
             {
                 SaveSettingsAsMenuItem_Click(sender, e);
                 return;
             }
 
-            SaveSettingsToFile(_settingsFilePath);
+            SaveSettingsToFile(_mainWindow.ProjectFilePath);
         }
 
         private void SaveSettingsAsMenuItem_Click(object sender, RoutedEventArgs e)
         {
             var dialog = new SaveFileDialog
             {
-                Title = "設定ファイルを保存",
-                Filter = "AutoGame設定 (*.json)|*.json",
-                DefaultExt = ".json",
+                Title = "プロジェクトを保存",
+                Filter = ProjectStore.SaveFileFilter,
+                DefaultExt = ProjectStore.FileExtension,
                 AddExtension = true,
-                FileName = $"{MakeSafeFileName(_mainWindow.Settings.GameTitle)}.json",
+                FileName = $"{ProjectStore.MakeSafeFileName(GetProjectName())}{ProjectStore.FileExtension}",
                 OverwritePrompt = true
             };
 
@@ -194,11 +190,10 @@ namespace AutoGameApprication
         {
             try
             {
-                string json = JsonSerializer.Serialize(
-                    _mainWindow.Settings,
-                    new JsonSerializerOptions { WriteIndented = true });
-                File.WriteAllText(filePath, json);
-                _settingsFilePath = filePath;
+                ProjectStore.Save(_mainWindow.Settings, filePath);
+                _mainWindow.ProjectFilePath = filePath;
+                ProjectStore.AddRecentProject(filePath, _mainWindow.Settings);
+                RefreshGameTitleLabel();
                 AppLog.Write($"設定ファイルを保存しました: {filePath}");
                 StatusText.Text = $"設定を保存しました: {Path.GetFileName(filePath)}";
             }
@@ -455,19 +450,50 @@ namespace AutoGameApprication
             }
         }
 
+        internal void ShowStatus(string text)
+        {
+            StatusText.Text = text;
+        }
+
         private void ShowOperationError(Exception exception)
         {
             MessageBox.Show(this, exception.Message, "操作エラー", MessageBoxButton.OK, MessageBoxImage.Error);
         }
 
-        private static string MakeSafeFileName(string name)
+        private string GetProjectName()
         {
-            foreach (char invalidCharacter in Path.GetInvalidFileNameChars())
+            return string.IsNullOrWhiteSpace(_mainWindow.Settings.ProjectName)
+                ? _mainWindow.Settings.GameTitle
+                : _mainWindow.Settings.ProjectName;
+        }
+
+        private void RefreshGameTitleLabel()
+        {
+            GameSettings settings = _mainWindow.Settings;
+            GameTitleLabel.Text = string.IsNullOrWhiteSpace(settings.ProjectName)
+                ? settings.GameTitle
+                : $"{settings.ProjectName}（{settings.GameTitle}）";
+        }
+
+        /// <summary>保存先のあるプロジェクトは、閉じるときに自動で保存する。</summary>
+        private void SaveProjectOnClose()
+        {
+            string? filePath = _mainWindow.ProjectFilePath;
+            if (string.IsNullOrWhiteSpace(filePath))
             {
-                name = name.Replace(invalidCharacter, '_');
+                return;
             }
 
-            return string.IsNullOrWhiteSpace(name) ? "AutoGameSettings" : name;
+            try
+            {
+                ProjectStore.Save(_mainWindow.Settings, filePath);
+                ProjectStore.AddRecentProject(filePath, _mainWindow.Settings);
+                AppLog.Write($"プロジェクトを保存しました: {filePath}");
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                AppLog.Write($"プロジェクトを保存できませんでした: {exception.Message}");
+            }
         }
     }
 }
