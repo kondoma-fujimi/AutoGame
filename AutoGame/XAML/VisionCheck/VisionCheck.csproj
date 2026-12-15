@@ -15,6 +15,9 @@
   <ItemGroup>
     <Compile Include="..\AutoGameApprication\Automation\VisionModels.cs" Link="Shared\VisionModels.cs" />
     <Compile Include="..\AutoGameApprication\Automation\Vision\*.cs" Link="Shared\Vision\%(Filename)%(Extension)" />
+    <!-- GameTitleDetector.cs が使うゲームタイトル設定（GameControllerProfile など）とログ -->
+    <Compile Include="..\AutoGameApprication\Controller\*.cs" Link="Shared\Controller\%(Filename)%(Extension)" />
+    <Compile Include="..\AutoGameApprication\AppLog.cs" Link="Shared\AppLog.cs" />
   </ItemGroup>
 
   <ItemGroup>
