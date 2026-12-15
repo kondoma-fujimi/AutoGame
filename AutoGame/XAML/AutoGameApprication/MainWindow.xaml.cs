@@ -101,7 +101,7 @@ namespace AutoGameApprication
             Loaded -= MainWindow_Loaded;
             _controlWindow.Owner = this;
             _controlWindow.Show();
-            _controlWindow.ShowLogWindow();
+            _controlWindow.OnShownByMainWindow();
         }
 
         public void ToggleCapture()

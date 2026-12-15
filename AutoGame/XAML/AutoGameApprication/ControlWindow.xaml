@@ -51,7 +51,8 @@
             <RowDefinition Height="34" />
         </Grid.RowDefinitions>
 
-        <Menu Grid.Row="0"
+        <Menu x:Name="MainMenu"
+              Grid.Row="0"
               BorderBrush="Black"
               BorderThickness="1"
               Background="White">
@@ -60,10 +61,11 @@
                 <Separator />
                 <MenuItem Header="プロジェクトを保存" Click="SaveSettingsMenuItem_Click" />
                 <MenuItem Header="名前を付けて保存..." Click="SaveSettingsAsMenuItem_Click" />
+                <Separator />
+                <MenuItem Header="ログを保存..." Click="SaveLogMenuItem_Click" />
             </MenuItem>
-            <MenuItem Header="表示">
-                <MenuItem Header="ログ出力..." Click="ShowLogMenuItem_Click" />
-            </MenuItem>
+            <!-- Debugメニュー（ログ出力・AI解析デバッグ・孵化ステップ実行）は Debug ビルドのときだけ
+                 Debug/ControlWindow.Debug.cs でここに追加する。 -->
         </Menu>
 
         <Grid Grid.Row="1">

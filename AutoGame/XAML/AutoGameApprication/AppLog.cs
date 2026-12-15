@@ -1,3 +1,6 @@
+using System.IO;
+using System.Text;
+
 namespace AutoGameApprication
 {
     internal static class AppLog
@@ -24,6 +27,18 @@ namespace AutoGameApprication
             }
 
             EntryAdded?.Invoke(null, entry);
+        }
+
+        /// <summary>今までのログをテキストファイル（UTF-8）に書き出す。リリース版でも使える。</summary>
+        public static void SaveToFile(string path)
+        {
+            string? directory = Path.GetDirectoryName(path);
+            if (!string.IsNullOrEmpty(directory))
+            {
+                Directory.CreateDirectory(directory);
+            }
+
+            File.WriteAllLines(path, GetEntries(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
         }
     }
 }

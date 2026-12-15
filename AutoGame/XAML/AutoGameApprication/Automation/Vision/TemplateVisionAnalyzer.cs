@@ -4,7 +4,11 @@ using OpenCvSharp;
 
 namespace AutoGameApprication.Automation.Vision;
 
-public sealed record ScreenScore(GameScreen Screen, double Score, double Threshold, string TemplateFile);
+/// <summary>MatchRect は一番よく一致した位置（基準解像度での座標）。一致を探せなかったときは null。</summary>
+public sealed record ScreenScore(GameScreen Screen, double Score, double Threshold, string TemplateFile, Rect? MatchRect = null)
+{
+    public bool IsMatch => Score >= Threshold;
+}
 
 public sealed record ScreenClassification(
     GameScreen Screen,
@@ -40,6 +44,9 @@ public sealed class TemplateVisionAnalyzer : IVisionAnalyzer, IDisposable
     {
         _catalog = catalog;
     }
+
+    /// <summary>読み込んだテンプレート（Debug画面で判定枠を描くときに使う）。</summary>
+    public ScreenTemplateCatalog Catalog => _catalog;
 
     public static TemplateVisionAnalyzer Load(string directory) => new(ScreenTemplateCatalog.Load(directory));
 
@@ -116,17 +123,19 @@ public sealed class TemplateVisionAnalyzer : IVisionAnalyzer, IDisposable
         {
             double screenScore = 0;
             string screenTemplate = "";
+            Rect? screenRect = null;
             foreach (LoadedTemplate template in screen.Templates)
             {
-                double score = MatchTemplate(gray, template);
-                if (score > screenScore)
+                (double score, Rect? rect) = MatchTemplate(gray, template);
+                if (score > screenScore || screenRect is null)
                 {
-                    screenScore = score;
+                    screenScore = Math.Max(screenScore, score);
                     screenTemplate = template.Definition.File;
+                    screenRect = rect;
                 }
             }
 
-            scores.Add(new ScreenScore(screen.Definition.Screen, screenScore, screen.Definition.Threshold, screenTemplate));
+            scores.Add(new ScreenScore(screen.Definition.Screen, screenScore, screen.Definition.Threshold, screenTemplate, screenRect));
 
             // しきい値をどれだけ上回ったかで比べる（画面ごとにしきい値が違ってもよいように）。
             double margin = screenScore - screen.Definition.Threshold;
@@ -166,7 +175,7 @@ public sealed class TemplateVisionAnalyzer : IVisionAnalyzer, IDisposable
         return resized;
     }
 
-    private static double MatchTemplate(Mat gray, LoadedTemplate template)
+    private static (double Score, Rect? Rect) MatchTemplate(Mat gray, LoadedTemplate template)
     {
         TemplateDefinition definition = template.Definition;
         Rect search = new Rect(
@@ -177,14 +186,15 @@ public sealed class TemplateVisionAnalyzer : IVisionAnalyzer, IDisposable
             .Intersect(new Rect(0, 0, gray.Width, gray.Height));
         if (search.Width < template.Image.Width || search.Height < template.Image.Height)
         {
-            return 0;
+            return (0, null);
         }
 
         using var region = new Mat(gray, search);
         using var result = new Mat();
         Cv2.MatchTemplate(region, template.Image, result, TemplateMatchModes.CCoeffNormed);
-        Cv2.MinMaxLoc(result, out _, out double max);
-        return double.IsFinite(max) ? max : 0;
+        Cv2.MinMaxLoc(result, out _, out double max, out _, out Point location);
+        var matchRect = new Rect(search.X + location.X, search.Y + location.Y, template.Image.Width, template.Image.Height);
+        return (double.IsFinite(max) ? max : 0, matchRect);
     }
 
     /// <summary>

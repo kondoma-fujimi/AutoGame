@@ -7,6 +7,12 @@ namespace AutoGameApprication.Automation.Vision;
 /// <summary>判定結果。Source は "タイトル画面" か "HOMEアイコン"。</summary>
 public sealed record GameTitleDetection(GameControllerProfile Profile, double Score, string Source, string TemplateFile);
 
+/// <summary>Debug画面用：しきい値に関係なく求めた一致度。</summary>
+public sealed record GameTitleScore(GameControllerProfile Profile, double Score, double Threshold, string Source, string TemplateFile)
+{
+    public bool IsMatch => Score >= Threshold;
+}
+
 /// <summary>
 /// キャプチャ映像に映っている画面が、どのゲームタイトルのものかを判定する。
 /// 各タイトルの JSON（GameTitles/*.json）の detection に書かれた
@@ -124,6 +130,34 @@ public sealed class GameTitleDetector : IDisposable
 
         best = leftmost?.Detection;
         return best;
+    }
+
+    /// <summary>
+    /// しきい値に関係なく、すべてのテンプレートの一致度を返す（Debug画面用）。
+    /// タイトル画面のロゴと HOME アイコンそれぞれについて、テンプレートごとに 1 件ずつ。
+    /// </summary>
+    public IReadOnlyList<GameTitleScore> ScoreAll(Mat frame)
+    {
+        var scores = new List<GameTitleScore>();
+        if (frame.Empty() || !HasTemplates)
+        {
+            return scores;
+        }
+
+        using Mat gray = Normalize(frame);
+        foreach (LoadedTitleScreen titleScreen in _titleScreens)
+        {
+            double score = MatchTitleScreen(gray, titleScreen);
+            scores.Add(new GameTitleScore(titleScreen.Profile, score, TitleScreenThreshold, "タイトル画面", titleScreen.Template.File));
+        }
+
+        foreach (LoadedHomeIcon icon in _homeIcons)
+        {
+            (double score, _) = MatchHomeIcon(gray, icon);
+            scores.Add(new GameTitleScore(icon.Profile, score, HomeIconThreshold, "HOMEアイコン", icon.File));
+        }
+
+        return scores;
     }
 
     private static Mat Normalize(Mat frame)
