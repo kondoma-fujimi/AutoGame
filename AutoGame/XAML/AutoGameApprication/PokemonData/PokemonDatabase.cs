@@ -341,6 +341,70 @@ namespace AutoGameApprication.PokemonData
             return false;
         }
 
+        /// <summary>まだ持っていないドット絵をダウンロードする。取得できたものは Sprite の変更を通知する。</summary>
+        public static async Task DownloadMissingSpritesAsync(IEnumerable<PokemonEntry> entries, CancellationToken cancellationToken)
+        {
+            Directory.CreateDirectory(SpriteDirectory);
+            var tasks = new List<Task>();
+            foreach (PokemonEntry entry in entries)
+            {
+                if (HasSprite(entry.DexNo))
+                {
+                    continue;
+                }
+
+                lock (Downloading)
+                {
+                    if (!Downloading.Add(entry.DexNo))
+                    {
+                        continue;
+                    }
+                }
+
+                tasks.Add(DownloadSpriteAsync(entry, cancellationToken));
+            }
+
+            await Task.WhenAll(tasks);
+        }
+
+        private static async Task DownloadSpriteAsync(PokemonEntry entry, CancellationToken cancellationToken)
+        {
+            try
+            {
+                await DownloadLimiter.WaitAsync(cancellationToken);
+                try
+                {
+                    string template = string.IsNullOrWhiteSpace(Data.SpriteUrlTemplate) ? DefaultSpriteUrlTemplate : Data.SpriteUrlTemplate;
+                    string url = template.Replace("{dexNo}", entry.DexNo.ToString());
+                    byte[] bytes = await Http.GetByteArrayAsync(url, cancellationToken);
+                    string path = GetSpritePath(entry.DexNo);
+                    string temporaryPath = path + ".tmp";
+                    await File.WriteAllBytesAsync(temporaryPath, bytes, cancellationToken);
+                    File.Move(temporaryPath, path, overwrite: true);
+                }
+                finally
+                {
+                    DownloadLimiter.Release();
+                }
+
+                System.Windows.Application.Current?.Dispatcher.BeginInvoke(entry.NotifySpriteChanged);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception exception) when (exception is HttpRequestException or IOException or UnauthorizedAccessException)
+            {
+                AppLog.Write($"ドット絵を取得できませんでした（No.{entry.DexNo} {entry.Name}）: {exception.Message}");
+            }
+            finally
+            {
+                lock (Downloading)
+                {
+                    Downloading.Remove(entry.DexNo);
+                }
+            }
+        }
+
         internal static ImageSource? LoadImage(string path)
         {
             try
