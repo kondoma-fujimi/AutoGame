@@ -10,11 +10,11 @@ none
 false
 TRACE;DEBUG;NET;NET8_0;NETCOREAPP;WINDOWS;WINDOWS7_0;NET5_0_OR_GREATER;NET6_0_OR_GREATER;NET7_0_OR_GREATER;NET8_0_OR_GREATER;NETCOREAPP1_0_OR_GREATER;NETCOREAPP1_1_OR_GREATER;NETCOREAPP2_0_OR_GREATER;NETCOREAPP2_1_OR_GREATER;NETCOREAPP2_2_OR_GREATER;NETCOREAPP3_0_OR_GREATER;NETCOREAPP3_1_OR_GREATER;WINDOWS7_0_OR_GREATER
 D:\dev\my_Project\AutoGame\AutoGame\XAML\AutoGameApprication\App.xaml
-10129483539
+12-389974865
 
-361216579447
-2041907811107
-AutoGameWindow.xaml;ComPortSelectionWindow.xaml;ControlWindow.xaml;EggHatching\BoxNameEditorWindow.xaml;EggHatching\PokemonPickerWindow.xaml;LogWindow.xaml;MainWindow.xaml;MenuWindow.xaml;NewProjectWindow.xaml;ProjectSelectionWindow.xaml;
+40-1677377530
+205-1585831473
+AutoGameWindow.xaml;ComPortSelectionWindow.xaml;ControlWindow.xaml;Debug\HatchStepDebugWindow.xaml;Debug\LogWindow.xaml;Debug\VisionDebugWindow.xaml;EggHatching\BoxNameEditorWindow.xaml;EggHatching\PokemonPickerWindow.xaml;MainWindow.xaml;MenuWindow.xaml;NewProjectWindow.xaml;ProjectSelectionWindow.xaml;
 
 True
 
