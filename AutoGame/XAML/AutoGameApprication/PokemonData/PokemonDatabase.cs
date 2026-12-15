@@ -1,6 +1,9 @@
+using System.Collections;
 using System.ComponentModel;
 using System.IO;
 using System.Net.Http;
+using System.Reflection;
+using System.Resources;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -42,12 +45,20 @@ namespace AutoGameApprication.PokemonData
         [JsonIgnore]
         public string EggGroupText => EggGroups.Count == 0 ? string.Empty : string.Join("・", EggGroups);
 
-        /// <summary>ドット絵。ダウンロード済みなら読み込み、未取得なら null（取得後に通知する）。</summary>
+        /// <summary>
+        /// ドット絵。exe に埋め込んだ画像（Icon\ドットimage）を優先し、無ければダウンロード済みの画像を読む。
+        /// どちらも無ければ null（ダウンロード後に通知する）。一度読んだ画像は覚えておく。
+        /// </summary>
         [JsonIgnore]
         public ImageSource? Sprite
         {
             get
             {
+                if (_sprite is null)
+                {
+                    _sprite = PokemonDatabase.LoadEmbeddedSprite(DexNo);
+                }
+
                 if (_sprite is null && File.Exists(PokemonDatabase.GetSpritePath(DexNo)))
                 {
                     _sprite = PokemonDatabase.LoadImage(PokemonDatabase.GetSpritePath(DexNo));
@@ -56,6 +67,10 @@ namespace AutoGameApprication.PokemonData
                 return _sprite;
             }
         }
+
+        /// <summary>画像を読み込まずに、ドット絵を持っているかだけを調べる。</summary>
+        [JsonIgnore]
+        public bool HasSprite => _sprite is not null || PokemonDatabase.HasSprite(DexNo);
 
         public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -90,7 +105,8 @@ namespace AutoGameApprication.PokemonData
 
     /// <summary>
     /// ポケモンデータベース。図鑑No.・日本語名・出現ゲームタイトルは PokemonData/pokemon_db.json（tools/pokemon_db で生成）から読む。
-    /// ドット絵はリポジトリに含めず、初めて表示するときに %LOCALAPPDATA%\AutoGame\PokemonSprites へダウンロードする。
+    /// ドット絵は Icon\ドットimage に置いた画像を exe に埋め込んで使う。埋め込みに無いポケモンだけ、
+    /// 初めて表示するときに %LOCALAPPDATA%\AutoGame\PokemonSprites へダウンロードする。
     /// </summary>
     public static class PokemonDatabase
     {
@@ -110,6 +126,14 @@ namespace AutoGameApprication.PokemonData
         private static readonly SemaphoreSlim DownloadLimiter = new(6);
         private static readonly HashSet<int> Downloading = new();
         private static PokemonDatabaseFile? _data;
+
+        /// <summary>exe に埋め込んだドット絵が入っているフォルダ（WPF のリソース名は小文字になる）。</summary>
+        private const string EmbeddedSpriteFolder = "icon/ドットimage/";
+        private static readonly string[] EmbeddedSpriteExtensions = { ".png", ".gif", ".jpg", ".jpeg", ".bmp" };
+        private static readonly object EmbeddedSpriteLock = new();
+        private static Dictionary<int, string>? _embeddedSprites;
+        private static ResourceManager? _resourceManager;
+        private const int SpriteDecodeSize = 96;
 
         public static string FilePath => Path.Combine(AppContext.BaseDirectory, DirectoryName, FileName);
 
@@ -179,6 +203,144 @@ namespace AutoGameApprication.PokemonData
 
         public static string GetSpritePath(int dexNo) => Path.Combine(SpriteDirectory, $"{dexNo}.png");
 
+        /// <summary>埋め込み画像かダウンロード済みの画像があるか（画像そのものは読み込まない）。</summary>
+        public static bool HasSprite(int dexNo) => HasEmbeddedSprite(dexNo) || File.Exists(GetSpritePath(dexNo));
+
+        public static bool HasEmbeddedSprite(int dexNo) => EmbeddedSprites.ContainsKey(dexNo);
+
+        /// <summary>exe に埋め込んだドット絵を読み込む。埋め込みに無ければ null。</summary>
+        internal static ImageSource? LoadEmbeddedSprite(int dexNo)
+        {
+            if (!EmbeddedSprites.TryGetValue(dexNo, out string? key) || _resourceManager is null)
+            {
+                return null;
+            }
+
+            try
+            {
+                using Stream? stream = _resourceManager.GetStream(key);
+                return stream is null ? null : LoadImage(stream);
+            }
+            catch (Exception exception) when (exception is IOException or MissingManifestResourceException or InvalidOperationException)
+            {
+                AppLog.Write($"埋め込みのドット絵を読み込めませんでした（No.{dexNo} {key}）: {exception.Message}");
+                return null;
+            }
+        }
+
+        /// <summary>図鑑No. → 埋め込みリソース名。初めて使うときに 1 回だけ一覧を作る（画像はまだ読まない）。</summary>
+        private static Dictionary<int, string> EmbeddedSprites
+        {
+            get
+            {
+                if (_embeddedSprites is not null)
+                {
+                    return _embeddedSprites;
+                }
+
+                lock (EmbeddedSpriteLock)
+                {
+                    return _embeddedSprites ??= FindEmbeddedSprites();
+                }
+            }
+        }
+
+        private static Dictionary<int, string> FindEmbeddedSprites()
+        {
+            var result = new Dictionary<int, string>();
+            var scores = new Dictionary<int, int>();
+            try
+            {
+                Assembly assembly = typeof(PokemonDatabase).Assembly;
+                string resourceName = assembly.GetName().Name + ".g";
+                using Stream? stream = assembly.GetManifestResourceStream(resourceName + ".resources");
+                if (stream is null)
+                {
+                    return result;
+                }
+
+                _resourceManager = new ResourceManager(resourceName, assembly);
+                Dictionary<string, int> dexNoByName = BuildNameLookup();
+                using var reader = new ResourceReader(stream);
+                IDictionaryEnumerator enumerator = reader.GetEnumerator();
+                while (enumerator.MoveNext())
+                {
+                    if (enumerator.Key is not string key ||
+                        !Uri.UnescapeDataString(key).StartsWith(EmbeddedSpriteFolder, StringComparison.OrdinalIgnoreCase) ||
+                        !EmbeddedSpriteExtensions.Contains(Path.GetExtension(key), StringComparer.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+
+                    string fileName = Uri.UnescapeDataString(Path.GetFileNameWithoutExtension(key));
+                    if (TryParseSpriteFileName(fileName, dexNoByName, out int dexNo, out int score) &&
+                        (!scores.TryGetValue(dexNo, out int bestScore) || score < bestScore))
+                    {
+                        result[dexNo] = key;
+                        scores[dexNo] = score;
+                    }
+                }
+            }
+            catch (Exception exception) when (exception is IOException or BadImageFormatException or InvalidOperationException or ArgumentException)
+            {
+                AppLog.Write($"埋め込みのドット絵の一覧を作れませんでした: {exception.Message}");
+            }
+
+            return result;
+        }
+
+        private static Dictionary<string, int> BuildNameLookup()
+        {
+            var lookup = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            foreach (PokemonEntry entry in All)
+            {
+                foreach (string name in new[] { entry.Name, entry.NameEn, entry.Identifier })
+                {
+                    if (!string.IsNullOrWhiteSpace(name))
+                    {
+                        lookup.TryAdd(name.Trim(), entry.DexNo);
+                    }
+                }
+            }
+
+            return lookup;
+        }
+
+        /// <summary>
+        /// ファイル名から図鑑No.を読み取る。score が小さいほど確かな一致（同じ図鑑No.なら小さい方を使う）。
+        /// 0: 数字だけ（25 / 0025） 1: 名前（ピカチュウ / pikachu）
+        /// 2: 英字＋数字（n25 / pm0025） 3: 後ろに続きがあるもの（n25a などのフォルム違い、0025_pikachu）。
+        /// </summary>
+        private static bool TryParseSpriteFileName(string fileName, Dictionary<string, int> dexNoByName, out int dexNo, out int score)
+        {
+            fileName = fileName.Trim();
+            score = 0;
+            if (fileName.Length > 0 && fileName.All(char.IsAsciiDigit) && int.TryParse(fileName, out dexNo) && dexNo > 0)
+            {
+                return true;
+            }
+
+            score = 1;
+            if (dexNoByName.TryGetValue(fileName, out dexNo))
+            {
+                return true;
+            }
+
+            int start = fileName.ToList().FindIndex(char.IsAsciiDigit);
+            if (start >= 0)
+            {
+                string digits = new(fileName.Skip(start).TakeWhile(char.IsAsciiDigit).ToArray());
+                if (int.TryParse(digits, out dexNo) && dexNo > 0)
+                {
+                    score = start + digits.Length == fileName.Length ? 2 : 3;
+                    return true;
+                }
+            }
+
+            dexNo = 0;
+            return false;
+        }
+
         /// <summary>まだ持っていないドット絵をダウンロードする。取得できたものは Sprite の変更を通知する。</summary>
         public static async Task DownloadMissingSpritesAsync(IEnumerable<PokemonEntry> entries, CancellationToken cancellationToken)
         {
@@ -186,7 +348,7 @@ namespace AutoGameApprication.PokemonData
             var tasks = new List<Task>();
             foreach (PokemonEntry entry in entries)
             {
-                if (File.Exists(GetSpritePath(entry.DexNo)))
+                if (HasSprite(entry.DexNo))
                 {
                     continue;
                 }
@@ -256,6 +418,26 @@ namespace AutoGameApprication.PokemonData
                 return image;
             }
             catch (Exception exception) when (exception is IOException or NotSupportedException or UriFormatException)
+            {
+                return null;
+            }
+        }
+
+        private static ImageSource? LoadImage(Stream stream)
+        {
+            try
+            {
+                var image = new BitmapImage();
+                image.BeginInit();
+                image.CacheOption = BitmapCacheOption.OnLoad;
+                image.StreamSource = stream;
+                // 一覧の表示サイズ（96）で展開する。大きな画像に差し替えてもメモリを使いすぎないようにする。
+                image.DecodePixelWidth = SpriteDecodeSize;
+                image.EndInit();
+                image.Freeze();
+                return image;
+            }
+            catch (Exception exception) when (exception is IOException or NotSupportedException or FileFormatException)
             {
                 return null;
             }

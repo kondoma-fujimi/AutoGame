@@ -35,7 +35,7 @@ namespace AutoGameApprication.EggHatching
 
         private async Task DownloadSpritesAsync()
         {
-            int missing = _candidates.Count(entry => entry.Sprite is null);
+            int missing = _candidates.Count(entry => !entry.HasSprite);
             if (missing == 0)
             {
                 return;
@@ -51,7 +51,7 @@ namespace AutoGameApprication.EggHatching
                 return;
             }
 
-            int stillMissing = _candidates.Count(entry => entry.Sprite is null);
+            int stillMissing = _candidates.Count(entry => !entry.HasSprite);
             StatusText.Text = stillMissing == 0
                 ? string.Empty
                 : $"{stillMissing}件のドット絵を取得できませんでした（ネット接続を確認してください）。";

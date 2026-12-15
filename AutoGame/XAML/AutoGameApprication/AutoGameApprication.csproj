@@ -13,6 +13,7 @@
     <PackageReference Include="OpenCvSharp4.runtime.win" Version="4.13.0.20260627" />
     <PackageReference Include="OpenCvSharp4.WpfExtensions" Version="4.13.0.20260627" />
     <PackageReference Include="System.IO.Ports" Version="8.0.0" />
+    <PackageReference Include="VirtualizingWrapPanel" Version="2.5.4" />
   </ItemGroup>
 
   <ItemGroup>
@@ -20,6 +21,13 @@
     <None Include="GameTitles\*.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="GameTitles\images\*.png" CopyToOutputDirectory="PreserveNewest" />
     <None Include="PokemonData\*.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- ポケモンのドット絵（96×96）。Icon\ドットimage の画像を exe に埋め込む。ファイル名は n25.png（フォルム違いは n25a.png など）。
+       Icon\image（200×200 のイラスト、37MB）は exe が大きくなるので埋め込まない。 -->
+  <ItemGroup>
+    <None Remove="Icon\ドットimage\**" />
+    <Resource Include="Icon\ドットimage\**\*.png;Icon\ドットimage\**\*.gif" />
   </ItemGroup>
 
 </Project>
