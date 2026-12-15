@@ -30,4 +30,11 @@
     <Resource Include="Icon\ドットimage\**\*.png;Icon\ドットimage\**\*.gif" />
   </ItemGroup>
 
+  <!-- Debug フォルダー（ログ画面・AI解析デバッグ・孵化ステップ実行）は Debug ビルドのときだけ含める。
+       リリースビルドの exe にはこれらの画面が入らない。ログのファイル保存（ファイル → ログを保存）はリリースでも使える。 -->
+  <ItemGroup Condition="'$(Configuration)' != 'Debug'">
+    <Page Remove="Debug\**\*.xaml" />
+    <Compile Remove="Debug\**\*.cs" />
+  </ItemGroup>
+
 </Project>

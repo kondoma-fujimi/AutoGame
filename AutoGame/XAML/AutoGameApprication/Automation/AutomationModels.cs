@@ -33,6 +33,18 @@ public static class ControllerButtons
     public const ushort Minus = 1 << 8;
     public const ushort Home = 1 << 12;
     public const ushort Capture = 1 << 13;
+
+    private static readonly (ushort Bit, string Name)[] Names =
+    {
+        (A, "A"), (B, "B"), (X, "X"), (Y, "Y"), (Plus, "+"), (Minus, "-"), (Home, "HOME"), (Capture, "Capture")
+    };
+
+    /// <summary>ログや Debug 画面に出すためのボタン名（例: "A", "X+B"）。</summary>
+    public static string Describe(ushort buttons)
+    {
+        string[] names = Names.Where(entry => (buttons & entry.Bit) != 0).Select(entry => entry.Name).ToArray();
+        return names.Length == 0 ? $"0x{buttons:X4}" : string.Join("+", names);
+    }
 }
 
 public interface IControllerCommand
@@ -54,6 +66,8 @@ public sealed class PressButtonCommand : IControllerCommand
     }
 
     public string Name { get; }
+
+    public override string ToString() => $"PressButton({ControllerButtons.Describe(_button)}, {_durationMilliseconds}ms) \"{Name}\"";
 
     public void Execute(SwitchController controller, CancellationToken cancellationToken)
     {
@@ -86,6 +100,8 @@ public sealed class MoveStickCommand : IControllerCommand
 
     public string Name => "MoveLeftStick";
 
+    public override string ToString() => $"MoveLeftStick(x=0x{_leftX:X2}, y=0x{_leftY:X2}, {_durationMilliseconds}ms)";
+
     public void Execute(SwitchController controller, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -109,6 +125,8 @@ public sealed class WaitCommand : IControllerCommand
     public WaitCommand(int durationMilliseconds) => _durationMilliseconds = durationMilliseconds;
 
     public string Name => "Wait";
+
+    public override string ToString() => $"Wait({_durationMilliseconds}ms)";
 
     public void Execute(SwitchController controller, CancellationToken cancellationToken)
     {
