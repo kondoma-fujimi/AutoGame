@@ -134,3 +134,5 @@ D:\dev\my_Project\AutoGame\AutoGame\XAML\AutoGameApprication\obj\Debug\net8.0-wi
 D:\dev\my_Project\AutoGame\AutoGame\XAML\AutoGameApprication\obj\Debug\net8.0-windows\Debug\HatchStepDebugWindow.g.cs
 D:\dev\my_Project\AutoGame\AutoGame\XAML\AutoGameApprication\obj\Debug\net8.0-windows\Debug\LogWindow.g.cs
 D:\dev\my_Project\AutoGame\AutoGame\XAML\AutoGameApprication\obj\Debug\net8.0-windows\Debug\VisionDebugWindow.g.cs
+D:\dev\my_Project\AutoGame\AutoGame\XAML\AutoGameApprication\obj\Debug\net8.0-windows\Navigation\NavigationWindow.baml
+D:\dev\my_Project\AutoGame\AutoGame\XAML\AutoGameApprication\obj\Debug\net8.0-windows\Navigation\NavigationWindow.g.cs

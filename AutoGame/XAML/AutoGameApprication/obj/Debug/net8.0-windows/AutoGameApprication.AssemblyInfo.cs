@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("AutoGameApprication")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+654ff873d20431a3a4efbaa7affbb3a9d9daa5c8")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+c15438455bc7c219ab86acf58b76daee2d4ba117")]
 [assembly: System.Reflection.AssemblyProductAttribute("AutoGameApprication")]
 [assembly: System.Reflection.AssemblyTitleAttribute("AutoGameApprication")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
