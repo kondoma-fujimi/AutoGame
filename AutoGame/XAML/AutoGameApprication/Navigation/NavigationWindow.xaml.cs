@@ -1,0 +1,665 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Threading;
+using AutoGameApprication.Automation;
+using AutoGameApprication.Automation.Vision;
+using AutoGameApprication.Controller;
+using AutoGameApprication.Projects;
+using OpenCvSharp;
+using OpenCvSharp.WpfExtensions;
+using Window = System.Windows.Window;
+
+namespace AutoGameApprication.Navigation
+{
+    /// <summary>
+    /// キャラクター移動の画面。マップの目的地の登録、ルートの記録、そらをとぶ・ルート再生の実行を行う。
+    /// 登録した内容はプロジェクトの設定（GameSettings.Navigation）に入り、プロジェクトの保存で残る。
+    /// </summary>
+    public partial class NavigationWindow : Window
+    {
+        private const string NoRoute = "（なし）";
+        private const int MaxLogLength = 60_000;
+
+        private readonly MainWindow _mainWindow;
+        private readonly Func<SwitchController?> _controllerAccessor;
+        private readonly Func<bool> _isAutomationRunning;
+        private readonly DispatcherTimer _recordingTimer;
+        private TemplateVisionAnalyzer? _analyzer;
+        private bool _analyzerLoaded;
+        private RouteRecorder? _recorder;
+        private string _recordingName = string.Empty;
+        private CancellationTokenSource? _runCancellation;
+
+        public NavigationWindow(MainWindow mainWindow, Func<SwitchController?> controllerAccessor, Func<bool> isAutomationRunning)
+        {
+            _mainWindow = mainWindow;
+            _controllerAccessor = controllerAccessor;
+            _isAutomationRunning = isAutomationRunning;
+            InitializeComponent();
+
+            _recordingTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+            _recordingTimer.Tick += (_, _) => UpdateRecordingText();
+
+            LoadMapOptions();
+            RefreshLists();
+            Closed += NavigationWindow_Closed;
+        }
+
+        /// <summary>そらをとぶ・ルート再生を実行中か。</summary>
+        public bool IsRunning => _runCancellation is not null;
+
+        private NavigationSettings Settings => _mainWindow.Settings.Navigation ??= new NavigationSettings();
+
+        // ------------------------------------------------------------------
+        // 一覧の表示
+        // ------------------------------------------------------------------
+
+        private sealed class DestinationItem
+        {
+            public DestinationItem(MapDestination destination)
+            {
+                Destination = destination;
+                Label = destination.ToString();
+                if (destination.TemplatePng.Length > 0)
+                {
+                    using Mat image = NavigationImages.DecodeGrayPng(destination.TemplatePng);
+                    if (!image.Empty())
+                    {
+                        Preview = image.ToBitmapSource();
+                        Preview.Freeze();
+                    }
+                }
+            }
+
+            public MapDestination Destination { get; }
+            public string Label { get; }
+            public ImageSource? Preview { get; }
+        }
+
+        private void RefreshLists(string? selectDestination = null, string? selectRoute = null)
+        {
+            selectDestination ??= (DestinationList.SelectedItem as DestinationItem)?.Destination.Name;
+            selectRoute ??= (RouteList.SelectedItem as MovementRoute)?.Name;
+
+            var destinationItems = Settings.Destinations.Select(destination => new DestinationItem(destination)).ToList();
+            DestinationList.ItemsSource = destinationItems;
+            DestinationList.SelectedItem = destinationItems.FirstOrDefault(item => item.Destination.Name == selectDestination);
+
+            RouteList.ItemsSource = Settings.Routes.ToList();
+            RouteList.SelectedItem = Settings.Routes.FirstOrDefault(route => route.Name == selectRoute);
+
+            string? afterRoute = (DestinationList.SelectedItem as DestinationItem)?.Destination.RouteAfterArrival;
+            AfterRouteComboBox.ItemsSource = new[] { NoRoute }.Concat(Settings.Routes.Select(route => route.Name)).ToList();
+            AfterRouteComboBox.SelectedItem = string.IsNullOrWhiteSpace(afterRoute) ? NoRoute : afterRoute;
+        }
+
+        private void DestinationList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (DestinationList.SelectedItem is DestinationItem item)
+            {
+                DestinationNameTextBox.Text = item.Destination.Name;
+                AfterRouteComboBox.SelectedItem = string.IsNullOrWhiteSpace(item.Destination.RouteAfterArrival)
+                    ? NoRoute
+                    : item.Destination.RouteAfterArrival;
+            }
+        }
+
+        private void RouteList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (RouteList.SelectedItem is MovementRoute route)
+            {
+                RouteNameTextBox.Text = route.Name;
+                AddLog($"ルート「{route.Name}」: " + string.Join(" / ", route.Steps.Take(12).Select(step => step.Describe())) +
+                       (route.Steps.Count > 12 ? $" …ほか{route.Steps.Count - 12}" : ""));
+            }
+        }
+
+        // ------------------------------------------------------------------
+        // 目的地
+        // ------------------------------------------------------------------
+
+        private void RegisterDestinationButton_Click(object sender, RoutedEventArgs e)
+        {
+            string name = DestinationNameTextBox.Text.Trim();
+            if (name.Length == 0)
+            {
+                ShowMessage("目的地の名前を入れてください（例: ベイクタウン）。");
+                return;
+            }
+
+            if (!ApplyMapOptions() || !TryGetFrame(out Mat? frame))
+            {
+                return;
+            }
+
+            using (frame)
+            {
+                GameScreen screen = Classify(frame!);
+                if (_analyzer is not null && screen != GameScreen.Map &&
+                    MessageBox.Show(this, $"今の画面はマップと判定されていません（判定: {screen}）。このまま登録しますか？", "目的地の登録",
+                        MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+                {
+                    return;
+                }
+
+                byte[] png;
+                try
+                {
+                    using Mat gray = NavigationImages.ToBaseGray(frame!);
+                    using Mat crop = NavigationImages.CropAround(gray, Settings.Map.CursorX, Settings.Map.CursorY, Settings.Map.TemplateSize);
+                    png = NavigationImages.EncodePng(crop);
+                }
+                catch (Exception exception)
+                {
+                    ShowMessage(exception.Message);
+                    return;
+                }
+
+                MapDestination? existing = Settings.FindDestination(name);
+                MapDestination destination = existing ?? new MapDestination { Name = name };
+                destination.TemplatePng = png;
+                destination.RouteAfterArrival = SelectedAfterRoute();
+                destination.CreatedAt = DateTime.Now;
+                if (existing is null)
+                {
+                    Settings.Destinations.Add(destination);
+                }
+
+                AddLog(existing is null ? $"目的地「{name}」を登録しました。" : $"目的地「{name}」の画像を登録し直しました。");
+                RefreshLists(selectDestination: name);
+            }
+        }
+
+        private void UpdateDestinationButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (DestinationList.SelectedItem is not DestinationItem item)
+            {
+                ShowMessage("一覧から目的地を選んでください。");
+                return;
+            }
+
+            string name = DestinationNameTextBox.Text.Trim();
+            if (name.Length == 0)
+            {
+                ShowMessage("目的地の名前を入れてください。");
+                return;
+            }
+
+            if (name != item.Destination.Name && Settings.FindDestination(name) is not null)
+            {
+                ShowMessage($"「{name}」という目的地はすでにあります。");
+                return;
+            }
+
+            item.Destination.Name = name;
+            item.Destination.RouteAfterArrival = SelectedAfterRoute();
+            AddLog($"目的地「{name}」を更新しました。");
+            RefreshLists(selectDestination: name);
+        }
+
+        private void DeleteDestinationButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (DestinationList.SelectedItem is not DestinationItem item ||
+                MessageBox.Show(this, $"目的地「{item.Destination.Name}」を削除しますか？", "削除", MessageBoxButton.YesNo, MessageBoxImage.Question)
+                != MessageBoxResult.Yes)
+            {
+                return;
+            }
+
+            Settings.Destinations.Remove(item.Destination);
+            AddLog($"目的地「{item.Destination.Name}」を削除しました。");
+            RefreshLists();
+        }
+
+        private string? SelectedAfterRoute() =>
+            AfterRouteComboBox.SelectedItem is string route && route != NoRoute ? route : null;
+
+        private void FlyButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (DestinationList.SelectedItem is not DestinationItem item)
+            {
+                ShowMessage("一覧から目的地を選んでください。");
+                return;
+            }
+
+            MapDestination destination = item.Destination;
+            Run($"そらをとぶ: {destination.Name}", (runner, token) => runner.FlyTo(destination, token));
+        }
+
+        private void GoToButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (DestinationList.SelectedItem is not DestinationItem item)
+            {
+                ShowMessage("一覧から目的地を選んでください。");
+                return;
+            }
+
+            MapDestination destination = item.Destination;
+            Run($"移動: {destination.Name}", (runner, token) => runner.GoTo(destination, token));
+        }
+
+        // ------------------------------------------------------------------
+        // ルート
+        // ------------------------------------------------------------------
+
+        private void RecordButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (_recorder is not null)
+            {
+                StopRecording(save: true);
+                return;
+            }
+
+            string name = RouteNameTextBox.Text.Trim();
+            if (name.Length == 0)
+            {
+                ShowMessage("ルートの名前を入れてください（例: ベイクタウン→レストラン）。");
+                return;
+            }
+
+            if (IsRunning)
+            {
+                ShowMessage("実行中は記録できません。");
+                return;
+            }
+
+            if (_controllerAccessor() is not SwitchController controller)
+            {
+                ShowMessage("コントローラーが未接続です。ゲーム操作画面の「Manual」で接続してください。");
+                return;
+            }
+
+            if (Settings.FindRoute(name) is not null &&
+                MessageBox.Show(this, $"ルート「{name}」はすでにあります。記録し直しますか？", "ルートの記録",
+                    MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            {
+                return;
+            }
+
+            _recordingName = name;
+            _recorder = new RouteRecorder(controller);
+            _recordingTimer.Start();
+            RecordButton.Content = "■ 記録停止";
+            CheckpointButton.IsEnabled = true;
+            SetRunButtonsEnabled(false);
+            // 名前の欄にフォーカスがあると、歩くためのキー（WASD など）が文字として入ってしまうので外す。
+            RecordButton.Focus();
+            AddLog($"ルート「{name}」の記録を始めました。このアプリの画面を選んだまま、キーボードで操作してください。");
+            UpdateRecordingText();
+        }
+
+        private void StopRecording(bool save)
+        {
+            if (_recorder is null)
+            {
+                return;
+            }
+
+            List<RouteStep> steps = _recorder.Stop();
+            _recorder.Dispose();
+            _recorder = null;
+            _recordingTimer.Stop();
+            RecordButton.Content = "● 記録開始";
+            CheckpointButton.IsEnabled = false;
+            RecordingText.Text = string.Empty;
+            SetRunButtonsEnabled(true);
+
+            if (!save)
+            {
+                AddLog("記録をやめました。");
+                return;
+            }
+
+            if (steps.Count == 0)
+            {
+                AddLog("操作が記録されていないため、ルートを保存しませんでした。");
+                return;
+            }
+
+            var route = new MovementRoute { Name = _recordingName, Steps = steps };
+            int index = Settings.Routes.FindIndex(existing => existing.Name == _recordingName);
+            if (index >= 0)
+            {
+                Settings.Routes[index] = route;
+            }
+            else
+            {
+                Settings.Routes.Add(route);
+            }
+
+            AddLog($"ルートを保存しました: {route}");
+            RefreshLists(selectRoute: route.Name);
+        }
+
+        private void UpdateRecordingText()
+        {
+            if (_recorder is not null)
+            {
+                RecordingText.Text = $"記録中「{_recordingName}」 {_recorder.Elapsed:mm\\:ss}  {_recorder.StepCount}ステップ";
+            }
+        }
+
+        private void CheckpointButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (_recorder is null || !TryGetFrame(out Mat? frame))
+            {
+                return;
+            }
+
+            using (frame)
+            {
+                GameScreen screen = Classify(frame!);
+                RouteStep checkpoint;
+                if (screen != GameScreen.Unknown)
+                {
+                    // メニューやマップなど判定できる画面は、画面の種類で確かめる（明るさや背景が変わっても合う）。
+                    checkpoint = new RouteStep { Kind = RouteStepKind.WaitScreen, Screen = screen };
+                }
+                else
+                {
+                    // フィールドなど判定できない画面は、画面全体の見た目で確かめる。
+                    using Mat image = NavigationImages.ToCheckpointImage(frame!);
+                    checkpoint = new RouteStep { Kind = RouteStepKind.WaitImage, ImagePng = NavigationImages.EncodePng(image) };
+                }
+
+                _recorder.AddCheckpoint(checkpoint);
+                AddLog($"チェックポイントを追加しました: {checkpoint.Describe()}");
+            }
+
+            // ボタンを押したことでこの画面にフォーカスが移っても、続けてキーボードで操作できるようにする。
+            Activate();
+        }
+
+        private void DeleteRouteButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (RouteList.SelectedItem is not MovementRoute route ||
+                MessageBox.Show(this, $"ルート「{route.Name}」を削除しますか？", "削除", MessageBoxButton.YesNo, MessageBoxImage.Question)
+                != MessageBoxResult.Yes)
+            {
+                return;
+            }
+
+            Settings.Routes.Remove(route);
+            foreach (MapDestination destination in Settings.Destinations.Where(destination => destination.RouteAfterArrival == route.Name))
+            {
+                destination.RouteAfterArrival = null;
+            }
+
+            AddLog($"ルート「{route.Name}」を削除しました。");
+            RefreshLists();
+        }
+
+        private void PlayButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (RouteList.SelectedItem is not MovementRoute route)
+            {
+                ShowMessage("一覧からルートを選んでください。");
+                return;
+            }
+
+            Run($"ルート再生: {route.Name}", (runner, token) => runner.PlayRoute(route, token));
+        }
+
+        // ------------------------------------------------------------------
+        // 実行
+        // ------------------------------------------------------------------
+
+        private void Run(string title, Action<NavigationRunner, CancellationToken> action)
+        {
+            if (IsRunning || _recorder is not null)
+            {
+                ShowMessage("記録中・実行中は始められません。");
+                return;
+            }
+
+            if (_isAutomationRunning())
+            {
+                ShowMessage("AUTO（自動孵化）の実行中です。AUTOを止めてから使ってください。");
+                return;
+            }
+
+            if (_controllerAccessor() is not SwitchController controller)
+            {
+                ShowMessage("コントローラーが未接続です。ゲーム操作画面の「Manual」で接続してください。");
+                return;
+            }
+
+            if (!_mainWindow.IsCapturing)
+            {
+                ShowMessage("映像がありません。ゲーム操作画面の「接続」でキャプチャボードに接続してください。");
+                return;
+            }
+
+            if (!ApplyMapOptions())
+            {
+                return;
+            }
+
+            EnsureAnalyzer();
+            var runner = new NavigationRunner(
+                controller,
+                _mainWindow.TryCopyLatestFrame,
+                _analyzer,
+                Settings,
+                _mainWindow.ControllerProfile,
+                message => Dispatcher.BeginInvoke(() => AddLog(message)));
+
+            var cancellation = new CancellationTokenSource();
+            _runCancellation = cancellation;
+            SetRunButtonsEnabled(false);
+            StopButton.IsEnabled = true;
+            AddLog($"{title} を始めます。");
+
+            Task.Run(() => NavigationRunner.RunWithAutomaticMode(controller, () => action(runner, cancellation.Token)))
+                .ContinueWith(task =>
+                {
+                    _runCancellation = null;
+                    cancellation.Dispose();
+                    if (!IsLoaded)
+                    {
+                        return;
+                    }
+
+                    SetRunButtonsEnabled(true);
+                    StopButton.IsEnabled = false;
+                    Exception? error = task.Exception?.GetBaseException();
+                    switch (error)
+                    {
+                        case null:
+                            AddLog($"{title} が終わりました。");
+                            break;
+                        case OperationCanceledException:
+                            AddLog($"{title} を停止しました。");
+                            break;
+                        case NavigationException:
+                            AddLog($"止めました: {error.Message}");
+                            break;
+                        default:
+                            AddLog($"エラーで止めました: {error.Message}");
+                            break;
+                    }
+                }, TaskScheduler.FromCurrentSynchronizationContext());
+        }
+
+        private void StopButton_Click(object sender, RoutedEventArgs e)
+        {
+            _runCancellation?.Cancel();
+        }
+
+        private void SetRunButtonsEnabled(bool enabled)
+        {
+            FlyButton.IsEnabled = enabled;
+            GoToButton.IsEnabled = enabled;
+            PlayButton.IsEnabled = enabled;
+        }
+
+        // ------------------------------------------------------------------
+        // マップの設定
+        // ------------------------------------------------------------------
+
+        private void LoadMapOptions()
+        {
+            MapNavigationOptions map = Settings.Map;
+            ZoomSequenceTextBox.Text = FormatButtonSequence(map.ZoomSequence);
+            CursorXTextBox.Text = map.CursorX.ToString();
+            CursorYTextBox.Text = map.CursorY.ToString();
+        }
+
+        /// <summary>画面のマップ設定を設定に書き込む。正しく読めなければメッセージを出して false。</summary>
+        private bool ApplyMapOptions()
+        {
+            if (!TryParseButtonSequence(ZoomSequenceTextBox.Text, out List<SwitchButton> zoomButtons, out string? error))
+            {
+                ShowMessage(error!);
+                return false;
+            }
+
+            if (!int.TryParse(CursorXTextBox.Text.Trim(), out int cursorX) || cursorX < 0 || cursorX >= NavigationImages.BaseWidth ||
+                !int.TryParse(CursorYTextBox.Text.Trim(), out int cursorY) || cursorY < 0 || cursorY >= NavigationImages.BaseHeight)
+            {
+                ShowMessage("カーソル位置（X: 0〜1279, Y: 0〜719）を数字で入れてください。");
+                return false;
+            }
+
+            MapNavigationOptions map = Settings.Map;
+            map.ZoomSequence = zoomButtons
+                .Select(button => new TimedButton { Button = button, PressMilliseconds = 100, WaitAfterMilliseconds = 350 })
+                .ToList();
+            map.CursorX = cursorX;
+            map.CursorY = cursorY;
+            return true;
+        }
+
+        /// <summary>"ZL*4, ZR" のような書き方を、押すボタンの並びにする。</summary>
+        internal static bool TryParseButtonSequence(string text, out List<SwitchButton> buttons, out string? error)
+        {
+            buttons = new List<SwitchButton>();
+            error = null;
+            foreach (string rawToken in text.Split(new[] { ',', '、', ' ' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                string[] parts = rawToken.Split(new[] { '*', '×' }, 2);
+                int count = 1;
+                if (!Enum.TryParse(parts[0].Trim(), ignoreCase: true, out SwitchButton button) || button.IsStick() ||
+                    (parts.Length == 2 && (!int.TryParse(parts[1].Trim(), out count) || count < 1 || count > 20)))
+                {
+                    error = $"縮尺そろえの「{rawToken}」が読めません。ボタン名（ZL, ZR など）と回数を「ZL*4, ZR」のように書いてください。";
+                    return false;
+                }
+
+                buttons.AddRange(Enumerable.Repeat(button, count));
+            }
+
+            return true;
+        }
+
+        private static string FormatButtonSequence(IEnumerable<TimedButton> sequence)
+        {
+            var groups = new List<(SwitchButton Button, int Count)>();
+            foreach (TimedButton timed in sequence)
+            {
+                if (groups.Count > 0 && groups[^1].Button == timed.Button)
+                {
+                    groups[^1] = (timed.Button, groups[^1].Count + 1);
+                }
+                else
+                {
+                    groups.Add((timed.Button, 1));
+                }
+            }
+
+            return string.Join(", ", groups.Select(group => group.Count == 1 ? group.Button.ToString() : $"{group.Button}*{group.Count}"));
+        }
+
+        // ------------------------------------------------------------------
+        // 共通
+        // ------------------------------------------------------------------
+
+        private bool TryGetFrame(out Mat? frame)
+        {
+            long frameNumber = 0;
+            if (!_mainWindow.IsCapturing || !_mainWindow.TryCopyLatestFrame(ref frameNumber, out frame) || frame is null)
+            {
+                frame = null;
+                ShowMessage("映像がありません。ゲーム操作画面の「接続」でキャプチャボードに接続してください。");
+                return false;
+            }
+
+            return true;
+        }
+
+        private void EnsureAnalyzer()
+        {
+            if (_analyzerLoaded)
+            {
+                return;
+            }
+
+            _analyzerLoaded = true;
+            _analyzer = TemplateVisionAnalyzer.TryLoadDefault(out string? error);
+            if (_analyzer is null)
+            {
+                AddLog($"画面判定テンプレートを読み込めませんでした（{error}）。画面の確認をせずに動きます。");
+            }
+        }
+
+        private GameScreen Classify(Mat frame)
+        {
+            EnsureAnalyzer();
+            return _analyzer?.Classify(frame).Screen ?? GameScreen.Unknown;
+        }
+
+        private void SaveButton_Click(object sender, RoutedEventArgs e)
+        {
+            ApplyMapOptions();
+            GameSettings settings = _mainWindow.Settings;
+            string filePath = string.IsNullOrWhiteSpace(_mainWindow.ProjectFilePath)
+                ? ProjectStore.CreateDefaultFilePath(string.IsNullOrWhiteSpace(settings.ProjectName) ? settings.GameTitle : settings.ProjectName)
+                : _mainWindow.ProjectFilePath;
+            try
+            {
+                ProjectStore.Save(settings, filePath);
+                _mainWindow.ProjectFilePath = filePath;
+                ProjectStore.AddRecentProject(filePath, settings);
+                AddLog($"プロジェクトに保存しました: {Path.GetFileName(filePath)}");
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                AddLog($"保存できませんでした: {exception.Message}");
+                MessageBox.Show(this, exception.Message, "保存エラー", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private void AddLog(string message)
+        {
+            AppLog.Write($"[移動] {message}");
+            string text = LogTextBox.Text + $"{DateTime.Now:HH:mm:ss} {message}{Environment.NewLine}";
+            if (text.Length > MaxLogLength)
+            {
+                text = text[^MaxLogLength..];
+            }
+
+            LogTextBox.Text = text;
+            LogTextBox.ScrollToEnd();
+        }
+
+        private void ShowMessage(string message)
+        {
+            MessageBox.Show(this, message, "移動", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+
+        private void NavigationWindow_Closed(object? sender, EventArgs e)
+        {
+            StopRecording(save: false);
+            _runCancellation?.Cancel();
+            // 実行中のスレッドが使い終わってから破棄する。
+            TemplateVisionAnalyzer? analyzer = _analyzer;
+            _analyzer = null;
+            if (analyzer is not null)
+            {
+                Task.Delay(TimeSpan.FromSeconds(3)).ContinueWith(_ => analyzer.Dispose());
+            }
+        }
+    }
+}
