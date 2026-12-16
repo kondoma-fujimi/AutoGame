@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "dgSpecHash": "LsfOqIkyqkU=",
+  "dgSpecHash": "xsi1Zh2c0/o=",
   "success": true,
   "projectFilePath": "D:\\dev\\my_Project\\AutoGame\\AutoGame\\XAML\\AutoGameApprication\\AutoGameApprication.csproj",
   "expectedPackageFiles": [
@@ -16,7 +16,8 @@
     "C:\\Users\\Mining-Base\\.nuget\\packages\\runtime.osx-x64.runtime.native.system.io.ports\\8.0.0\\runtime.osx-x64.runtime.native.system.io.ports.8.0.0.nupkg.sha512",
     "C:\\Users\\Mining-Base\\.nuget\\packages\\system.drawing.common\\10.0.9\\system.drawing.common.10.0.9.nupkg.sha512",
     "C:\\Users\\Mining-Base\\.nuget\\packages\\system.io.ports\\8.0.0\\system.io.ports.8.0.0.nupkg.sha512",
-    "C:\\Users\\Mining-Base\\.nuget\\packages\\system.memory\\4.6.3\\system.memory.4.6.3.nupkg.sha512"
+    "C:\\Users\\Mining-Base\\.nuget\\packages\\system.memory\\4.6.3\\system.memory.4.6.3.nupkg.sha512",
+    "C:\\Users\\Mining-Base\\.nuget\\packages\\virtualizingwrappanel\\2.5.4\\virtualizingwrappanel.2.5.4.nupkg.sha512"
   ],
   "logs": []
 }

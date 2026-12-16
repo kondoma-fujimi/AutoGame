@@ -82,7 +82,7 @@ namespace AutoGameApprication
         /// <summary>Settings のゲームタイトルに合わせてコントローラー設定を読み込み直す。</summary>
         public void LoadControllerProfile()
         {
-            ControllerProfile = GameTitleCatalog.Find(Settings);
+            ControllerProfile = GameTitleCatalog.Find(Settings.GameTitleId, Settings.GameTitle);
             _reportedTitleIds.Clear();
             if (ControllerProfile is null)
             {
@@ -101,7 +101,7 @@ namespace AutoGameApprication
             Loaded -= MainWindow_Loaded;
             _controlWindow.Owner = this;
             _controlWindow.Show();
-            _controlWindow.ShowLogWindow();
+            _controlWindow.OnShownByMainWindow();
         }
 
         public void ToggleCapture()

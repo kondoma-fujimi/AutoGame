@@ -35,6 +35,15 @@ namespace AutoGameApprication
 
         public event EventHandler? Disconnected;
 
+        /// <summary>
+        /// Manual 操作のレポートを送るたび（20ms 毎、UI スレッド）に呼ばれる。ルートの記録に使う。
+        /// 自動操作中は呼ばれない。
+        /// </summary>
+        public event EventHandler<byte[]>? ManualReportSent;
+
+        /// <summary>自動操作中（Manual の入力を送っていない）かどうか。</summary>
+        public bool IsAutomaticMode => _automaticMode;
+
         public void Start()
         {
             try
@@ -65,9 +74,11 @@ namespace AutoGameApprication
 
                 // AutoGameのウィンドウがアクティブな時だけキーボード操作を反映する。
                 // 非アクティブ時はニュートラルを送り、押しっぱなしのまま切り替えた入力も解放する。
-                SendReport(IsAppForeground()
+                byte[] report = IsAppForeground()
                     ? BuildManualReport()
-                    : BuildReport(0, HatNone, 0x80, 0x80, 0x80, 0x80));
+                    : BuildReport(0, HatNone, 0x80, 0x80, 0x80, 0x80);
+                SendReport(report);
+                ManualReportSent?.Invoke(this, report);
             }
             catch (Exception exception)
             {

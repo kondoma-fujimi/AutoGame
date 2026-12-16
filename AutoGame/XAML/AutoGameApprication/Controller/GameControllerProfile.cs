@@ -161,13 +161,14 @@ namespace AutoGameApprication.Controller
         }
 
         /// <summary>
-        /// プロジェクトの設定に対応するタイトルを探す。
+        /// プロジェクトのタイトルを探す。
         /// GameTitleId が無い古い設定ファイルはタイトル名で探す。
+        /// （VisionCheck からも使うため、GameSettings には依存させない）
         /// </summary>
-        public static GameControllerProfile? Find(GameSettings settings)
+        public static GameControllerProfile? Find(string? gameTitleId, string? gameTitle)
         {
-            return FindById(settings.GameTitleId)
-                ?? Profiles.FirstOrDefault(profile => string.Equals(profile.DisplayName, settings.GameTitle, StringComparison.CurrentCultureIgnoreCase));
+            return FindById(gameTitleId)
+                ?? Profiles.FirstOrDefault(profile => string.Equals(profile.DisplayName, gameTitle, StringComparison.CurrentCultureIgnoreCase));
         }
     }
 }

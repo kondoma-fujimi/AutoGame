@@ -13,9 +13,9 @@ namespace AutoGameApprication
     public partial class ControlWindow : Window
     {
         private readonly MainWindow _mainWindow;
+        private Navigation.NavigationWindow? _navigationWindow;
         private SwitchController? _switchController;
         private AutoGameWindow? _autoGameWindow;
-        private LogWindow? _logWindow;
         private bool _updatingComPorts;
         private bool _updatingCaptureDevices;
 
@@ -29,6 +29,8 @@ namespace AutoGameApprication
             RefreshCaptureDevices();
             Closed += (_, _) =>
             {
+                CloseDebugWindows();
+                _navigationWindow?.Close();
                 _autoGameWindow?.StopAutomation();
                 StopManualControl();
                 SaveProjectOnClose();
@@ -206,31 +208,63 @@ namespace AutoGameApprication
             }
         }
 
-        private void ShowLogMenuItem_Click(object sender, RoutedEventArgs e)
+        private void SaveLogMenuItem_Click(object sender, RoutedEventArgs e)
         {
-            ShowLogWindow();
-        }
-
-        internal void ShowLogWindow()
-        {
-            if (_logWindow is null)
+            string directory = Path.Combine(_mainWindow.OutputDirectory, "log");
+            try
             {
-                _logWindow = new LogWindow
-                {
-                    Owner = _mainWindow
-                };
-                _logWindow.Closed += (_, _) => _logWindow = null;
+                Directory.CreateDirectory(directory);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                AppLog.Write($"ログ保存フォルダーを作れませんでした: {exception.Message}");
             }
 
-            if (!_logWindow.IsVisible)
+            var dialog = new SaveFileDialog
             {
-                _logWindow.Show();
+                Title = "ログを保存",
+                Filter = "テキストファイル (*.txt)|*.txt|すべてのファイル (*.*)|*.*",
+                DefaultExt = ".txt",
+                AddExtension = true,
+                FileName = $"autogame_log_{DateTime.Now:yyyyMMdd_HHmmss}.txt",
+                InitialDirectory = Directory.Exists(directory) ? directory : _mainWindow.OutputDirectory,
+                OverwritePrompt = true
+            };
+
+            if (dialog.ShowDialog(this) != true)
+            {
+                return;
             }
-            else
+
+            try
             {
-                _logWindow.Activate();
+                AppLog.SaveToFile(dialog.FileName);
+                AppLog.Write($"ログを保存しました: {dialog.FileName}");
+                StatusText.Text = $"ログを保存しました: {Path.GetFileName(dialog.FileName)}";
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                AppLog.Write($"ログを保存できませんでした: {exception.Message}");
+                ShowOperationError(exception);
             }
         }
+
+        /// <summary>Debugビルドでは Debug メニューを追加し、ログ画面を開く。リリースビルドでは何もしない。</summary>
+        internal void OnShownByMainWindow()
+        {
+            InitializeDebugFeatures();
+        }
+
+        // Debug/ControlWindow.Debug.cs（Debugビルドのときだけコンパイルされる）で実装する。
+        partial void InitializeDebugFeatures();
+
+        partial void CloseDebugWindows();
+
+        /// <summary>AUTO（自動孵化）が動いているか。</summary>
+        internal bool IsAutomationRunning => _autoGameWindow?.IsRunning == true;
+
+        /// <summary>Manual で接続中のコントローラー。未接続なら null。</summary>
+        internal SwitchController? ManualController => _switchController;
 
         private void ComPortComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
@@ -449,6 +483,27 @@ namespace AutoGameApprication
             else
             {
                 _autoGameWindow.Activate();
+            }
+        }
+
+        private void NavigationMenuItem_Click(object sender, RoutedEventArgs e)
+        {
+            if (_navigationWindow is null)
+            {
+                _navigationWindow = new Navigation.NavigationWindow(_mainWindow, () => _switchController, () => IsAutomationRunning)
+                {
+                    Owner = _mainWindow
+                };
+                _navigationWindow.Closed += (_, _) => _navigationWindow = null;
+            }
+
+            if (!_navigationWindow.IsVisible)
+            {
+                _navigationWindow.Show();
+            }
+            else
+            {
+                _navigationWindow.Activate();
             }
         }
 

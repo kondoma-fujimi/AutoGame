@@ -8,11 +8,9 @@ public sealed class StateMachineService : IDisposable
     private readonly BlockingCollection<IControllerCommand> _commands;
     private readonly SharedGameState _sharedState;
     private readonly CancellationTokenSource _stop = new();
-    private readonly TimeSpan _recognitionTimeout;
+    private readonly HatchStateMachine _machine;
     private Thread? _thread;
     private GameState _currentState = GameState.GetEggPower;
-    private DateTimeOffset _lastRecognized = DateTimeOffset.UtcNow;
-    private bool _initialActionSent;
 
     public StateMachineService(
         BlockingCollection<VisionResult> input,
@@ -23,7 +21,7 @@ public sealed class StateMachineService : IDisposable
         _input = input;
         _commands = commands;
         _sharedState = sharedState;
-        _recognitionTimeout = recognitionTimeout ?? TimeSpan.FromSeconds(10);
+        _machine = new HatchStateMachine(recognitionTimeout);
     }
 
     public GameState CurrentState => _currentState;
@@ -50,10 +48,6 @@ public sealed class StateMachineService : IDisposable
             foreach (VisionResult result in _input.GetConsumingEnumerable(_stop.Token))
             {
                 Process(result);
-                if (result.Confidence > 0)
-                {
-                    _lastRecognized = DateTimeOffset.UtcNow;
-                }
             }
         }
         catch (OperationCanceledException)
@@ -79,119 +73,30 @@ public sealed class StateMachineService : IDisposable
 
     private void Process(VisionResult result)
     {
-        if (result.IsShinyCandidate)
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        HatchStep step = _machine.Evaluate(result, now);
+        if (step.Fault is { } fault)
         {
-            Fault("色違い候補を検出したため、安全のため自動操作を停止しました。");
+            Fault(fault);
             return;
         }
 
-        // 最初の「孵化パワー待ち」はボタンを押さずに画面判定だけを行う段階なので、
-        // 知らない画面（フィールドなど）が続いてもタイムアウトさせない。
-        if (_currentState != GameState.GetEggPower
-            && result.Confidence <= 0
-            && DateTimeOffset.UtcNow - _lastRecognized > _recognitionTimeout)
+        foreach (IControllerCommand command in step.Commands)
         {
-            Fault("画面認識がタイムアウトしました。");
-            return;
+            Enqueue(command);
         }
 
-        switch (_currentState)
+        _machine.Apply(step, result, now);
+        if (step.Transitioned)
         {
-            case GameState.GetEggPower:
-                if (result.HasEggPower)
-                {
-                    Transition(GameState.StartPicnic, result);
-                }
-                break;
+            if (step.From != step.To)
+            {
+                AppLog.Write($"自動孵化状態: {step.From} -> {step.To}");
+            }
 
-            case GameState.StartPicnic:
-                if (result.IsPicnicOpen)
-                {
-                    Transition(GameState.WaitEggGeneration, result);
-                }
-                else
-                {
-                    Enqueue(new PressButtonCommand("OpenPicnic", ControllerButtons.A));
-                }
-                break;
-
-            case GameState.WaitEggGeneration:
-                if (!result.IsPicnicOpen)
-                {
-                    Fault("卵生成待機中にピクニック画面を見失いました。");
-                }
-                else if (result.EggCount > 0)
-                {
-                    Transition(GameState.SetupParty, result);
-                }
-                break;
-
-            case GameState.SetupParty:
-                if (!_initialActionSent)
-                {
-                    Enqueue(new PressButtonCommand("OpenBox", ControllerButtons.X));
-                    _initialActionSent = true;
-                }
-                else
-                {
-                    Transition(GameState.PrepareHatching, result);
-                }
-                break;
-
-            case GameState.PrepareHatching:
-                if (result.IsBoxOpen)
-                {
-                    Enqueue(new PressButtonCommand("CloseBox", ControllerButtons.B));
-                    Transition(GameState.Hatching, result);
-                }
-                break;
-
-            case GameState.Hatching:
-                if (result.IsEggHatched)
-                {
-                    Transition(GameState.CheckShiny, result);
-                }
-                else if (result.Screen == GameScreen.Overworld)
-                {
-                    Enqueue(new MoveStickCommand(0x00, 0x80, 500));
-                }
-                break;
-
-            case GameState.CheckShiny:
-                if (!result.IsShinyCandidate)
-                {
-                    Enqueue(new PressButtonCommand("ReleasePokemon", ControllerButtons.B));
-                    Transition(GameState.RefillEgg, result);
-                }
-                break;
-
-            case GameState.RefillEgg:
-                if (result.EggCount > 0)
-                {
-                    Transition(GameState.Hatching, result);
-                }
-                else
-                {
-                    Transition(GameState.GetEggPower, result);
-                }
-                break;
-
-            case GameState.Stopped:
-            case GameState.Completed:
-            case GameState.Faulted:
-                break;
+            _currentState = step.To;
+            _sharedState.Update(_currentState, result);
         }
-    }
-
-    private void Transition(GameState nextState, VisionResult result)
-    {
-        if (_currentState != nextState)
-        {
-            AppLog.Write($"自動孵化状態: {_currentState} -> {nextState}");
-        }
-
-        _currentState = nextState;
-        _sharedState.Update(_currentState, result);
     }
 
     private void Enqueue(IControllerCommand command)

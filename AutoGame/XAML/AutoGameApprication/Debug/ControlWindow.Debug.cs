@@ -1,0 +1,86 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+
+namespace AutoGameApprication
+{
+    // Debug ビルドのときだけコンパイルされる（csproj で Release から除外）。
+    // ゲーム操作画面に「Debug」メニューを追加し、ログ画面・AI解析デバッグ・孵化ステップ実行を開けるようにする。
+    public partial class ControlWindow
+    {
+        private LogWindow? _logWindow;
+        private VisionDebugWindow? _visionDebugWindow;
+        private HatchStepDebugWindow? _hatchStepDebugWindow;
+
+        partial void InitializeDebugFeatures()
+        {
+            var debugMenu = new MenuItem
+            {
+                Header = "Debug",
+                Foreground = new SolidColorBrush(Color.FromRgb(0xC0, 0x39, 0x2B)),
+                ToolTip = "Debugビルドのときだけ表示されるメニューです"
+            };
+            debugMenu.Items.Add(CreateMenuItem("ログ出力...", ShowLogWindow));
+            debugMenu.Items.Add(new Separator());
+            debugMenu.Items.Add(CreateMenuItem("AI解析デバッグ...", ShowVisionDebugWindow));
+            debugMenu.Items.Add(CreateMenuItem("孵化ステップ実行...", ShowHatchStepDebugWindow));
+            MainMenu.Items.Add(debugMenu);
+            Title += "  [DEBUG]";
+
+            ShowLogWindow();
+        }
+
+        partial void CloseDebugWindows()
+        {
+            _hatchStepDebugWindow?.Close();
+            _visionDebugWindow?.Close();
+        }
+
+        private static MenuItem CreateMenuItem(string header, Action action)
+        {
+            var item = new MenuItem { Header = header };
+            item.Click += (_, _) => action();
+            return item;
+        }
+
+        internal void ShowLogWindow()
+        {
+            _logWindow ??= CreateOwnedWindow(new LogWindow(), () => _logWindow = null);
+            ShowOrActivate(_logWindow);
+        }
+
+        private void ShowVisionDebugWindow()
+        {
+            _visionDebugWindow ??= CreateOwnedWindow(new VisionDebugWindow(_mainWindow), () => _visionDebugWindow = null);
+            ShowOrActivate(_visionDebugWindow);
+        }
+
+        private void ShowHatchStepDebugWindow()
+        {
+            _hatchStepDebugWindow ??= CreateOwnedWindow(
+                new HatchStepDebugWindow(_mainWindow, () => ManualController, () => IsAutomationRunning),
+                () => _hatchStepDebugWindow = null);
+            ShowOrActivate(_hatchStepDebugWindow);
+        }
+
+        private T CreateOwnedWindow<T>(T window, Action onClosed)
+            where T : Window
+        {
+            window.Owner = _mainWindow;
+            window.Closed += (_, _) => onClosed();
+            return window;
+        }
+
+        private static void ShowOrActivate(Window window)
+        {
+            if (!window.IsVisible)
+            {
+                window.Show();
+            }
+            else
+            {
+                window.Activate();
+            }
+        }
+    }
+}

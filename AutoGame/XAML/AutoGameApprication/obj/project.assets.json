@@ -200,6 +200,18 @@
         "runtime": {
           "lib/netcoreapp2.1/_._": {}
         }
+      },
+      "VirtualizingWrapPanel/2.5.4": {
+        "type": "package",
+        "compile": {
+          "lib/net6.0-windows7.0/VirtualizingWrapPanel.dll": {}
+        },
+        "runtime": {
+          "lib/net6.0-windows7.0/VirtualizingWrapPanel.dll": {}
+        },
+        "frameworkReferences": [
+          "Microsoft.WindowsDesktop.App.WPF"
+        ]
       }
     }
   },
@@ -507,6 +519,21 @@
         "system.memory.4.6.3.nupkg.sha512",
         "system.memory.nuspec"
       ]
+    },
+    "VirtualizingWrapPanel/2.5.4": {
+      "sha512": "9XUKPLWVmtss3VvAm4/dn/3mmQQkZAl7og4onB8qD0LwozjC9mpYgNwhY9l4I9mWpJYYdMn/ZKD+k7i3jmeWPA==",
+      "type": "package",
+      "path": "virtualizingwrappanel/2.5.4",
+      "files": [
+        ".nupkg.metadata",
+        ".signature.p7s",
+        "README.md",
+        "lib/net10.0-windows7.0/VirtualizingWrapPanel.dll",
+        "lib/net462/VirtualizingWrapPanel.dll",
+        "lib/net6.0-windows7.0/VirtualizingWrapPanel.dll",
+        "virtualizingwrappanel.2.5.4.nupkg.sha512",
+        "virtualizingwrappanel.nuspec"
+      ]
     }
   },
   "projectFileDependencyGroups": {
@@ -514,7 +541,8 @@
       "OpenCvSharp4 >= 4.13.0.20260627",
       "OpenCvSharp4.WpfExtensions >= 4.13.0.20260627",
       "OpenCvSharp4.runtime.win >= 4.13.0.20260627",
-      "System.IO.Ports >= 8.0.0"
+      "System.IO.Ports >= 8.0.0",
+      "VirtualizingWrapPanel >= 2.5.4"
     ]
   },
   "packageFolders": {
@@ -587,6 +615,10 @@
           "System.IO.Ports": {
             "target": "Package",
             "version": "[8.0.0, )"
+          },
+          "VirtualizingWrapPanel": {
+            "target": "Package",
+            "version": "[2.5.4, )"
           }
         },
         "imports": [
