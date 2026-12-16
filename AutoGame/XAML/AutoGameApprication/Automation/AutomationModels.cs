@@ -36,7 +36,8 @@ public static class ControllerButtons
 
     private static readonly (ushort Bit, string Name)[] Names =
     {
-        (A, "A"), (B, "B"), (X, "X"), (Y, "Y"), (Plus, "+"), (Minus, "-"), (Home, "HOME"), (Capture, "Capture")
+        (A, "A"), (B, "B"), (X, "X"), (Y, "Y"), (1 << 4, "L"), (1 << 5, "R"), (1 << 6, "ZL"), (1 << 7, "ZR"),
+        (Plus, "+"), (Minus, "-"), (1 << 10, "LS"), (1 << 11, "RS"), (Home, "HOME"), (Capture, "Capture")
     };
 
     /// <summary>ログや Debug 画面に出すためのボタン名（例: "A", "X+B"）。</summary>

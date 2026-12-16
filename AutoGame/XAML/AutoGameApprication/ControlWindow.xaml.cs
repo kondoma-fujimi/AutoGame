@@ -13,6 +13,7 @@ namespace AutoGameApprication
     public partial class ControlWindow : Window
     {
         private readonly MainWindow _mainWindow;
+        private Navigation.NavigationWindow? _navigationWindow;
         private SwitchController? _switchController;
         private AutoGameWindow? _autoGameWindow;
         private bool _updatingComPorts;
@@ -29,6 +30,7 @@ namespace AutoGameApprication
             Closed += (_, _) =>
             {
                 CloseDebugWindows();
+                _navigationWindow?.Close();
                 _autoGameWindow?.StopAutomation();
                 StopManualControl();
                 SaveProjectOnClose();
@@ -481,6 +483,27 @@ namespace AutoGameApprication
             else
             {
                 _autoGameWindow.Activate();
+            }
+        }
+
+        private void NavigationMenuItem_Click(object sender, RoutedEventArgs e)
+        {
+            if (_navigationWindow is null)
+            {
+                _navigationWindow = new Navigation.NavigationWindow(_mainWindow, () => _switchController, () => IsAutomationRunning)
+                {
+                    Owner = _mainWindow
+                };
+                _navigationWindow.Closed += (_, _) => _navigationWindow = null;
+            }
+
+            if (!_navigationWindow.IsVisible)
+            {
+                _navigationWindow.Show();
+            }
+            else
+            {
+                _navigationWindow.Activate();
             }
         }
 
