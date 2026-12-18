@@ -5,17 +5,11 @@ using OpenCvSharp;
 
 namespace AutoGameApprication.Navigation
 {
-    /// <summary>移動が予定どおりに進まなかったとき（目的地が見つからない、チェックポイントの画面にならない等）。</summary>
-    public sealed class NavigationException : Exception
-    {
-        public NavigationException(string message) : base(message)
-        {
-        }
-    }
-
     /// <summary>
     /// キャラクター移動の実行。
-    /// ・FlyTo: マップを開き、登録した目的地の画像を探してカーソルを合わせ、「そらをとぶ」で向かう。
+    /// ・FlyTo: マップを開き、そらをとぶアイコンへ順にカーソルを合わせ、合ったときに目的地の画像と照合して、
+    ///   一致したら「そらをとぶ」で向かう（MapNavigator）。地図（ScanMap で作る）があれば目的地に近いアイコンから確かめる。
+    /// ・ScanMap: マップ全体を動かして、そらをとぶアイコンの位置を記録した地図を作る。
     /// ・PlayRoute: 記録したルートを再生する。チェックポイントでは画面を確かめ、違えば止める。
     /// ・GoTo: FlyTo の後に、目的地に設定された「着いた後のルート」を再生する。
     ///
@@ -32,6 +26,7 @@ namespace AutoGameApprication.Navigation
         private readonly GameControllerProfile? _profile;
         private readonly Action<string> _log;
         private long _lastFrameNumber;
+        private List<MapIconTemplate>? _iconTemplates;
 
         public NavigationRunner(
             SwitchController controller,
@@ -83,13 +78,10 @@ namespace AutoGameApprication.Navigation
             }
 
             _log($"「{destination.Name}」へ向かいます。");
-            OpenMap(cancellationToken);
-            foreach (TimedButton button in Map.ZoomSequence)
-            {
-                Press(button.Button, button.PressMilliseconds, button.WaitAfterMilliseconds, cancellationToken);
-            }
+            OpenMapAndZoom(cancellationToken);
 
-            MoveCursorTo(template, destination.Name, cancellationToken);
+            MapAtlas? atlas = UsableAtlas();
+            CreateNavigator().AlignToDestination(destination, template, atlas, cancellationToken);
 
             _log("カーソルを合わせました。そらをとぶを決定します。");
             foreach (TimedButton button in Map.ConfirmSequence)
@@ -105,6 +97,72 @@ namespace AutoGameApprication.Navigation
 
             Sleep(Map.ArrivalWaitMilliseconds, cancellationToken);
             _log($"「{destination.Name}」に着きました。");
+        }
+
+        /// <summary>
+        /// マップを開いて縮尺をそろえ、左上から順に動かして、そらをとぶアイコンをすべて記録した地図を作る。
+        /// 終わったらマップを閉じる。作った地図は呼び出し側で設定（NavigationSettings.Atlas）に入れる。
+        /// </summary>
+        public MapAtlas ScanMap(string zoomSequence, CancellationToken cancellationToken)
+        {
+            _log("地図を作ります（マップ全体を動かして、そらをとぶアイコンを記録します）。");
+            OpenMapAndZoom(cancellationToken);
+            MapAtlas atlas = CreateNavigator().Scan(zoomSequence, cancellationToken);
+            Press(SwitchButton.B, 100, 800, cancellationToken);
+            return atlas;
+        }
+
+        /// <summary>縮尺そろえが地図を作ったときと同じなら地図を返す。違えば使わない。</summary>
+        private MapAtlas? UsableAtlas()
+        {
+            MapAtlas? atlas = _settings.Atlas;
+            if (atlas is null)
+            {
+                return null;
+            }
+
+            string zoom = MapNavigationOptions.FormatButtonSequence(Map.ZoomSequence);
+            if (!string.Equals(atlas.ZoomSequence, zoom, StringComparison.OrdinalIgnoreCase))
+            {
+                _log($"地図を作ったときの縮尺そろえ（{atlas.ZoomSequence}）と今の設定（{zoom}）が違うので、地図は使いません。");
+                return null;
+            }
+
+            return atlas;
+        }
+
+        private MapNavigator CreateNavigator()
+        {
+            _iconTemplates ??= MapIconTemplate.LoadDefault();
+            return new MapNavigator(new ControllerAdapter(this), Map, _iconTemplates, _log);
+        }
+
+        private void OpenMapAndZoom(CancellationToken cancellationToken)
+        {
+            OpenMap(cancellationToken);
+            foreach (TimedButton button in Map.ZoomSequence)
+            {
+                Press(button.Button, button.PressMilliseconds, button.WaitAfterMilliseconds, cancellationToken);
+            }
+        }
+
+        /// <summary>MapNavigator からコントローラーと映像を使うための橋渡し。</summary>
+        private sealed class ControllerAdapter : IMapController
+        {
+            private readonly NavigationRunner _runner;
+
+            public ControllerAdapter(NavigationRunner runner)
+            {
+                _runner = runner;
+            }
+
+            public void SetLeftStick(byte x, byte y) => _runner._controller.SendAutomaticReport(0, leftX: x, leftY: y);
+
+            public void Release() => _runner._controller.ReleaseAutomaticInputs();
+
+            public void Wait(int milliseconds, CancellationToken cancellationToken) => Sleep(milliseconds, cancellationToken);
+
+            public Mat CaptureFrame(CancellationToken cancellationToken) => _runner.WaitFrame(cancellationToken);
         }
 
         private void OpenMap(CancellationToken cancellationToken)
@@ -126,156 +184,6 @@ namespace AutoGameApprication.Navigation
             WaitUntil(screen => screen == GameScreen.Map, TimeSpan.FromMilliseconds(Map.OpenMapTimeoutMilliseconds), cancellationToken,
                 $"{mapButton.ToDisplayName()} を押してもマップ画面になりません。フィールドにいるか確認してください。");
             Sleep(400, cancellationToken);
-        }
-
-        /// <summary>
-        /// 目的地の画像を画面から探し、カーソル位置との差の方向へ左スティックを短く倒す、を繰り返す。
-        /// スティックを倒す時間は、実際に動いた量から少しずつ合わせる（マップの動く速さが分からなくても合うように）。
-        /// </summary>
-        private void MoveCursorTo(Mat template, string name, CancellationToken cancellationToken)
-        {
-            double millisecondsPerPixel = 2.0;
-            double bestDistance = double.MaxValue;
-            int sinceImproved = 0;
-            double? previousDistance = null;
-            int previousPulse = 0;
-            int misses = 0;
-            for (int iteration = 0; iteration < Map.MaxIterations; iteration++)
-            {
-                (Point2d center, double score) = Locate(template, cancellationToken);
-                if (score < Map.MatchThreshold)
-                {
-                    if (iteration == 0 && Search(template, name, cancellationToken) is { } found)
-                    {
-                        (center, score) = found;
-                    }
-                    else if (iteration > 0 && ++misses < 3)
-                    {
-                        // カーソルが目的地に吸い付いた瞬間などに一時的に見失うことがあるので、少し待って見直す。
-                        Sleep(Map.SettleMilliseconds, cancellationToken);
-                        continue;
-                    }
-                    else
-                    {
-                        throw new NavigationException(
-                            $"マップ上に「{name}」が見つかりません（一致度 {score:F2} < {Map.MatchThreshold:F2}）。" +
-                            "登録したときと同じ縮尺になっているか確かめるか、目的地を登録し直してください。");
-                    }
-                }
-
-                misses = 0;
-                double dx = center.X - Map.CursorX;
-                double dy = center.Y - Map.CursorY;
-                double distance = Math.Sqrt(dx * dx + dy * dy);
-                if (distance <= Map.Tolerance)
-                {
-                    _log($"目的地に合いました（ずれ {distance:F0}px, 一致度 {score:F2}）。");
-                    return;
-                }
-
-                // 前回のパルスで実際に縮んだ距離から、1px 動かすのに必要な時間を見直す。
-                if (previousDistance is double previous)
-                {
-                    double moved = previous - distance;
-                    if (moved > 2)
-                    {
-                        double observed = previousPulse / moved;
-                        millisecondsPerPixel = Math.Clamp(millisecondsPerPixel * 0.5 + observed * 0.5, 0.2, 20);
-                    }
-                    else if (moved < 0)
-                    {
-                        // 行き過ぎた（または逆に動いた）ので弱める。
-                        millisecondsPerPixel = Math.Max(0.2, millisecondsPerPixel * 0.6);
-                    }
-                }
-
-                if (distance < bestDistance - 1)
-                {
-                    bestDistance = distance;
-                    sinceImproved = 0;
-                }
-                else if (++sinceImproved >= 8)
-                {
-                    throw new NavigationException(
-                        $"カーソルが「{name}」に近づきません（残り {distance:F0}px）。マップのカーソル位置の設定を確認してください。");
-                }
-
-                // 近いときはスティックを半分だけ倒して行き過ぎを防ぐ。
-                double strength = distance > 80 ? 1.0 : 0.5;
-                double scale = strength * 127 / distance;
-                byte leftX = (byte)Math.Clamp(Math.Round(128 + dx * scale), 0, 255);
-                byte leftY = (byte)Math.Clamp(Math.Round(128 + dy * scale), 0, 255);
-                int pulse = (int)Math.Clamp(distance * millisecondsPerPixel * (strength < 1 ? 1.6 : 0.8), 30, 600);
-
-                _controller.SendAutomaticReport(0, leftX: leftX, leftY: leftY);
-                try
-                {
-                    Sleep(pulse, cancellationToken);
-                }
-                finally
-                {
-                    _controller.ReleaseAutomaticInputs();
-                }
-
-                Sleep(Map.SettleMilliseconds, cancellationToken);
-                previousDistance = distance;
-                previousPulse = pulse;
-            }
-
-            throw new NavigationException($"{Map.MaxIterations} 回動かしても「{name}」にカーソルが合いませんでした。");
-        }
-
-        private (Point2d Center, double Score) Locate(Mat template, CancellationToken cancellationToken)
-        {
-            using Mat frame = WaitFrame(cancellationToken);
-            using Mat gray = NavigationImages.ToBaseGray(frame);
-            var area = new Rect(Map.SearchX, Map.SearchY, Map.SearchWidth, Map.SearchHeight);
-            return NavigationImages.FindTemplate(gray, template, Map.CursorHoleSize, Map.LabelMaskHeight, area);
-        }
-
-        /// <summary>
-        /// 目的地が今の画面に無いとき、右・下・左・左・上・上・右・右・右… と渦巻き状にマップを動かして探す。
-        /// 見つかればその位置、見つからなければ null。
-        /// </summary>
-        private (Point2d Center, double Score)? Search(Mat template, string name, CancellationToken cancellationToken)
-        {
-            if (Map.SearchPulses <= 0)
-            {
-                return null;
-            }
-
-            _log($"「{name}」が画面内に無いので、マップを動かして探します。");
-            (int X, int Y)[] directions = { (1, 0), (0, 1), (-1, 0), (0, -1) };
-            int pulses = 0;
-            for (int leg = 0; pulses < Map.SearchPulses; leg++)
-            {
-                (int dx, int dy) = directions[leg % 4];
-                int length = leg / 2 + 1;
-                for (int i = 0; i < length && pulses < Map.SearchPulses; i++, pulses++)
-                {
-                    byte leftX = (byte)(128 + dx * 127);
-                    byte leftY = (byte)(128 + dy * 127);
-                    _controller.SendAutomaticReport(0, leftX: leftX, leftY: leftY);
-                    try
-                    {
-                        Sleep(Map.SearchPulseMilliseconds, cancellationToken);
-                    }
-                    finally
-                    {
-                        _controller.ReleaseAutomaticInputs();
-                    }
-
-                    Sleep(Map.SettleMilliseconds, cancellationToken);
-                    (Point2d center, double score) = Locate(template, cancellationToken);
-                    if (score >= Map.MatchThreshold)
-                    {
-                        _log($"「{name}」が見つかりました（一致度 {score:F2}）。");
-                        return (center, score);
-                    }
-                }
-            }
-
-            return null;
         }
 
         // ------------------------------------------------------------------

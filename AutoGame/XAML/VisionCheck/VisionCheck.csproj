@@ -18,6 +18,9 @@
     <!-- GameTitleDetector.cs が使うゲームタイトル設定（GameControllerProfile など）とログ -->
     <Compile Include="..\AutoGameApprication\Controller\*.cs" Link="Shared\Controller\%(Filename)%(Extension)" />
     <Compile Include="..\AutoGameApprication\AppLog.cs" Link="Shared\AppLog.cs" />
+    <!-- マップ移動（そらをとぶアイコンの検出・地図作り・カーソル合わせ）。simulate コマンドで確かめる -->
+    <Compile Include="..\AutoGameApprication\Navigation\NavigationImages.cs" Link="Shared\Navigation\NavigationImages.cs" />
+    <Compile Include="..\AutoGameApprication\Navigation\Map*.cs" Link="Shared\Navigation\%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

@@ -16,6 +16,9 @@ dotnet run -- classify path\to\screenshot.png
 
 # 新しいテンプレート画像を切り出す（座標は 1280x720 に合わせた画像上の値）
 dotnet run -- crop path\to\screenshot.png 885 115 150 38 ..\AutoGameApprication\VisionTemplates\mainmenu_header.png
+
+# そらをとぶアイコンの地図作りと、目的地へのカーソル合わせをシミュレーションで確かめる（seed と速さ px/ms は省略可）
+dotnet run -- simulate 2 0.9
 ```
 
 テンプレートフォルダーは既定で `../AutoGameApprication/VisionTemplates` を使います。別のフォルダーを使うときはコマンドの最後に指定します。
