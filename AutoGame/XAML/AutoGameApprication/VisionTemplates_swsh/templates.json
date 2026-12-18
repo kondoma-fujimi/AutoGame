@@ -1,9 +1,8 @@
 {
   // 画面判定テンプレートの定義（ポケモン ソード・シールド用）。
   // 座標はすべて 1280x720 に縮小・拡大したキャプチャ画像上の値。
-  // テンプレート画像は VisionCheck の crop コマンドで作れる（README.md 参照）。
-  // 初期のテンプレートは draw.io「ページ7」のスクリーンショットから切り出したもの。
-  // 実機のキャプチャで判定がずれる場合は、実機の画像で作り直すと精度が上がる。
+  // テンプレート画像は剣盾の実機スクショ（Switch の画面写真、1280x720）から切り出したもの。
+  // 確認用のスクショは VisionCheck/samples_swsh/<画面名>/ にある。
   "baseWidth": 1280,
   "baseHeight": 720,
   "screens": [
@@ -11,39 +10,25 @@
       "screen": "MainMenu",
       "threshold": 0.8,
       "templates": [
-        { "file": "mainmenu_header.png", "x": 885, "y": 115, "width": 150, "height": 38, "margin": 16 }
-      ],
-      // バッグ, ボックス, ピクニック, ポケポータル, 設定, レポート
-      "cursor": { "x": 895, "y": 160, "width": 325, "height": 320, "firstCenterY": 186, "pitch": 53.5, "count": 6 }
+        // 右下のボタン案内（Ⓐ決定 Ⓨ入れ替え…）
+        { "file": "mainmenu.png", "x": 931, "y": 690, "width": 243, "height": 30, "margin": 16 }
+      ]
+      // カーソル位置の判定（cursor）は、SV の縦一列のメニュー用なので剣盾では使わない。
     },
     {
       "screen": "Box",
       "threshold": 0.8,
       "templates": [
-        { "file": "box_temochi.png", "x": 30, "y": 80, "width": 230, "height": 40, "margin": 16 }
+        // 左上の「てもち」札
+        { "file": "box_temochi.png", "x": 34, "y": 66, "width": 252, "height": 46, "margin": 16 }
       ]
     },
     {
       "screen": "Map",
       "threshold": 0.8,
       "templates": [
-        { "file": "map_header.png", "x": 180, "y": 86, "width": 125, "height": 40, "margin": 16 }
-      ]
-    },
-    {
-      "screen": "RestaurantMenu",
-      "threshold": 0.8,
-      "templates": [
-        { "file": "restaurant_special.png", "x": 98, "y": 112, "width": 150, "height": 36, "margin": 16 }
-      ],
-      // 料理の一覧（上から 0〜4）
-      "cursor": { "x": 105, "y": 155, "width": 455, "height": 420, "firstCenterY": 200, "pitch": 83.2, "count": 5 }
-    },
-    {
-      "screen": "Picnic",
-      "threshold": 0.75,
-      "templates": [
-        { "file": "picnic_quit.png", "x": 25, "y": 660, "width": 220, "height": 34, "margin": 16 }
+        // 右下のボタン案内（Ⓧ現在地 天候切り替え Ⓑ戻る）
+        { "file": "map.png", "x": 906, "y": 690, "width": 270, "height": 30, "margin": 16 }
       ]
     }
   ]
