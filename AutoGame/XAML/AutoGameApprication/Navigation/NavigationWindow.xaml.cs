@@ -44,6 +44,7 @@ namespace AutoGameApprication.Navigation
 
             LoadMapOptions();
             RefreshLists();
+            UpdateAtlasText();
             Closed += NavigationWindow_Closed;
         }
 
@@ -160,6 +161,7 @@ namespace AutoGameApprication.Navigation
                 MapDestination? existing = Settings.FindDestination(name);
                 MapDestination destination = existing ?? new MapDestination { Name = name };
                 destination.TemplatePng = png;
+                string place = LinkToAtlas(destination, frame!);
                 destination.RouteAfterArrival = SelectedAfterRoute();
                 destination.CreatedAt = DateTime.Now;
                 if (existing is null)
@@ -167,7 +169,7 @@ namespace AutoGameApprication.Navigation
                     Settings.Destinations.Add(destination);
                 }
 
-                AddLog(existing is null ? $"目的地「{name}」を登録しました。" : $"目的地「{name}」の画像を登録し直しました。");
+                AddLog((existing is null ? $"目的地「{name}」を登録しました。" : $"目的地「{name}」の画像を登録し直しました。") + place);
                 RefreshLists(selectDestination: name);
             }
         }
@@ -213,6 +215,30 @@ namespace AutoGameApprication.Navigation
             RefreshLists();
         }
 
+        /// <summary>地図があれば、今のカーソルの地図上の位置とアイコンを目的地に入れる。ログに足す文を返す。</summary>
+        private string LinkToAtlas(MapDestination destination, Mat frame)
+        {
+            if (Settings.Atlas is not MapAtlas atlas)
+            {
+                destination.MapX = destination.MapY = null;
+                destination.IconId = destination.Block = null;
+                return "（地図がまだ無いので、地図を作ったときに紐付けます）";
+            }
+
+            if (MapNavigator.LocateCursor(frame, atlas, Settings.Map) is not { } located)
+            {
+                destination.MapX = destination.MapY = null;
+                destination.IconId = destination.Block = null;
+                return "（今の画面が地図のどこか分からなかったので、地図とは紐付けていません。縮尺を地図と同じにそろえてください）";
+            }
+
+            MapNavigator.SetMapPosition(destination, atlas,
+                located.Icon is null ? located.Position : new Point2d(located.Icon.X, located.Icon.Y), located.Icon);
+            return located.Icon is null
+                ? $"（地図の ({located.Position.X:F0}, {located.Position.Y:F0}) ブロック{destination.Block}。近くにアイコンが記録されていません）"
+                : $"（地図のアイコン#{located.Icon.Id}・ブロック{destination.Block}）";
+        }
+
         private string? SelectedAfterRoute() =>
             AfterRouteComboBox.SelectedItem is string route && route != NoRoute ? route : null;
 
@@ -238,6 +264,96 @@ namespace AutoGameApprication.Navigation
 
             MapDestination destination = item.Destination;
             Run($"移動: {destination.Name}", (runner, token) => runner.GoTo(destination, token));
+        }
+
+        // ------------------------------------------------------------------
+        // 地図
+        // ------------------------------------------------------------------
+
+        private void ScanMapButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (Settings.Atlas is not null &&
+                MessageBox.Show(this, "地図を作り直しますか？（今の地図は置き換わります）", "地図を作る",
+                    MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            {
+                return;
+            }
+
+            Run("地図を作る", (runner, token) =>
+            {
+                string zoom = MapNavigationOptions.FormatButtonSequence(Settings.Map.ZoomSequence);
+                MapAtlas atlas = runner.ScanMap(zoom, token);
+                Dispatcher.Invoke(() => ApplyAtlas(atlas));
+            });
+        }
+
+        private void ApplyAtlas(MapAtlas atlas)
+        {
+            Settings.Atlas = atlas;
+            AddLog($"地図: {atlas}");
+            foreach (MapIcon icon in atlas.Icons)
+            {
+                AddLog($"  {icon}（一致度 {icon.Score:F2}, {icon.Seen}回）");
+            }
+
+            int linked = 0;
+            foreach (MapDestination destination in Settings.Destinations)
+            {
+                if (MapNavigator.LinkDestination(destination, atlas, Settings.Map))
+                {
+                    linked++;
+                    AddLog($"目的地「{destination.Name}」を地図と紐付けました: " +
+                           (destination.IconId is int id ? $"アイコン#{id}・ブロック{destination.Block}" : $"ブロック{destination.Block}（近くにアイコンなし）"));
+                }
+                else
+                {
+                    destination.MapX = destination.MapY = null;
+                    destination.IconId = destination.Block = null;
+                    AddLog($"目的地「{destination.Name}」は地図の中に見つからなかったので、紐付けていません（登録し直すと紐付きます）。");
+                }
+            }
+
+            AddLog(Settings.Destinations.Count == 0
+                ? "地図を作りました。「プロジェクトに保存」で残ります。"
+                : $"地図を作りました（目的地 {linked}/{Settings.Destinations.Count} 件を紐付け）。「プロジェクトに保存」で残ります。");
+            RefreshLists();
+            UpdateAtlasText();
+        }
+
+        private void UpdateAtlasText()
+        {
+            AtlasText.Text = Settings.Atlas is MapAtlas atlas
+                ? $"地図: {atlas}（縮尺そろえ {(string.IsNullOrEmpty(atlas.ZoomSequence) ? "なし" : atlas.ZoomSequence)}）  ブロックごとのアイコン数 {atlas.DescribeBlocks()}"
+                : "地図: まだありません。「▶ 地図を作る」で作ると、目的地探しが速く確実になります（無くても画面に見えるアイコンから探します）。";
+        }
+
+        private void SaveAtlasImageButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (Settings.Atlas is not MapAtlas atlas)
+            {
+                ShowMessage("まだ地図がありません。「▶ 地図を作る」で作ってください。");
+                return;
+            }
+
+            var dialog = new Microsoft.Win32.SaveFileDialog
+            {
+                Title = "地図の画像を保存",
+                Filter = "PNG 画像 (*.png)|*.png",
+                FileName = "map_atlas.png"
+            };
+            if (dialog.ShowDialog(this) != true)
+            {
+                return;
+            }
+
+            using Mat image = MapNavigator.RenderAtlas(atlas, Settings.Destinations);
+            if (image.Empty() || !Cv2.ImWrite(dialog.FileName, image))
+            {
+                ShowMessage("地図の画像を保存できませんでした。");
+                return;
+            }
+
+            AddLog($"地図の画像を保存しました: {dialog.FileName}");
         }
 
         // ------------------------------------------------------------------
@@ -491,6 +607,7 @@ namespace AutoGameApprication.Navigation
         private void SetRunButtonsEnabled(bool enabled)
         {
             FlyButton.IsEnabled = enabled;
+            ScanMapButton.IsEnabled = enabled;
             GoToButton.IsEnabled = enabled;
             PlayButton.IsEnabled = enabled;
         }
@@ -502,7 +619,7 @@ namespace AutoGameApprication.Navigation
         private void LoadMapOptions()
         {
             MapNavigationOptions map = Settings.Map;
-            ZoomSequenceTextBox.Text = FormatButtonSequence(map.ZoomSequence);
+            ZoomSequenceTextBox.Text = MapNavigationOptions.FormatButtonSequence(map.ZoomSequence);
             CursorXTextBox.Text = map.CursorX.ToString();
             CursorYTextBox.Text = map.CursorY.ToString();
         }
@@ -552,24 +669,6 @@ namespace AutoGameApprication.Navigation
             }
 
             return true;
-        }
-
-        private static string FormatButtonSequence(IEnumerable<TimedButton> sequence)
-        {
-            var groups = new List<(SwitchButton Button, int Count)>();
-            foreach (TimedButton timed in sequence)
-            {
-                if (groups.Count > 0 && groups[^1].Button == timed.Button)
-                {
-                    groups[^1] = (timed.Button, groups[^1].Count + 1);
-                }
-                else
-                {
-                    groups.Add((timed.Button, 1));
-                }
-            }
-
-            return string.Join(", ", groups.Select(group => group.Count == 1 ? group.Button.ToString() : $"{group.Button}*{group.Count}"));
         }
 
         // ------------------------------------------------------------------

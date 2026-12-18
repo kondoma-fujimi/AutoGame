@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="移動（目的地・ルート）"
-        Width="900" Height="640" MinWidth="760" MinHeight="520"
+        Width="960" Height="680" MinWidth="760" MinHeight="520"
         WindowStartupLocation="CenterOwner"
         Background="White">
     <Grid Margin="8">
@@ -10,11 +10,12 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="140" />
         </Grid.RowDefinitions>
 
         <TextBlock Grid.Row="0" TextWrapping="Wrap" Margin="0,0,0,6" Foreground="DimGray"
-                   Text="目的地: フィールドでマップを開き、行きたい場所（そらをとぶの羽根のアイコン）にカーソルを合わせて「登録」。ルート: 着地したら「記録開始」を押し、キーボードで歩いて「記録停止」。扉に入った後などに「チェックポイント」を入れると、再生時に画面を確かめてずれたら止まります。" />
+                   Text="地図: 最初に「地図を作る」を押すと、マップ全体を動かして、そらをとぶアイコンの場所を全部記録します。目的地: フィールドでマップを開き、行きたい場所（そらをとぶのアイコン）にカーソルを合わせて「登録」。ルート: 着地したら「記録開始」を押し、キーボードで歩いて「記録停止」。扉に入った後などに「チェックポイント」を入れると、再生時に画面を確かめてずれたら止まります。" />
 
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
@@ -117,12 +118,18 @@
             <TextBlock Text="Y" VerticalAlignment="Center" />
             <TextBox x:Name="CursorYTextBox" Width="48" Margin="4,2,12,2" VerticalContentAlignment="Center"
                      ToolTip="マップのカーソルの位置（1280x720 基準）。SV は画面中央（640, 360）の想定" />
+            <Button x:Name="ScanMapButton" Content="▶ 地図を作る" Padding="8,2" Margin="0,2,4,2" Click="ScanMapButton_Click"
+                    ToolTip="フィールドから始めます。マップを開いて縮尺をそろえ、左上から順に動かして、そらをとぶアイコンの場所を全部記録します" />
+            <Button Content="地図の画像を保存" Padding="8,2" Margin="0,2,12,2" Click="SaveAtlasImageButton_Click"
+                    ToolTip="作った地図に、ブロック（九等分）の線とアイコン番号を描いた画像を保存します。記録漏れの確認に使います" />
             <Button x:Name="StopButton" Content="■ 停止" Padding="12,2" Margin="0,2,4,2" IsEnabled="False" Click="StopButton_Click" />
             <Button Content="プロジェクトに保存" Padding="8,2" Margin="0,2,4,2" Click="SaveButton_Click"
                     ToolTip="目的地とルートをプロジェクトファイルに保存します" />
         </WrapPanel>
 
-        <TextBox x:Name="LogTextBox" Grid.Row="3" IsReadOnly="True" FontFamily="Consolas" FontSize="12"
+        <TextBlock x:Name="AtlasText" Grid.Row="3" Margin="0,0,0,4" Foreground="DimGray" TextWrapping="Wrap" />
+
+        <TextBox x:Name="LogTextBox" Grid.Row="4" IsReadOnly="True" FontFamily="Consolas" FontSize="12"
                  VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" TextWrapping="NoWrap" />
     </Grid>
 </Window>
