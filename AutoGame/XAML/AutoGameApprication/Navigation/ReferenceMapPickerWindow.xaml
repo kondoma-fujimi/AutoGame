@@ -1,0 +1,50 @@
+<Window x:Class="AutoGameApprication.Navigation.ReferenceMapPickerWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="地図画像から目的地を選ぶ"
+        Width="1340" Height="1000" MinWidth="900" MinHeight="600"
+        WindowStartupLocation="CenterOwner"
+        Background="White">
+    <Grid Margin="8">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="8" />
+            <ColumnDefinition Width="300" />
+        </Grid.ColumnDefinitions>
+
+        <!-- 地図画像（クリックで地点を選ぶ）。画像の画素と同じ大きさで表示する。 -->
+        <ScrollViewer Grid.Column="0" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+            <Grid x:Name="MapHost" HorizontalAlignment="Left" VerticalAlignment="Top" Cursor="Cross"
+                  MouseLeftButtonDown="MapHost_MouseLeftButtonDown">
+                <Image x:Name="MapImage" Stretch="Fill" />
+                <Canvas x:Name="MarkerCanvas" IsHitTestVisible="False" />
+            </Grid>
+        </ScrollViewer>
+
+        <StackPanel Grid.Column="2">
+            <TextBlock TextWrapping="Wrap" Foreground="DimGray" Margin="0,0,0,8"
+                       Text="行きたい「そらをとぶ」の場所（ポケセンの赤い印・羽根の青い印）をクリックしてください。近くの印に合わせ、どのエリアかを判定します。名前を選ぶか入れて「目的地にする」を押すと、目的地の一覧に入ります（同じ名前があれば位置を上書き）。" />
+
+            <TextBlock Text="選んだ場所" FontWeight="Bold" />
+            <TextBlock x:Name="PositionText" Margin="0,2,0,6" TextWrapping="Wrap" Text="（まだ選んでいません）" />
+
+            <TextBlock Text="エリア" FontWeight="Bold" />
+            <TextBlock x:Name="AreaText" Margin="0,2,0,6" TextWrapping="Wrap" Text="-" />
+
+            <TextBlock Text="名前（地点一覧から選ぶか、自由に入力）" FontWeight="Bold" />
+            <ComboBox x:Name="NameComboBox" IsEditable="True" Margin="0,2,0,2" SelectionChanged="NameComboBox_SelectionChanged" />
+            <TextBlock x:Name="NoteText" Margin="0,2,0,8" TextWrapping="Wrap" Foreground="DimGray" />
+
+            <TextBlock Text="このエリアの地点（SVそらをとぶ地点一覧.md）" FontWeight="Bold" />
+            <TextBlock x:Name="AreaPointsText" Margin="0,2,0,8" TextWrapping="Wrap" Foreground="DimGray" />
+
+            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                <Button x:Name="OkButton" Content="目的地にする" Padding="12,4" Margin="0,0,8,0" IsEnabled="False" Click="OkButton_Click" />
+                <Button Content="閉じる" Padding="12,4" IsCancel="True" />
+            </StackPanel>
+
+            <TextBlock Margin="0,16,0,0" TextWrapping="Wrap" Foreground="DimGray"
+                       Text="青い丸: 登録済みの目的地。赤い丸: 今選んでいる場所。" />
+        </StackPanel>
+    </Grid>
+</Window>

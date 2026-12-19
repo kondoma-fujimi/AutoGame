@@ -15,7 +15,7 @@
         </Grid.RowDefinitions>
 
         <TextBlock Grid.Row="0" TextWrapping="Wrap" Margin="0,0,0,6" Foreground="DimGray"
-                   Text="地図: 最初に「地図を作る」を押すと、マップ全体を動かして、そらをとぶアイコンの場所を全部記録します。目的地: フィールドでマップを開き、行きたい場所（そらをとぶのアイコン）にカーソルを合わせて「登録」。ルート: 着地したら「記録開始」を押し、キーボードで歩いて「記録停止」。扉に入った後などに「チェックポイント」を入れると、再生時に画面を確かめてずれたら止まります。" />
+                   Text="目的地: 「地図画像から選ぶ」で地図画像をクリックすると、その場所のエリアを判定して目的地にします（縮尺そろえは ZL*4, ZR*2 がおすすめ）。または、マップを開いてカーソルを合わせて「今のマップ画面で登録」。地図: 最初に「地図を作る」を押すと、マップ全体を動かして、そらをとぶアイコンの場所を全部記録します（地図画像から選んだ目的地には要りません）。ルート: 着地したら「記録開始」を押し、キーボードで歩いて「記録停止」。扉に入った後などに「チェックポイント」を入れると、再生時に画面を確かめてずれたら止まります。" />
 
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
@@ -63,6 +63,8 @@
                     <WrapPanel Grid.Row="3" Margin="0,4,0,0">
                         <Button Content="今のマップ画面で登録" Padding="8,2" Margin="0,2,4,2" Click="RegisterDestinationButton_Click"
                                 ToolTip="今カーソルがある場所を、上の名前で目的地として登録（同じ名前なら上書き）" />
+                        <Button Content="地図画像から選ぶ…" Padding="8,2" Margin="0,2,4,2" Click="PickFromReferenceButton_Click"
+                                ToolTip="地図画像（map_clickable.png）をクリックして目的地を選びます。そらをとぶときは、今の画面を地図画像と重ねて位置を調べ、目的地のエリアへ向かってからアイコンにカーソルを合わせます" />
                         <Button Content="名前・ルートを更新" Padding="8,2" Margin="0,2,4,2" Click="UpdateDestinationButton_Click" />
                         <Button Content="削除" Padding="8,2" Margin="0,2,4,2" Click="DeleteDestinationButton_Click" />
                     </WrapPanel>
@@ -118,6 +120,9 @@
             <TextBlock Text="Y" VerticalAlignment="Center" />
             <TextBox x:Name="CursorYTextBox" Width="48" Margin="4,2,12,2" VerticalContentAlignment="Center"
                      ToolTip="マップのカーソルの位置（1280x720 基準）。SV は画面中央（640, 360）の想定" />
+            <TextBlock Text="地図画像の倍率" VerticalAlignment="Center" />
+            <TextBox x:Name="ReferenceScaleTextBox" Width="48" Margin="4,2,12,2" VerticalContentAlignment="Center"
+                     ToolTip="地図画像（map_clickable.png）の 1px がマップ画面（1280x720 基準）の何 px か。縮尺そろえ ZL*4, ZR*2 で約 4.4、ZL*4, ZR で約 2.2（4.4 の方が正確）" />
             <Button x:Name="ScanMapButton" Content="▶ 地図を作る" Padding="8,2" Margin="0,2,4,2" Click="ScanMapButton_Click"
                     ToolTip="フィールドから始めます。マップを開いて縮尺をそろえ、左上から順に動かして、そらをとぶアイコンの場所を全部記録します" />
             <Button Content="地図の画像を保存" Padding="8,2" Margin="0,2,12,2" Click="SaveAtlasImageButton_Click"

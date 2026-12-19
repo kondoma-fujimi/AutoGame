@@ -27,6 +27,15 @@ internal sealed class MapSimulation : IMapController, IDisposable
     private double _heldMilliseconds;
 
     public MapSimulation(string samplesDirectory, int seed, double speed)
+        : this(samplesDirectory, seed, speed, null, null)
+    {
+    }
+
+    /// <summary>
+    /// world を渡すと、それをマップの絵として使い、icons の位置にアイコンを貼る（地図画像を拡大したものなど）。
+    /// 渡さなければ作り物のマップを作って、アイコンをばらまく。
+    /// </summary>
+    public MapSimulation(string samplesDirectory, int seed, double speed, Mat? world, IReadOnlyList<(Point2d Position, string Kind)>? icons)
     {
         _random = new Random(seed);
         _speed = speed;
@@ -37,6 +46,18 @@ internal sealed class MapSimulation : IMapController, IDisposable
         using Mat pokecenter = new Mat(_baseFrame, new Rect(1074 - 20, 174 - 20, 40, 40)).Clone();
         using Mat fly = new Mat(_baseFrame, new Rect(1023 - 18, 332 - 21, 36, 42)).Clone();
         using Mat decoy = new Mat(_baseFrame, new Rect(795 - 20, 237 - 20, 40, 40)).Clone();
+
+        if (world is not null && icons is not null)
+        {
+            _world = world;
+            Icons = icons.ToList();
+            foreach ((Point2d position, string kind) in Icons)
+            {
+                Paste(_world, kind == "pokecenter" ? pokecenter : fly, position);
+            }
+
+            return;
+        }
 
         _world = CreateWorld(3200, 2200);
         Icons = new List<(Point2d Position, string Kind)>();
@@ -135,7 +156,14 @@ internal sealed class MapSimulation : IMapController, IDisposable
     private static void Paste(Mat target, Mat image, Point2d center)
     {
         var rect = new Rect((int)center.X - image.Width / 2, (int)center.Y - image.Height / 2, image.Width, image.Height);
-        image.CopyTo(target[rect]);
+        Rect inside = rect.Intersect(new Rect(0, 0, target.Width, target.Height));
+        if (inside.Width <= 0 || inside.Height <= 0)
+        {
+            return;
+        }
+
+        using var part = new Mat(image, new Rect(inside.X - rect.X, inside.Y - rect.Y, inside.Width, inside.Height));
+        part.CopyTo(target[inside]);
     }
 
     public Mat Render()

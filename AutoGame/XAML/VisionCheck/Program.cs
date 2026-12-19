@@ -24,6 +24,10 @@ try
         "classify" when args.Length >= 2 => ClassifyPath(args[1], TemplateDir(args, 2)),
         "simulate" => MapSimulationRunner.Run("samples/SV/Map", DefaultTemplates,
             args.Length >= 2 ? int.Parse(args[1]) : 1, args.Length >= 3 ? double.Parse(args[2]) : 0.6),
+        "refmap-areas" => MapReferenceCheck.Areas(DefaultTemplates, args.Length >= 2 ? args[1] : null),
+        "refmap-locate" when args.Length >= 2 => MapReferenceCheck.Locate(DefaultTemplates, args[1], args.Length >= 3 ? double.Parse(args[2]) : null),
+        "refmap-simulate" => MapReferenceCheck.Simulate("samples/SV/Map", DefaultTemplates,
+            args.Length >= 2 ? int.Parse(args[1]) : 1, args.Length >= 3 ? double.Parse(args[2]) : 4.4),
         "crop" when args.Length >= 7 => Crop(args[1], int.Parse(args[2]), int.Parse(args[3]), int.Parse(args[4]), int.Parse(args[5]), args[6]),
         _ => Usage()
     };
@@ -53,6 +57,12 @@ static void PrintUsage()
               画像を 1280x720 に合わせてから指定範囲を切り出し、テンプレート画像(グレースケール)として保存します。
           simulate [seed] [速さ px/ms]
               作り物のマップで、そらをとぶアイコンの地図作りと目的地へのカーソル合わせを確かめます。
+          refmap-areas [出力.png]
+              地図画像（map_clickable.png）のエリア分けを色分けした画像を作り、エリアごとの地点数を表示します。
+          refmap-locate <画像またはフォルダー> [倍率]
+              マップ画面のスクリーンショットのカーソルが、地図画像のどこ（どのエリア）かを表示します。倍率の既定値は 4.4。
+          refmap-simulate [seed] [倍率]
+              地図画像を拡大したマップで、地図画像の目的地へカーソルを合わせる動きを確かめます。
         テンプレートフォルダーの既定値: ../AutoGameApprication/VisionTemplates/SV
         """);
 }

@@ -9,6 +9,8 @@ namespace AutoGameApprication.Navigation
     /// キャラクター移動の実行。
     /// ・FlyTo: マップを開き、そらをとぶアイコンへ順にカーソルを合わせ、合ったときに目的地の画像と照合して、
     ///   一致したら「そらをとぶ」で向かう（MapNavigator）。地図（ScanMap で作る）があれば目的地に近いアイコンから確かめる。
+    ///   地図画像（map_clickable.png）から選んだ目的地は、今の画面を地図画像と重ねて位置を調べ、
+    ///   目的地のエリアへ向かってからアイコンにカーソルを合わせる。
     /// ・ScanMap: マップ全体を動かして、そらをとぶアイコンの位置を記録した地図を作る。
     /// ・PlayRoute: 記録したルートを再生する。チェックポイントでは画面を確かめ、違えば止める。
     /// ・GoTo: FlyTo の後に、目的地に設定された「着いた後のルート」を再生する。
@@ -66,22 +68,35 @@ namespace AutoGameApprication.Navigation
 
         public void FlyTo(MapDestination destination, CancellationToken cancellationToken)
         {
-            if (destination.TemplatePng.Length == 0)
+            if (destination.HasReferencePosition)
             {
-                throw new NavigationException($"目的地「{destination.Name}」の画像がありません。登録し直してください。");
+                // 地図画像（map_clickable.png）で選んだ目的地: エリアへ向かってから、目的地のアイコンにカーソルを合わせる。
+                MapReference reference = MapReference.GetShared(out string? error)
+                    ?? throw new NavigationException($"地図画像を読み込めません: {error}");
+                using Mat? registered = destination.TemplatePng.Length > 0 ? NavigationImages.DecodeGrayPng(destination.TemplatePng) : null;
+                _log($"「{destination.Name}」（{destination.Area ?? "エリア不明"}）へ向かいます。");
+                OpenMapAndZoom(cancellationToken);
+                CreateNavigator().AlignToReference(reference, destination, registered, cancellationToken);
             }
-
-            using Mat template = NavigationImages.DecodeGrayPng(destination.TemplatePng);
-            if (template.Empty())
+            else
             {
-                throw new NavigationException($"目的地「{destination.Name}」の画像を読み込めません。登録し直してください。");
+                if (destination.TemplatePng.Length == 0)
+                {
+                    throw new NavigationException($"目的地「{destination.Name}」の画像がありません。登録し直してください。");
+                }
+
+                using Mat template = NavigationImages.DecodeGrayPng(destination.TemplatePng);
+                if (template.Empty())
+                {
+                    throw new NavigationException($"目的地「{destination.Name}」の画像を読み込めません。登録し直してください。");
+                }
+
+                _log($"「{destination.Name}」へ向かいます。");
+                OpenMapAndZoom(cancellationToken);
+
+                MapAtlas? atlas = UsableAtlas();
+                CreateNavigator().AlignToDestination(destination, template, atlas, cancellationToken);
             }
-
-            _log($"「{destination.Name}」へ向かいます。");
-            OpenMapAndZoom(cancellationToken);
-
-            MapAtlas? atlas = UsableAtlas();
-            CreateNavigator().AlignToDestination(destination, template, atlas, cancellationToken);
 
             _log("カーソルを合わせました。そらをとぶを決定します。");
             foreach (TimedButton button in Map.ConfirmSequence)
