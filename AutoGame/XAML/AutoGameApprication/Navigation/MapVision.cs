@@ -5,7 +5,7 @@ namespace AutoGameApprication.Navigation
 {
     /// <summary>
     /// そらをとぶアイコンの見本（カラー、1280x720 基準の大きさ）。
-    /// VisionTemplates/MapIcons/*.png を読み込む。ファイル名（拡張子なし）がアイコンの種類名になる。
+    /// VisionTemplates/SV/MapIcons/*.png を読み込む。ファイル名（拡張子なし）がアイコンの種類名になる。
     /// </summary>
     public sealed class MapIconTemplate : IDisposable
     {
@@ -76,9 +76,9 @@ namespace AutoGameApprication.Navigation
             return templates;
         }
 
-        /// <summary>実行フォルダーの VisionTemplates/MapIcons を読み込む。</summary>
+        /// <summary>実行フォルダーの VisionTemplates/SV/MapIcons を読み込む。</summary>
         public static List<MapIconTemplate> LoadDefault() =>
-            LoadFrom(Path.Combine(AppContext.BaseDirectory, "VisionTemplates", DirectoryName));
+            LoadFrom(Path.Combine(AutoGameApprication.Automation.Vision.ScreenTemplateCatalog.DefaultDirectory, DirectoryName));
     }
 
     /// <summary>画面上で見つけたアイコン（1280x720 基準の中心座標）。</summary>

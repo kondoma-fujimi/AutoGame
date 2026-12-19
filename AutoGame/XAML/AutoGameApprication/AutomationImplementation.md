@@ -184,7 +184,7 @@ Controllerを使用する統合テストでは、COMポートを開くため実�
 
 `Automation/Vision/TemplateVisionAnalyzer.cs` が、キャプチャ画像を 1280x720 に揃えてから、画面ごとに決まった位置のUI部品（メニュー見出しやボタン案内）をテンプレートマッチングで探し、`GameScreen` を判定します。
 
-- テンプレート定義と画像: `VisionTemplates/templates.json`（ビルド時に出力フォルダーへコピー）
+- テンプレート定義と画像: `VisionTemplates/SV/templates.json`（ビルド時に出力フォルダーへコピー）
 - 対応している画面: `MainMenu`、`Box`、`Map`、`RestaurantMenu`、`Picnic`（いずれも SV）
 - `MainMenu` と `RestaurantMenu` では、黄色い選択バーの位置からカーソルが何番目の項目にあるかを `VisionResult.CursorIndex` に入れます（0 始まり、不明なら -1）
 - `AutomationRuntime` は、出力フォルダーに `VisionTemplates` があれば `TemplateVisionAnalyzer` を使い、無ければ従来の `OpenCvVisionAnalyzer` を使います

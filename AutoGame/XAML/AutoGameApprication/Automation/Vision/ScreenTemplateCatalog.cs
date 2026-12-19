@@ -97,6 +97,9 @@ public sealed class ScreenTemplateCatalog : IDisposable
     public const string DefinitionFileName = "templates.json";
     public const string DefaultDirectoryName = "VisionTemplates";
 
+    /// <summary>VisionTemplates の中のゲームごとのフォルダー名（今はスカーレット・バイオレットのみ）。</summary>
+    public const string DefaultGameFolderName = "SV";
+
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNameCaseInsensitive = true,
@@ -114,7 +117,8 @@ public sealed class ScreenTemplateCatalog : IDisposable
     public Size BaseSize { get; }
     public IReadOnlyList<LoadedScreen> Screens { get; }
 
-    public static string DefaultDirectory => Path.Combine(AppContext.BaseDirectory, DefaultDirectoryName);
+    /// <summary>実行フォルダーの VisionTemplates/SV。</summary>
+    public static string DefaultDirectory => Path.Combine(AppContext.BaseDirectory, DefaultDirectoryName, DefaultGameFolderName);
 
     public static ScreenTemplateCatalog Load(string directory)
     {
