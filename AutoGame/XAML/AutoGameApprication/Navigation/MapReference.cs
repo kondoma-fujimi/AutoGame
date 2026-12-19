@@ -25,9 +25,20 @@ namespace AutoGameApprication.Navigation
         public string Image { get; set; } = "map_clickable.png";
         public string FlyPointList { get; set; } = "SVそらをとぶ地点一覧.md";
 
-        /// <summary>アイコンを探さない範囲 [x, y, 幅, 高さ]（ロゴなど）。</summary>
+        /// <summary>アイコンを探さない範囲 [x, y, 幅, 高さ]（ロゴ、人物の顔の中など）。</summary>
         public List<int[]> IgnoreIconRects { get; set; } = new();
+
+        /// <summary>色では見つからないアイコン（人物の顔や文字に半分隠れたもの）。手で足す。</summary>
+        public List<MapReferenceIcon> ExtraIcons { get; set; } = new();
         public List<MapReferenceArea> Areas { get; set; } = new();
+    }
+
+    /// <summary>地図画像のアイコン 1 つ（map_reference.json の ExtraIcons）。Kind は pokecenter か fly。</summary>
+    public sealed class MapReferenceIcon
+    {
+        public double X { get; set; }
+        public double Y { get; set; }
+        public string Kind { get; set; } = "pokecenter";
     }
 
     /// <summary>地点一覧（SVそらをとぶ地点一覧.md）の 1 行。</summary>
@@ -56,6 +67,14 @@ namespace AutoGameApprication.Navigation
         private readonly Dictionary<string, Point2d> _areaCenters = new();
         private readonly Dictionary<string, double> _areaRadii = new();
         private readonly List<(string Name, string Area)> _labelNames;
+
+        // ルート探し用の格子（GridCell px ごと）。1 = 陸、CraterCost = 大穴（模様が繰り返しで位置が合わせにくい）、WaterCost = 海・湖・川。
+        private const int GridCell = 4;
+        private const int WaterCost = 25;
+        private const int CraterCost = 4;
+        private readonly byte[] _cost;
+        private readonly int _gridWidth;
+        private readonly int _gridHeight;
         private readonly Dictionary<string, string> _aliases = new();
 
         private MapReference(Mat image, MapReferenceDefinition definition, IReadOnlyList<MapReferencePoint> points, Mat? playerIcon)
@@ -73,6 +92,7 @@ namespace AutoGameApprication.Navigation
             }
 
             _matchImage = PrepareForMatching(image, clean: true);
+            _cost = BuildCostGrid(_matchImage, out _gridWidth, out _gridHeight);
             _areaIndex = BuildAreaIndex(image, definition.Areas, out List<string> warnings);
             Warnings = warnings;
             ComputeAreaCenters();
@@ -80,7 +100,23 @@ namespace AutoGameApprication.Navigation
             Icons = DetectIcons(image)
                 .Where(icon => !definition.IgnoreIconRects.Any(rect => rect.Length >= 4 &&
                     icon.Center.X >= rect[0] && icon.Center.Y >= rect[1] && icon.Center.X < rect[0] + rect[2] && icon.Center.Y < rect[1] + rect[3]))
+                .Concat(definition.ExtraIcons.Select(icon => (new Point2d(icon.X, icon.Y), icon.Kind)))
                 .ToList();
+
+            // アイコン（羽根は青いので海に見える）は陸の上にあるので、アイコンの周りは海として扱わない。
+            foreach ((Point2d center, _) in Icons)
+            {
+                for (int gy = (int)((center.Y - 10) / GridCell); gy <= (int)((center.Y + 10) / GridCell); gy++)
+                {
+                    for (int gx = (int)((center.X - 10) / GridCell); gx <= (int)((center.X + 10) / GridCell); gx++)
+                    {
+                        if (gx >= 0 && gy >= 0 && gx < _gridWidth && gy < _gridHeight && _cost[gy * _gridWidth + gx] >= WaterCost)
+                        {
+                            _cost[gy * _gridWidth + gx] = 1;
+                        }
+                    }
+                }
+            }
         }
 
         /// <summary>地図画像（BGR）。</summary>
@@ -210,6 +246,32 @@ namespace AutoGameApprication.Navigation
         /// <summary>地点一覧のエリア名（町の名前など）を、地図画像のエリア名にする。</summary>
         public string ResolveArea(string name) =>
             _aliases.TryGetValue(name, out string? area) ? area : name;
+
+        /// <summary>
+        /// 地図画像の位置が無い目的地の名前（例: ベイクタウン、南6番エリア）から、地図画像での位置を見積もる。
+        /// 名前がエリア名か町の名前（Aliases）なら、そのエリアの中心に一番近いアイコン（ポケセンの地点ならポケセン）を返す。
+        /// </summary>
+        public (Point2d Position, string Area)? GuessPosition(string name)
+        {
+            string trimmed = name.Trim();
+            string area = ResolveArea(trimmed);
+            if (AreaCenter(area) is not Point2d center)
+            {
+                return null;
+            }
+
+            bool pokecenter = Points.Any(point => NormalizeLabel(point.Name).StartsWith(NormalizeLabel(trimmed), StringComparison.Ordinal) && point.Kind == "ポケセン");
+            var candidates = Icons.Where(icon => AreaAt(icon.Center.X, icon.Center.Y) == area).ToList();
+            var preferred = candidates.Where(icon => icon.Kind == "pokecenter").ToList();
+            var pool = pokecenter && preferred.Count > 0 ? preferred : candidates;
+            if (pool.Count == 0)
+            {
+                return null;
+            }
+
+            Point2d best = pool.OrderBy(icon => MapVision.Distance(icon.Center, center)).First().Center;
+            return (best, area);
+        }
 
         /// <summary>地点一覧の地点のうち、地図画像のエリア area にあるもの。</summary>
         public IEnumerable<MapReferencePoint> PointsIn(string area) =>
@@ -548,26 +610,29 @@ namespace AutoGameApprication.Navigation
                 Mat r = channels[2];
                 using Mat red = new Mat();
                 using Mat blue = new Mat();
-                // 赤: R > 170, G < 90, B < 100 / 青: B > 170, R < 90, 70 < G < 150
-                using (Mat t1 = r.GreaterThan(170))
-                using (Mat t2 = g.LessThan(90))
-                using (Mat t3 = b.LessThan(100))
-                using (Mat t12 = new Mat())
+                // 赤: R > 150, G < 110, B < 120, R - G > 70 / 青: B > 160, R < 100, 60 < G < 160, B - R > 90
+                using (Mat rg = new Mat())
+                using (Mat br = new Mat())
                 {
-                    Cv2.BitwiseAnd(t1, t2, t12);
-                    Cv2.BitwiseAnd(t12, t3, red);
-                }
+                    Cv2.Subtract(r, g, rg);
+                    Cv2.Subtract(b, r, br);
+                    using Mat t1 = r.GreaterThan(150);
+                    using Mat t2 = g.LessThan(110);
+                    using Mat t3 = b.LessThan(120);
+                    using Mat t4 = rg.GreaterThan(70);
+                    Cv2.BitwiseAnd(t1, t2, red);
+                    Cv2.BitwiseAnd(red, t3, red);
+                    Cv2.BitwiseAnd(red, t4, red);
 
-                using (Mat t1 = b.GreaterThan(170))
-                using (Mat t2 = r.LessThan(90))
-                using (Mat t3 = g.GreaterThan(70))
-                using (Mat t4 = g.LessThan(150))
-                using (Mat t12 = new Mat())
-                using (Mat t34 = new Mat())
-                {
-                    Cv2.BitwiseAnd(t1, t2, t12);
-                    Cv2.BitwiseAnd(t3, t4, t34);
-                    Cv2.BitwiseAnd(t12, t34, blue);
+                    using Mat u1 = b.GreaterThan(160);
+                    using Mat u2 = r.LessThan(100);
+                    using Mat u3 = g.GreaterThan(60);
+                    using Mat u4 = g.LessThan(160);
+                    using Mat u5 = br.GreaterThan(90);
+                    Cv2.BitwiseAnd(u1, u2, blue);
+                    Cv2.BitwiseAnd(blue, u3, blue);
+                    Cv2.BitwiseAnd(blue, u4, blue);
+                    Cv2.BitwiseAnd(blue, u5, blue);
                 }
 
                 AddBlobs(red, "pokecenter", found);
@@ -596,7 +661,7 @@ namespace AutoGameApprication.Navigation
                 int w = stats.At<int>(i, (int)ConnectedComponentsTypes.Width);
                 int h = stats.At<int>(i, (int)ConnectedComponentsTypes.Height);
                 int area = stats.At<int>(i, (int)ConnectedComponentsTypes.Area);
-                if (area < 12 || w > 16 || h > 16)
+                if (area < 8 || w > 16 || h > 16)
                 {
                     continue;
                 }
@@ -792,6 +857,347 @@ namespace AutoGameApprication.Navigation
                     channel.Dispose();
                 }
             }
+        }
+
+        // ------------------------------------------------------------------
+        // 陸・海とルート
+        // ------------------------------------------------------------------
+
+        /// <summary>海・湖・川の上か（地図画像の色で判定）。</summary>
+        public bool IsWater(double x, double y)
+        {
+            int gx = (int)(x / GridCell);
+            int gy = (int)(y / GridCell);
+            return gx < 0 || gy < 0 || gx >= _gridWidth || gy >= _gridHeight || _cost[gy * _gridWidth + gx] >= WaterCost;
+        }
+
+        /// <summary>点 p から一番近い陸の点（radius 以内に無ければ p のまま）。</summary>
+        public Point2d NearestLand(Point2d p, double radius = 200)
+        {
+            if (!IsWater(p.X, p.Y))
+            {
+                return p;
+            }
+
+            for (double r = GridCell; r <= radius; r += GridCell)
+            {
+                Point2d? best = null;
+                double bestDistance = double.MaxValue;
+                for (double angle = 0; angle < 360; angle += 10)
+                {
+                    var q = new Point2d(p.X + r * Math.Cos(angle * Math.PI / 180), p.Y + r * Math.Sin(angle * Math.PI / 180));
+                    if (!IsWater(q.X, q.Y) && r < bestDistance)
+                    {
+                        best = q;
+                        bestDistance = r;
+                    }
+                }
+
+                if (best is Point2d found)
+                {
+                    return found;
+                }
+            }
+
+            return p;
+        }
+
+        /// <summary>
+        /// from から to まで、なるべく陸の上を通るルート（地図画像の座標の折れ線、from は含まず to で終わる）。
+        /// 海・湖・川は大回りより高くつくようにしてあり、どうしても渡る必要があるときだけ渡る。
+        /// まっすぐ陸だけを通れる所は 1 本の線にまとめる。
+        /// </summary>
+        public List<Point2d> PlanRoute(Point2d from, Point2d to)
+        {
+            int Cell(Point2d p) =>
+                Math.Clamp((int)(p.Y / GridCell), 0, _gridHeight - 1) * _gridWidth + Math.Clamp((int)(p.X / GridCell), 0, _gridWidth - 1);
+
+            int start = Cell(from);
+            int goal = Cell(to);
+            int count = _gridWidth * _gridHeight;
+            var distance = new double[count];
+            var previous = new int[count];
+            Array.Fill(distance, double.MaxValue);
+            Array.Fill(previous, -1);
+            distance[start] = 0;
+            var queue = new PriorityQueue<int, double>();
+            int gx0 = goal % _gridWidth;
+            int gy0 = goal / _gridWidth;
+            double Heuristic(int cell) => Math.Sqrt(Math.Pow(cell % _gridWidth - gx0, 2) + Math.Pow(cell / _gridWidth - gy0, 2));
+            queue.Enqueue(start, Heuristic(start));
+            var closed = new bool[count];
+            int[] dx = { 1, -1, 0, 0, 1, 1, -1, -1 };
+            int[] dy = { 0, 0, 1, -1, 1, -1, 1, -1 };
+            while (queue.TryDequeue(out int cell, out _))
+            {
+                if (closed[cell])
+                {
+                    continue;
+                }
+
+                closed[cell] = true;
+                if (cell == goal)
+                {
+                    break;
+                }
+
+                int cx = cell % _gridWidth;
+                int cy = cell / _gridWidth;
+                for (int k = 0; k < 8; k++)
+                {
+                    int nx = cx + dx[k];
+                    int ny = cy + dy[k];
+                    if (nx < 0 || ny < 0 || nx >= _gridWidth || ny >= _gridHeight)
+                    {
+                        continue;
+                    }
+
+                    int next = ny * _gridWidth + nx;
+                    double step = (k < 4 ? 1.0 : 1.4142) * _cost[next];
+                    if (distance[cell] + step < distance[next])
+                    {
+                        distance[next] = distance[cell] + step;
+                        previous[next] = cell;
+                        queue.Enqueue(next, distance[next] + Heuristic(next));
+                    }
+                }
+            }
+
+            var cells = new List<int>();
+            for (int cell = goal; cell != -1 && cell != start; cell = previous[cell])
+            {
+                cells.Add(cell);
+            }
+
+            cells.Reverse();
+            Point2d Center(int cell) => new((cell % _gridWidth + 0.5) * GridCell, (cell / _gridWidth + 0.5) * GridCell);
+
+            // まっすぐ行ける所（間に海や大穴の無い所）はまとめる。
+            var route = new List<Point2d>();
+            Point2d anchor = from;
+            int index = 0;
+            while (index < cells.Count)
+            {
+                int farthest = index;
+                for (int j = index; j < cells.Count; j++)
+                {
+                    if (StraightOnLand(anchor, Center(cells[j])))
+                    {
+                        farthest = j;
+                    }
+                }
+
+                Point2d waypoint = Center(cells[farthest]);
+                route.Add(waypoint);
+                anchor = waypoint;
+                index = farthest + 1;
+            }
+
+            if (route.Count == 0 || MapVision.Distance(route[^1], to) > 0.5)
+            {
+                if (route.Count > 0)
+                {
+                    route.RemoveAt(route.Count - 1);
+                }
+
+                route.Add(to);
+            }
+
+            return route;
+        }
+
+        /// <summary>ルートが通るエリアの順番（同じエリアが続くところはまとめる）。</summary>
+        public List<string> AreasAlong(Point2d from, IReadOnlyList<Point2d> route)
+        {
+            var areas = new List<string>();
+            Point2d previous = from;
+            foreach (Point2d point in route)
+            {
+                double length = MapVision.Distance(previous, point);
+                for (double t = 0; t <= length; t += 3)
+                {
+                    Point2d p = previous + (point - previous) * (length <= 0 ? 0 : t / length);
+                    if (AreaAt(p.X, p.Y) is string area && (areas.Count == 0 || areas[^1] != area))
+                    {
+                        areas.Add(area);
+                    }
+                }
+
+                previous = point;
+            }
+
+            return areas;
+        }
+
+        private bool StraightOnLand(Point2d a, Point2d b)
+        {
+            double length = MapVision.Distance(a, b);
+            byte startCost = _cost[Math.Clamp((int)(a.Y / GridCell), 0, _gridHeight - 1) * _gridWidth + Math.Clamp((int)(a.X / GridCell), 0, _gridWidth - 1)];
+            for (double t = 0; t <= length; t += GridCell / 2.0)
+            {
+                Point2d p = a + (b - a) * (length <= 0 ? 0 : t / length);
+                int gx = Math.Clamp((int)(p.X / GridCell), 0, _gridWidth - 1);
+                int gy = Math.Clamp((int)(p.Y / GridCell), 0, _gridHeight - 1);
+                // 出発点が海の上なら、海の上を通る線もよい（陸へ戻る途中）。それ以外は陸だけ。
+                byte cost = _cost[gy * _gridWidth + gx];
+                if (cost > 1 && cost > startCost)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>地図画像の色から、格子ごとの通りにくさを決める。</summary>
+        private static byte[] BuildCostGrid(Mat clean, out int width, out int height)
+        {
+            width = (clean.Width + GridCell - 1) / GridCell;
+            height = (clean.Height + GridCell - 1) / GridCell;
+            using var hsv = new Mat();
+            Cv2.CvtColor(clean, hsv, ColorConversionCodes.BGR2HSV);
+            var indexer = hsv.GetGenericIndexer<Vec3b>();
+            var cost = new byte[width * height];
+            for (int gy = 0; gy < height; gy++)
+            {
+                for (int gx = 0; gx < width; gx++)
+                {
+                    int water = 0;
+                    int crater = 0;
+                    int total = 0;
+                    for (int y = gy * GridCell; y < Math.Min(clean.Height, (gy + 1) * GridCell); y++)
+                    {
+                        for (int x = gx * GridCell; x < Math.Min(clean.Width, (gx + 1) * GridCell); x++)
+                        {
+                            Vec3b c = indexer[y, x];
+                            total++;
+                            // 海・湖・川: 青緑（色相 82〜108）で、色が濃く、明るすぎない。雪（薄い水色）は含めない。
+                            if (c.Item0 >= 82 && c.Item0 <= 108 && c.Item1 > 70 && c.Item2 < 215)
+                            {
+                                water++;
+                            }
+                            else if (c.Item1 < 60 && c.Item2 < 130)
+                            {
+                                crater++;
+                            }
+                        }
+                    }
+
+                    cost[gy * width + gx] = (byte)(water * 2 > total ? WaterCost : crater * 2 > total ? CraterCost : 1);
+                }
+            }
+
+            return cost;
+        }
+
+        // ------------------------------------------------------------------
+        // 画面のアイコンの並びから位置を探す
+        // ------------------------------------------------------------------
+
+        /// <summary>
+        /// 画面に見えるそらをとぶアイコン（ポケセン・羽根）の並びを、地図画像のアイコンの並びと重ねて、カーソルの位置を探す。
+        /// アイコン 1 つを地図画像のアイコン 1 つに当てはめる仮定ごとに、ほかのアイコンが地図画像のアイコンにいくつ重なるかを数え、
+        /// 一番多く重なる仮定を選ぶ（near を渡すとその周り radius の仮定だけ）。重なりが minInliers 未満なら null。
+        /// 戻り値の Score は重なった割合、Margin は 2 番目の仮定との重なりの数の差。
+        /// </summary>
+        public MapReferenceMatch? LocateByIcons(
+            IReadOnlyList<DetectedIcon> screenIcons, Point2d cursor, double scale, double scaleTolerance,
+            Point2d? near = null, double radius = 0, int minInliers = 3, double tolerance = 4)
+        {
+            if (screenIcons.Count < Math.Max(2, minInliers))
+            {
+                return null;
+            }
+
+            (Point2d Cursor, int Inliers, double Residual, double Scale)? best = null;
+            int second = 0;
+            var scales = new List<double> { scale };
+            for (double step = 0.02; step <= scaleTolerance + 1e-9; step += 0.02)
+            {
+                scales.Add(scale * (1 + step));
+                scales.Add(scale * (1 - step));
+            }
+
+            foreach (double s in scales)
+            {
+                foreach (DetectedIcon a in screenIcons)
+                {
+                    Point2d offsetA = (a.Center - cursor) * (1 / s);
+                    foreach ((Point2d refCenter, string kind) in Icons)
+                    {
+                        if (kind != a.Kind)
+                        {
+                            continue;
+                        }
+
+                        Point2d candidate = refCenter - offsetA;
+                        if (near is Point2d prior && MapVision.Distance(candidate, prior) > radius)
+                        {
+                            continue;
+                        }
+
+                        int inliers = 0;
+                        double residual = 0;
+                        foreach (DetectedIcon b in screenIcons)
+                        {
+                            Point2d predicted = candidate + (b.Center - cursor) * (1 / s);
+                            double nearest = double.MaxValue;
+                            foreach ((Point2d other, string otherKind) in Icons)
+                            {
+                                if (otherKind == b.Kind)
+                                {
+                                    nearest = Math.Min(nearest, MapVision.Distance(other, predicted));
+                                }
+                            }
+
+                            if (nearest <= tolerance)
+                            {
+                                inliers++;
+                                residual += nearest;
+                            }
+                        }
+
+                        if (best is null || inliers > best.Value.Inliers || (inliers == best.Value.Inliers && residual < best.Value.Residual))
+                        {
+                            if (best is { } previousBest && MapVision.Distance(previousBest.Cursor, candidate) > 15)
+                            {
+                                second = Math.Max(second, previousBest.Inliers);
+                            }
+
+                            best = (candidate, inliers, residual, s);
+                        }
+                        else if (MapVision.Distance(best.Value.Cursor, candidate) > 15)
+                        {
+                            second = Math.Max(second, inliers);
+                        }
+                    }
+                }
+            }
+
+            if (best is not { } found || found.Inliers < minInliers || found.Inliers <= second)
+            {
+                return null;
+            }
+
+            // 重なったアイコンの平均で位置を直す。
+            var corrections = new List<Point2d>();
+            foreach (DetectedIcon b in screenIcons)
+            {
+                Point2d predicted = found.Cursor + (b.Center - cursor) * (1 / found.Scale);
+                var match = NearestIcon(predicted, tolerance);
+                if (match is { } m && m.Kind == b.Kind)
+                {
+                    corrections.Add(m.Center - predicted);
+                }
+            }
+
+            Point2d refined = found.Cursor;
+            if (corrections.Count > 0)
+            {
+                refined += new Point2d(corrections.Average(c => c.X), corrections.Average(c => c.Y));
+            }
+
+            return new MapReferenceMatch(refined, (double)found.Inliers / screenIcons.Count, found.Scale, found.Inliers - second);
         }
 
         // ------------------------------------------------------------------

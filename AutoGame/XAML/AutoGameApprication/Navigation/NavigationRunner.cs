@@ -68,6 +68,24 @@ namespace AutoGameApprication.Navigation
 
         public void FlyTo(MapDestination destination, CancellationToken cancellationToken)
         {
+            if (!destination.HasReferencePosition &&
+                MapReference.GetShared(out _) is { } guessReference &&
+                guessReference.GuessPosition(destination.Name) is { } guess)
+            {
+                // 古いやり方（今のマップ画面で登録）の目的地でも、名前が町やエリアの名前なら地図画像で位置を決めて向かう。
+                _log($"「{destination.Name}」は地図画像の位置が未登録なので、{guess.Area} の ({guess.Position.X:F0}, {guess.Position.Y:F0}) として向かいます。" +
+                     "ずれるときは「地図画像から選ぶ…」で登録し直してください。");
+                destination = new MapDestination
+                {
+                    Name = destination.Name,
+                    // 古い登録の画像は縮尺が違うことがあるので照合には使わない。
+                    ReferenceX = guess.Position.X,
+                    ReferenceY = guess.Position.Y,
+                    Area = guess.Area,
+                    RouteAfterArrival = destination.RouteAfterArrival
+                };
+            }
+
             if (destination.HasReferencePosition)
             {
                 // 地図画像（map_clickable.png）で選んだ目的地: エリアへ向かってから、目的地のアイコンにカーソルを合わせる。

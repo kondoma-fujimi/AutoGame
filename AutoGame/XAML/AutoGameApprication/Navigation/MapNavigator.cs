@@ -656,6 +656,15 @@ namespace AutoGameApprication.Navigation
                 }
 
                 // 地図画像全体から探したときは、2 番目に良い場所との差も見る（似た場所との取り違えを避ける）。
+                // はっきりしなければ、画面に見えるポケセン・羽根のアイコンの並びから探す。
+                if ((match.Score < _options.ReferenceLocateThreshold || (searchedWhole && match.Margin < _options.ReferenceMarginThreshold)) &&
+                    LocateByVisibleIcons(current, null, 0) is { } byIcons)
+                {
+                    _log($"画面のアイコンの並びから位置が分かりました（重なった割合 {byIcons.Score:F2}）。");
+                    match = byIcons;
+                    searchedWhole = false;
+                }
+
                 if (match.Score < _options.ReferenceLocateThreshold || (searchedWhole && match.Margin < _options.ReferenceMarginThreshold))
                 {
                     // 地図画像全体からでは分からない（似た場所が多い）ときは、画面に出ているエリア名の周りだけで探す。
@@ -739,15 +748,30 @@ namespace AutoGameApprication.Navigation
             Rect area = ShiftArea;
             // 目的地がこの範囲（カーソルからの距離）に入れば、あとはアイコンを見ながら合わせる。
             double arrive = Math.Min(area.Width, area.Height) * 0.35;
+            // 途中の曲がり角（ルートの点）はこの距離まで近づけば次へ進む。
+            const double waypointArrive = 40;
+            Point2d targetOnReference = target * (1 / _referenceScale);
             string? lastArea = startArea;
             int lost = 0;
+            int recoveries = 0;
+            Point2d? lastGood = CursorOnReference is var start && !_reference!.IsWater(start.X, start.Y) ? start : null;
+            List<Point2d> route = PlanRoute(targetOnReference);
             double bestDistance = double.MaxValue;
             int sinceImproved = 0;
             for (int pulse = 0; pulse < _options.ReferenceTravelMaxPulses; pulse++)
             {
-                Point2d delta = target - (Cursor + _view);
+                while (route.Count > 1 && MapVision.Distance(route[0] * _referenceScale, Cursor + _view) <= waypointArrive)
+                {
+                    route.RemoveAt(0);
+                    bestDistance = double.MaxValue;
+                    sinceImproved = 0;
+                }
+
+                bool final = route.Count == 1;
+                Point2d goal = final ? target : route[0] * _referenceScale;
+                Point2d delta = goal - (Cursor + _view);
                 double distance = Math.Sqrt(delta.X * delta.X + delta.Y * delta.Y);
-                if (distance <= arrive)
+                if (final && distance <= arrive)
                 {
                     return;
                 }
@@ -759,19 +783,33 @@ namespace AutoGameApprication.Navigation
                 }
                 else if (++sinceImproved >= 6)
                 {
+                    if (lost > 0 || _reference!.IsWater(CursorOnReference.X, CursorOnReference.Y))
+                    {
+                        route = RecoverToLand(lastGood, targetOnReference, ref recoveries, ref current, cancellationToken);
+                        lost = 0;
+                        bestDistance = double.MaxValue;
+                        sinceImproved = 0;
+                        continue;
+                    }
+
                     throw new NavigationException($"目的地に近づきません（残り {distance:F0}px）。マップの端に引っかかっていないか確かめてください。");
                 }
 
-                Point2d direction = delta * (1 / distance);
+                Point2d direction = delta * (1 / Math.Max(distance, 1));
                 byte x = (byte)Math.Clamp(Math.Round(128 + direction.X * 127), 0, 255);
                 byte y = (byte)Math.Clamp(Math.Round(128 + direction.Y * 127), 0, 255);
-                StickPulse(ref current, x, y, direction, distance - arrive * 0.5, true, cancellationToken);
+                StickPulse(ref current, x, y, direction, final ? distance - arrive * 0.5 : distance, true, cancellationToken);
 
                 bool areaChanged = false;
                 if (RelocalizeOnReference(current, 40, out MapReferenceMatch match))
                 {
                     lost = 0;
-                    string? now = _reference!.AreaAt(match.Cursor.X, match.Cursor.Y);
+                    if (!_reference!.IsWater(match.Cursor.X, match.Cursor.Y))
+                    {
+                        lastGood = match.Cursor;
+                    }
+
+                    string? now = _reference.AreaAt(match.Cursor.X, match.Cursor.Y);
                     if (now is not null && now != lastArea)
                     {
                         _log(now == targetArea
@@ -781,9 +819,19 @@ namespace AutoGameApprication.Navigation
                         areaChanged = true;
                     }
                 }
-                else if (++lost == 4)
+                else
                 {
-                    _log("海など模様の少ない所で、地図画像と重ねられません。動いた量から位置を見積もって進みます。");
+                    lost++;
+                    // 海の上で位置が分からなくなったら、最後に位置が分かった陸へ戻ってルートを作り直す。
+                    Point2d estimate = CursorOnReference;
+                    if (lost >= 3 || (lost >= 2 && _reference!.IsWater(estimate.X, estimate.Y)))
+                    {
+                        route = RecoverToLand(lastGood, targetOnReference, ref recoveries, ref current, cancellationToken);
+                        lost = 0;
+                        bestDistance = double.MaxValue;
+                        sinceImproved = 0;
+                        continue;
+                    }
                 }
 
                 int interval = _options.ReferenceLabelCheckInterval;
@@ -794,6 +842,86 @@ namespace AutoGameApprication.Navigation
             }
 
             throw new NavigationException($"スティックを {_options.ReferenceTravelMaxPulses} 回倒しても目的地の近くに着きませんでした。");
+        }
+
+        /// <summary>今のカーソルの地図画像での位置（見積もり）。</summary>
+        private Point2d CursorOnReference => (Cursor + _view) * (1 / _referenceScale);
+
+        /// <summary>今の位置から目的地までの、なるべく陸を通るルートを作り、通るエリアと最初の方角をログに出す。</summary>
+        private List<Point2d> PlanRoute(Point2d targetOnReference)
+        {
+            Point2d from = CursorOnReference;
+            List<Point2d> route = _reference!.PlanRoute(from, targetOnReference);
+            List<string> areas = _reference.AreasAlong(from, route);
+            _log($"ルート: {string.Join(" → ", areas)}（曲がり角 {route.Count - 1} か所）。最初は{DescribeDirection(route[0] - from)}へ進みます。");
+            return route;
+        }
+
+        /// <summary>
+        /// 海の上などで位置が分からなくなったとき、最後に位置が分かった陸（無ければ一番近い陸）へ戻り、
+        /// 位置を確かめ直してから、目的地までのルートを作り直す。3 回戻っても駄目なら NavigationException。
+        /// </summary>
+        private List<Point2d> RecoverToLand(
+            Point2d? lastGood, Point2d targetOnReference, ref int recoveries, ref Frame current, CancellationToken cancellationToken)
+        {
+            if (++recoveries > 3)
+            {
+                throw new NavigationException("海の上で位置が分からなくなり、陸へ 3 回戻っても位置を確かめられませんでした。");
+            }
+
+            Point2d estimate = CursorOnReference;
+            Point2d land = lastGood ?? _reference!.NearestLand(estimate);
+            _log($"海の上などで位置が分からなくなりました（見積もり 地図画像の {estimate.X:F0}, {estimate.Y:F0}）。" +
+                 $"陸の ({land.X:F0}, {land.Y:F0}) へ戻ります。");
+            bool found = false;
+            for (int i = 0; i < 10 && !found; i++)
+            {
+                Point2d delta = land * _referenceScale - (Cursor + _view);
+                double distance = Math.Sqrt(delta.X * delta.X + delta.Y * delta.Y);
+                if (distance > 20)
+                {
+                    Point2d direction = delta * (1 / distance);
+                    byte x = (byte)Math.Clamp(Math.Round(128 + direction.X * 127), 0, 255);
+                    byte y = (byte)Math.Clamp(Math.Round(128 + direction.Y * 127), 0, 255);
+                    StickPulse(ref current, x, y, direction, distance, true, cancellationToken);
+                }
+
+                found = RelocalizeOnReference(current, 80, out _);
+                if (distance <= 20 && !found)
+                {
+                    break;
+                }
+            }
+
+            if (!found)
+            {
+                // 近くで合わなければ、地図画像全体（画像の模様、アイコンの並び）から探す。
+                MapReferenceMatch whole = _reference!.Locate(current.Bgr, _options, fixedScale: _referenceScale);
+                if (whole.Score >= _options.ReferenceLocateThreshold && whole.Margin >= _options.ReferenceMarginThreshold)
+                {
+                    _view = whole.Cursor * _referenceScale - Cursor;
+                    found = true;
+                }
+                else if (LocateByVisibleIcons(current, null, 0) is { } byIcons)
+                {
+                    _view = byIcons.Cursor * _referenceScale - Cursor;
+                    found = true;
+                }
+            }
+
+            Point2d now = CursorOnReference;
+            _log(found
+                ? $"位置を確かめました: 地図画像の ({now.X:F0}, {now.Y:F0})・{_reference!.AreaAt(now.X, now.Y) ?? "エリア不明"}。ルートを作り直します。"
+                : "位置を確かめられませんでしたが、見積もりの位置からルートを作り直します。");
+            return PlanRoute(targetOnReference);
+        }
+
+        /// <summary>画面に見えるそらをとぶアイコンの並びから、地図画像での位置を探す（near を渡すとその周り radius だけ）。</summary>
+        private MapReferenceMatch? LocateByVisibleIcons(Frame current, Point2d? near, double radius)
+        {
+            List<DetectedIcon> visible = MapVision.DetectIcons(current.Bgr, _icons, ShiftArea, _options.IconMatchThreshold, _options.IconScales);
+            return _reference!.LocateByIcons(
+                visible, Cursor, _referenceScale, near is null ? _options.ReferenceScaleTolerance : 0.02, near, radius, near is null ? 3 : 2);
         }
 
         /// <summary>
@@ -1018,7 +1146,13 @@ namespace AutoGameApprication.Navigation
             match = _reference.Locate(current.Bgr, _options, near, radius, _referenceScale);
             if (match.Score < _options.ReferenceLocateThreshold)
             {
-                return false;
+                // 模様では合わないとき（海の近くなど）は、画面に見えるアイコンの並びで探す。
+                if (LocateByVisibleIcons(current, near, radius * 1.5) is not { } byIcons)
+                {
+                    return false;
+                }
+
+                match = byIcons;
             }
 
             _view = match.Cursor * _referenceScale - Cursor;
@@ -1282,7 +1416,9 @@ namespace AutoGameApprication.Navigation
             Rect exclude = CursorExclude;
             if (MeanDifference(before.Gray, after.Gray, area, exclude) < 0.8)
             {
-                return new Point2d();
+                // 画面がほとんど変わらない: マップの端か、模様の無い海の上。地図画像で海の上なら、倒した時間の分だけ動いたとみなす。
+                Point2d here = CursorOnReference;
+                return _reference is not null && _reference.IsWater(here.X, here.Y) ? estimatedMove : new Point2d();
             }
 
             // ここから先は「マップの絵の動き」（View の変化の逆向き）で考える。
