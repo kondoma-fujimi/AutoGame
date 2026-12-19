@@ -1,3 +1,4 @@
+using AutoGameApprication.Controller;
 using AutoGameApprication.Navigation;
 using OpenCvSharp;
 
@@ -17,7 +18,9 @@ internal sealed class MapSimulation : IMapController, IDisposable
     private const int MapBottom = 600;
 
     private readonly Random _random;
-    private readonly Mat _world;
+    private Mat _world;
+    private List<(Mat World, double Scale, List<(Point2d Position, string Kind)> Icons)>? _levels;
+    private int _level;
     private readonly Mat _baseFrame;
     private readonly int _cursorX = 640;
     private readonly int _cursorY = 360;
@@ -47,6 +50,8 @@ internal sealed class MapSimulation : IMapController, IDisposable
         using Mat fly = new Mat(_baseFrame, new Rect(1023 - 18, 332 - 21, 36, 42)).Clone();
         using Mat decoy = new Mat(_baseFrame, new Rect(795 - 20, 237 - 20, 40, 40)).Clone();
 
+        _pokecenterIcon = pokecenter.Clone();
+        _flyIcon = fly.Clone();
         if (world is not null && icons is not null)
         {
             _world = world;
@@ -92,7 +97,45 @@ internal sealed class MapSimulation : IMapController, IDisposable
     }
 
     /// <summary>本当のアイコンの位置（マップの絵の座標）。</summary>
-    public List<(Point2d Position, string Kind)> Icons { get; }
+    public List<(Point2d Position, string Kind)> Icons { get; private set; }
+
+    /// <summary>全体図（島全体を真ん中に表示し、プレイヤーのアイコンを描く）の縮尺の番号。無ければ -1。</summary>
+    public int OverviewLevel { get; set; } = -1;
+
+    /// <summary>全体図に描くプレイヤーのアイコンと、プレイヤーの位置（倍率 1 の座標）。</summary>
+    public Mat? PlayerIcon { get; set; }
+    public Point2d? PlayerPosition { get; set; }
+
+    /// <summary>今の縮尺の倍率（SetZoomLevels で縮尺を作ったときだけ意味がある）。</summary>
+    public double CurrentScale => _levels is null ? 1 : _levels[_level].Scale;
+
+    private Mat? _pokecenterIcon;
+    private Mat? _flyIcon;
+
+    /// <summary>
+    /// ZL / ZR で切り替わる縮尺を作る。levels は小さい倍率から順に。今のマップの絵（コンストラクタで渡した world）と同じものは
+    /// そのまま使い、ほかの縮尺の絵にはアイコンを貼る。ZR で 1 段拡大、ZL で 1 段縮小し、カーソルの指す場所は変わらない。
+    /// </summary>
+    public void SetZoomLevels(List<(Mat World, double Scale, List<(Point2d Position, string Kind)> Icons)> levels, int current)
+    {
+        foreach ((Mat world, _, List<(Point2d Position, string Kind)> icons) in levels)
+        {
+            if (ReferenceEquals(world, _world))
+            {
+                continue;
+            }
+
+            foreach ((Point2d position, string kind) in icons)
+            {
+                Paste(world, kind == "pokecenter" ? _pokecenterIcon! : _flyIcon!, position);
+            }
+        }
+
+        _levels = levels;
+        _level = current;
+        _world = levels[current].World;
+        Icons = levels[current].Icons;
+    }
 
     /// <summary>カーソルが指しているマップの絵の座標。</summary>
     public Point2d CursorWorld { get; set; }
@@ -171,8 +214,15 @@ internal sealed class MapSimulation : IMapController, IDisposable
         Mat frame = _baseFrame.Clone();
         var panel = new Rect(MapLeft, MapTop, MapRight - MapLeft, MapBottom - MapTop);
         using var view = new Mat(panel.Size, MatType.CV_8UC3, new Scalar(68, 42, 31));
+        bool overview = _levels is not null && _level == OverviewLevel;
         int worldX = (int)Math.Round(CursorWorld.X) - (_cursorX - MapLeft);
         int worldY = (int)Math.Round(CursorWorld.Y) - (_cursorY - MapTop);
+        if (overview)
+        {
+            // 全体図は島全体を真ん中に表示する（カーソルの位置に関係なく動かない）。
+            worldX = -(panel.Width - _world.Width) / 2;
+            worldY = -(panel.Height - _world.Height) / 2;
+        }
         Rect source = new Rect(worldX, worldY, panel.Width, panel.Height).Intersect(new Rect(0, 0, _world.Width, _world.Height));
         if (source.Width > 0 && source.Height > 0)
         {
@@ -184,6 +234,20 @@ internal sealed class MapSimulation : IMapController, IDisposable
         foreach (Rect fixedRect in new[] { new Rect(164, 136, 94, 464), new Rect(164, 136, 186, 44) })
         {
             _baseFrame[fixedRect].CopyTo(frame[fixedRect]);
+        }
+
+        if (overview)
+        {
+            if (PlayerIcon is not null && PlayerPosition is Point2d player)
+            {
+                var at = new Point2d(MapLeft - worldX + player.X * CurrentScale, MapTop - worldY + player.Y * CurrentScale);
+                Paste(frame, PlayerIcon, at);
+            }
+
+            using var overviewNoise = new Mat(frame.Size(), MatType.CV_8UC3);
+            Cv2.Randn(overviewNoise, Scalar.All(0), Scalar.All(2));
+            Cv2.Add(frame, overviewNoise, frame);
+            return frame;
         }
 
         // カーソル。
@@ -256,8 +320,46 @@ internal sealed class MapSimulation : IMapController, IDisposable
 
     public Mat CaptureFrame(CancellationToken cancellationToken) => Render();
 
+    public void Press(SwitchButton button, int pressMilliseconds, int waitAfterMilliseconds, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        VirtualMilliseconds += pressMilliseconds + waitAfterMilliseconds;
+        if (_levels is null)
+        {
+            return;
+        }
+
+        int next = button switch
+        {
+            SwitchButton.ZR => Math.Min(_level + 1, _levels.Count - 1),
+            SwitchButton.ZL => Math.Max(_level - 1, 0),
+            _ => _level
+        };
+        if (next == _level)
+        {
+            return;
+        }
+
+        // カーソルの指す場所を中心に拡大・縮小する。
+        double ratio = _levels[next].Scale / _levels[_level].Scale;
+        CursorWorld = new Point2d(CursorWorld.X * ratio, CursorWorld.Y * ratio);
+        _level = next;
+        _world = _levels[next].World;
+        Icons = _levels[next].Icons;
+    }
+
     public void Dispose()
     {
+        if (_levels is not null)
+        {
+            foreach ((Mat world, _, _) in _levels)
+            {
+                world.Dispose();
+            }
+        }
+
+        _pokecenterIcon?.Dispose();
+        _flyIcon?.Dispose();
         _world.Dispose();
         _baseFrame.Dispose();
     }

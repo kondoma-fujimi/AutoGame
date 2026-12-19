@@ -15,7 +15,7 @@
         </Grid.RowDefinitions>
 
         <TextBlock Grid.Row="0" TextWrapping="Wrap" Margin="0,0,0,6" Foreground="DimGray"
-                   Text="目的地: 「地図画像から選ぶ」で地図画像をクリックすると、その場所のエリアを判定して目的地にします（縮尺そろえは ZL*4, ZR*2 がおすすめ）。または、マップを開いてカーソルを合わせて「今のマップ画面で登録」。地図: 最初に「地図を作る」を押すと、マップ全体を動かして、そらをとぶアイコンの場所を全部記録します（地図画像から選んだ目的地には要りません）。ルート: 着地したら「記録開始」を押し、キーボードで歩いて「記録停止」。扉に入った後などに「チェックポイント」を入れると、再生時に画面を確かめてずれたら止まります。" />
+                   Text="目的地: 「地図画像から選ぶ」で地図画像をクリックすると、その場所のエリアを判定して目的地にします（縮尺そろえは ZL*4, ZR・地図画像の倍率 2.2 がおすすめ）。または、マップを開いてカーソルを合わせて「今のマップ画面で登録」。地図: 最初に「地図を作る」を押すと、マップ全体を動かして、そらをとぶアイコンの場所を全部記録します（地図画像から選んだ目的地には要りません）。ルート: 着地したら「記録開始」を押し、キーボードで歩いて「記録停止」。扉に入った後などに「チェックポイント」を入れると、再生時に画面を確かめてずれたら止まります。" />
 
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
@@ -122,7 +122,7 @@
                      ToolTip="マップのカーソルの位置（1280x720 基準）。SV は画面中央（640, 360）の想定" />
             <TextBlock Text="地図画像の倍率" VerticalAlignment="Center" />
             <TextBox x:Name="ReferenceScaleTextBox" Width="48" Margin="4,2,12,2" VerticalContentAlignment="Center"
-                     ToolTip="地図画像（map_clickable.png）の 1px がマップ画面（1280x720 基準）の何 px か。縮尺そろえ ZL*4, ZR*2 で約 4.4、ZL*4, ZR で約 2.2（4.4 の方が正確）" />
+                     ToolTip="地図画像（map_clickable.png）の 1px がマップ画面（1280x720 基準）の何 px か。縮尺そろえ ZL*4, ZR（左から 2 番目、地名が出る）で約 2.2、ZL*4, ZR*2 で約 4.4。2.2 のときは目的地の近くで 1 段拡大（4.4）して合わせます" />
             <Button x:Name="ScanMapButton" Content="▶ 地図を作る" Padding="8,2" Margin="0,2,4,2" Click="ScanMapButton_Click"
                     ToolTip="フィールドから始めます。マップを開いて縮尺をそろえ、左上から順に動かして、そらをとぶアイコンの場所を全部記録します" />
             <Button Content="地図の画像を保存" Padding="8,2" Margin="0,2,12,2" Click="SaveAtlasImageButton_Click"

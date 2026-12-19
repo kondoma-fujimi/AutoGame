@@ -15,6 +15,9 @@ namespace AutoGameApprication.Navigation
 
         /// <summary>新しい画面を 1 枚取る（呼び出し側で Dispose する）。</summary>
         Mat CaptureFrame(CancellationToken cancellationToken);
+
+        /// <summary>ボタンを押して離し、waitAfterMilliseconds 待つ（マップの拡大・縮小に使う）。</summary>
+        void Press(AutoGameApprication.Controller.SwitchButton button, int pressMilliseconds, int waitAfterMilliseconds, CancellationToken cancellationToken);
     }
 
     /// <summary>
@@ -56,8 +59,14 @@ namespace AutoGameApprication.Navigation
         private MapReference? _reference;
         private double _referenceScale = 4.4;
 
-        public MapNavigator(IMapController io, MapNavigationOptions options, IReadOnlyList<MapIconTemplate> icons, Action<string> log)
+        // マップ画面の文字（エリア名・町の名前）を読むもの。無ければ文字では確かめない。
+        private readonly IMapLabelReader? _labels;
+        private readonly HashSet<string> _confirmedLabels = new();
+
+        public MapNavigator(
+            IMapController io, MapNavigationOptions options, IReadOnlyList<MapIconTemplate> icons, Action<string> log, IMapLabelReader? labels = null)
         {
+            _labels = labels is { IsAvailable: true } ? labels : null;
             _io = io;
             _options = options;
             _icons = icons;
@@ -603,9 +612,11 @@ namespace AutoGameApprication.Navigation
 
         /// <summary>
         /// 地図画像で選んだ目的地（destination.ReferenceX/Y）へカーソルを合わせる。マップは開いて縮尺をそろえた状態で呼ぶ。
-        /// 1. 今のマップ画面を地図画像から探して、カーソルが地図画像のどこ（どのエリア）にあるかを調べる。
+        /// 1. 今のマップ画面（開いた直後はプレイヤーの現在地）を地図画像から探して、カーソルが地図画像のどこ（どのエリア）にあるか、
+        ///    目的地がどの方角かを調べる。はっきりしなければ、画面に出ているエリア名の周りだけで探す。
         /// 2. 目的地のエリアへ向かって動かす。動かすたびに地図画像と重ねて位置を直し、エリアに入ったか確かめる。
-        /// 3. 目的地が画面に入ったら、目的地のそらをとぶアイコンにカーソルを合わせる。
+        ///    数回ごとに画面のエリア名・町の名前を読み、文字の場所が今の位置と合っているか確かめる（合わなければ直す）。
+        /// 3. 目的地の近くで 1 段拡大して（ReferenceFinalZoom）位置を合わせ直し、目的地のそらをとぶアイコンにカーソルを合わせる。
         /// template（登録した目的地の画像）があれば、合わせた後に照合する。戻り値は照合の一致度（template が無ければ 1）。
         /// </summary>
         public double AlignToReference(MapReference reference, MapDestination destination, Mat? template, CancellationToken cancellationToken)
@@ -621,24 +632,54 @@ namespace AutoGameApprication.Navigation
             Frame current = Frame.Capture(_io, cancellationToken);
             try
             {
-                MapReferenceMatch match = reference.Locate(current.Bgr, _options);
-                if (match.Score < _options.ReferenceLocateThreshold || match.Margin < _options.ReferenceMarginThreshold)
+                _reference = reference;
+                _referenceScale = _options.ReferenceScale > 0 ? _options.ReferenceScale : 4.4;
+                _confirmedLabels.Clear();
+                MapReferenceMatch match = default;
+                if (_options.ReferenceFindPlayer && FindPlayerOnOverview(ref current, cancellationToken) is Point2d player)
                 {
-                    throw new NavigationException(
+                    // 全体図で見つけた現在地の周りだけで、今の画面を地図画像から探す（似た場所との取り違えが無い）。
+                    match = reference.Locate(current.Bgr, _options, player, 60);
+                    if (match.Score < _options.ReferenceLocateThreshold)
+                    {
+                        // 海の近くなど模様の少ない所。全体図のアイコンの位置をそのまま使う（地図画像で数 px のずれ）。
+                        _log($"現在地の周りで地図画像と合いませんでした（一致度 {match.Score:F2}）。全体図で見つけた位置をそのまま使います。");
+                        match = new MapReferenceMatch(player, _options.ReferenceLocateThreshold, _referenceScale, 0);
+                    }
+                }
+
+                bool searchedWhole = false;
+                if (match.Score <= 0)
+                {
+                    match = reference.Locate(current.Bgr, _options);
+                    searchedWhole = true;
+                }
+
+                // 地図画像全体から探したときは、2 番目に良い場所との差も見る（似た場所との取り違えを避ける）。
+                if (match.Score < _options.ReferenceLocateThreshold || (searchedWhole && match.Margin < _options.ReferenceMarginThreshold))
+                {
+                    // 地図画像全体からでは分からない（似た場所が多い）ときは、画面に出ているエリア名の周りだけで探す。
+                    _log($"今のマップ画面が地図画像のどこかはっきりしません（一致度 {match.Score:F2}, 2 番目との差 {match.Margin:F2}）。画面の地名から探します。");
+                    match = LocateByLabels(current, null) ?? throw new NavigationException(
                         $"今のマップ画面が地図画像のどこか分かりません（一致度 {match.Score:F2}, 2 番目との差 {match.Margin:F2}）。" +
                         "海の上など模様の少ない所なら、陸の上にカーソルを動かしてからやり直してください。" +
                         $"縮尺そろえと ReferenceScale（今は {_options.ReferenceScale:F2}）が合っているか確かめてください。");
                 }
 
-                _reference = reference;
                 _referenceScale = match.Scale;
                 _view = match.Cursor * match.Scale - Cursor;
                 string? here = reference.AreaAt(match.Cursor.X, match.Cursor.Y);
-                _log($"今のカーソルは地図画像の ({match.Cursor.X:F0}, {match.Cursor.Y:F0})・{here ?? "エリア不明"} です" +
+                Point2d toTarget = targetOnReference - match.Cursor;
+                _log($"今のカーソル（プレイヤーの現在地）は地図画像の ({match.Cursor.X:F0}, {match.Cursor.Y:F0})・{here ?? "エリア不明"} です" +
                      $"（一致度 {match.Score:F2}, 2 番目との差 {match.Margin:F2}, 倍率 {match.Scale:F2}）。" +
-                     $"目的地「{destination.Name}」は ({targetOnReference.X:F0}, {targetOnReference.Y:F0})・{targetArea ?? "エリア不明"}。");
+                     $"目的地「{destination.Name}」は ({targetOnReference.X:F0}, {targetOnReference.Y:F0})・{targetArea ?? "エリア不明"}、" +
+                     $"{DescribeDirection(toTarget)}へ {toTarget.X * match.Scale:F0}, {toTarget.Y * match.Scale:F0}px（画面）です。");
+                if (_labels is null && _options.ReferenceLabelCheckInterval > 0)
+                {
+                    _log("画面の文字を読めないので、地名では確かめずに進みます（日本語の文字認識が入っているか確かめてください）。");
+                }
 
-                Point2d target = targetOnReference * _referenceScale;
+                CheckLabels(current, "スタート");
                 if (targetArea is not null && here == targetArea)
                 {
                     _log($"もう {targetArea} の中にいます。目的地の近くへ動かします。");
@@ -648,7 +689,15 @@ namespace AutoGameApprication.Navigation
                     _log($"{targetArea} へ向かいます。");
                 }
 
+                Point2d target = targetOnReference * _referenceScale;
                 TravelNear(target, targetArea, here, ref current, cancellationToken);
+
+                if (_options.ReferenceFinalZoom.Count > 0 && _options.ReferenceFinalScale > _referenceScale * 1.3)
+                {
+                    ZoomForFinish(ref current, cancellationToken);
+                    target = targetOnReference * _referenceScale;
+                    TravelNear(target, targetArea, targetArea, ref current, cancellationToken);
+                }
 
                 _log("目的地が画面に入りました。そらをとぶアイコンにカーソルを合わせます。");
                 if (!MoveCursorTo(target, ref current, cancellationToken))
@@ -718,6 +767,7 @@ namespace AutoGameApprication.Navigation
                 byte y = (byte)Math.Clamp(Math.Round(128 + direction.Y * 127), 0, 255);
                 StickPulse(ref current, x, y, direction, distance - arrive * 0.5, true, cancellationToken);
 
+                bool areaChanged = false;
                 if (RelocalizeOnReference(current, 40, out MapReferenceMatch match))
                 {
                     lost = 0;
@@ -728,15 +778,228 @@ namespace AutoGameApprication.Navigation
                             ? $"{now} に入りました（地図画像の {match.Cursor.X:F0}, {match.Cursor.Y:F0}）。"
                             : $"{now} を通っています（地図画像の {match.Cursor.X:F0}, {match.Cursor.Y:F0}）。");
                         lastArea = now;
+                        areaChanged = true;
                     }
                 }
                 else if (++lost == 4)
                 {
                     _log("海など模様の少ない所で、地図画像と重ねられません。動いた量から位置を見積もって進みます。");
                 }
+
+                int interval = _options.ReferenceLabelCheckInterval;
+                if (interval > 0 && (areaChanged || (pulse + 1) % interval == 0))
+                {
+                    CheckLabels(current, lastArea);
+                }
             }
 
             throw new NavigationException($"スティックを {_options.ReferenceTravelMaxPulses} 回倒しても目的地の近くに着きませんでした。");
+        }
+
+        /// <summary>
+        /// マップを一番縮小して（全体図）プレイヤーのアイコンを探し、地図画像での現在地を返す。終わったら元の縮尺に戻す。
+        /// 見つからなければ null（元の縮尺には戻す）。
+        /// </summary>
+        private Point2d? FindPlayerOnOverview(ref Frame current, CancellationToken cancellationToken)
+        {
+            if (_reference?.PlayerIcon is null)
+            {
+                _log("プレイヤーのアイコン（MapIcons/player.png）が無いので、全体図での現在地探しは飛ばします。");
+                return null;
+            }
+
+            foreach (TimedButton button in _options.ReferenceOverviewZoom)
+            {
+                _io.Press(button.Button, button.PressMilliseconds, button.WaitAfterMilliseconds, cancellationToken);
+            }
+
+            Point2d? found = null;
+            try
+            {
+                using Frame overview = Frame.Capture(_io, cancellationToken);
+                var mapArea = new Rect(_options.SearchX, _options.SearchY, _options.SearchWidth, _options.SearchHeight);
+                (Point2d offset, double scale, double score) = _reference.LocateOverview(overview.Bgr, mapArea);
+                // 左の縦のボタン列にもプレイヤーの顔があるので、島が映っている所だけで探す。
+                var island = new Rect((int)offset.X - 10, (int)offset.Y - 10,
+                    (int)(_reference.Width * scale) + 20, (int)(_reference.Height * scale) + 20).Intersect(mapArea);
+                var player = scale > 0 ? _reference.FindPlayer(overview.Bgr, island) : null;
+                if (score < 0.4 || player is null || player.Value.Score < _options.PlayerMatchThreshold)
+                {
+                    _log($"全体図でプレイヤーのアイコンが見つかりませんでした（島の一致度 {score:F2}, アイコンの一致度 {player?.Score ?? 0:F2}）。");
+                }
+                else
+                {
+                    found = (player.Value.Center - offset) * (1 / scale);
+                    _log($"全体図でプレイヤーの現在地を見つけました: 地図画像の ({found.Value.X:F0}, {found.Value.Y:F0})・" +
+                         $"{_reference.AreaAt(found.Value.X, found.Value.Y) ?? "エリア不明"}（アイコンの一致度 {player.Value.Score:F2}）。");
+                }
+            }
+            finally
+            {
+                // 縮尺そろえ（例: ZL*4, ZR）の最後の ZR と同じ回数だけ拡大すれば、元の縮尺に戻る。
+                List<TimedButton> zoomBack = _options.ZoomSequence
+                    .AsEnumerable().Reverse().TakeWhile(button => button.Button == AutoGameApprication.Controller.SwitchButton.ZR).ToList();
+                foreach (TimedButton button in zoomBack.Count > 0 ? zoomBack : _options.ReferenceOverviewReturn)
+                {
+                    _io.Press(button.Button, button.PressMilliseconds, button.WaitAfterMilliseconds, cancellationToken);
+                }
+
+                current.Dispose();
+                current = Frame.Capture(_io, cancellationToken);
+            }
+
+            return found;
+        }
+
+        /// <summary>
+        /// 目的地の近くで 1 段拡大して（ReferenceFinalZoom）、拡大後の倍率で地図画像と合わせ直す。
+        /// 拡大はカーソルを中心に行われる想定だが、ずれても周りを探して合わせる。
+        /// </summary>
+        private void ZoomForFinish(ref Frame current, CancellationToken cancellationToken)
+        {
+            Point2d cursorOnReference = (Cursor + _view) * (1 / _referenceScale);
+            _log($"目的地の近くに着いたので、1 段拡大して位置を合わせ直します（{MapNavigationOptions.FormatButtonSequence(_options.ReferenceFinalZoom)}）。");
+            foreach (TimedButton button in _options.ReferenceFinalZoom)
+            {
+                _io.Press(button.Button, button.PressMilliseconds, button.WaitAfterMilliseconds, cancellationToken);
+            }
+
+            current.Dispose();
+            current = Frame.Capture(_io, cancellationToken);
+            MapReferenceMatch match = _reference!.Locate(
+                current.Bgr, _options, cursorOnReference, 60, baseScaleOverride: _options.ReferenceFinalScale);
+            if (match.Score < _options.ReferenceLocateThreshold)
+            {
+                throw new NavigationException(
+                    $"拡大した後のマップ画面が地図画像のどこか分かりません（一致度 {match.Score:F2}）。ReferenceFinalScale（今は {_options.ReferenceFinalScale:F2}）を確かめてください。");
+            }
+
+            _referenceScale = match.Scale;
+            _view = match.Cursor * match.Scale - Cursor;
+            _log($"拡大しました。カーソルは地図画像の ({match.Cursor.X:F0}, {match.Cursor.Y:F0}) です（一致度 {match.Score:F2}, 倍率 {match.Scale:F2}）。");
+        }
+
+        /// <summary>
+        /// 画面に出ているエリア名・町の名前を読み、今の位置（View）と合っているか確かめる。
+        /// 文字の場所から計算した地図画像の位置が、そのエリアから離れていれば、そのエリアの周りで地図画像と合わせ直す。
+        /// </summary>
+        private void CheckLabels(Frame current, string? currentArea)
+        {
+            if (_labels is null || _reference is null)
+            {
+                return;
+            }
+
+            IReadOnlyList<MapLabel> read;
+            try
+            {
+                read = _labels.Read(current.Bgr, ShiftArea);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                _log($"画面の文字を読めませんでした: {exception.Message}");
+                return;
+            }
+
+            Point2d cursorOnReference = (Cursor + _view) * (1 / _referenceScale);
+            foreach (MapLabel label in read)
+            {
+                string? area = _reference.MatchLabel(label.Text);
+                if (area is null)
+                {
+                    continue;
+                }
+
+                Point2d labelOnReference = cursorOnReference + (label.Center - Cursor) * (1 / _referenceScale);
+                // 文字はエリアの中か、境界の近くに出る。地図画像で 25px（2 番目の縮尺で画面の約 55px）までは境界の外でもよい。
+                if (_reference.IsNearArea(labelOnReference.X, labelOnReference.Y, area, 25))
+                {
+                    if (_confirmedLabels.Add(area))
+                    {
+                        _log($"画面に「{MapReference.NormalizeLabel(label.Text)}」（{area}）の文字があり、今の位置と合っています。");
+                    }
+
+                    continue;
+                }
+
+                _log($"画面の「{MapReference.NormalizeLabel(label.Text)}」（{area}）の文字の場所が、今の位置から見積もった場所と合いません。" +
+                     $"{area} の周りで地図画像と合わせ直します。");
+                if (LocateByLabels(current, area) is { } fixedMatch)
+                {
+                    _view = fixedMatch.Cursor * _referenceScale - Cursor;
+                    _log($"位置を直しました: 地図画像の ({fixedMatch.Cursor.X:F0}, {fixedMatch.Cursor.Y:F0})・{_reference.AreaAt(fixedMatch.Cursor.X, fixedMatch.Cursor.Y) ?? "エリア不明"}（一致度 {fixedMatch.Score:F2}）。");
+                }
+                else
+                {
+                    _log("合わせ直せなかったので、今の見積もりのまま進みます。");
+                }
+
+                return;
+            }
+        }
+
+        /// <summary>
+        /// 画面に出ているエリア名（onlyArea を渡すとそのエリアだけ）の周りで、今の画面を地図画像から探す。
+        /// 文字が無い・どこにも合わなければ null。
+        /// </summary>
+        private MapReferenceMatch? LocateByLabels(Frame current, string? onlyArea)
+        {
+            if (_reference is null)
+            {
+                return null;
+            }
+
+            IEnumerable<string> areas;
+            if (onlyArea is not null)
+            {
+                areas = new[] { onlyArea };
+            }
+            else
+            {
+                if (_labels is null)
+                {
+                    return null;
+                }
+
+                areas = _labels.Read(current.Bgr, ShiftArea)
+                    .Select(label => _reference.MatchLabel(label.Text))
+                    .OfType<string>()
+                    .Distinct()
+                    .ToList();
+            }
+
+            MapReferenceMatch? best = null;
+            foreach (string area in areas)
+            {
+                if (_reference.AreaCenter(area) is not Point2d center)
+                {
+                    continue;
+                }
+
+                // 文字はエリアの中にあり、画面はカーソルの周り ±(画面の大きさ) なので、エリアの広さ＋画面の半分まで探す。
+                double radius = _reference.AreaRadius(area) + Math.Max(_options.ShiftWidth, _options.ShiftHeight) / 2.0 / _referenceScale;
+                MapReferenceMatch match = _reference.Locate(current.Bgr, _options, center, radius, fixedScale: _referenceScale);
+                if (match.Score >= _options.ReferenceLocateThreshold && (best is null || match.Score > best.Value.Score))
+                {
+                    best = match;
+                }
+            }
+
+            return best;
+        }
+
+        /// <summary>地図画像の上での向き（北が上）を「北東」のような言葉にする。</summary>
+        private static string DescribeDirection(Point2d delta)
+        {
+            if (Math.Abs(delta.X) < 1 && Math.Abs(delta.Y) < 1)
+            {
+                return "すぐそこ";
+            }
+
+            string[] names = { "東", "南東", "南", "南西", "西", "北西", "北", "北東" };
+            double angle = Math.Atan2(delta.Y, delta.X) * 180 / Math.PI;
+            int index = (int)Math.Round((angle + 360) % 360 / 45) % 8;
+            return names[index];
         }
 
         /// <summary>

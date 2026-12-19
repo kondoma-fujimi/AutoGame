@@ -77,16 +77,65 @@ internal static class MapReferenceCheck
         return 0;
     }
 
-    public static int Simulate(string samplesDirectory, string templatesDirectory, int seed, double scale)
+    /// <summary>全体図のスクリーンショットで、島の位置とプレイヤーのアイコン（現在地）を探す。</summary>
+    public static int Player(string templatesDirectory, string imagePath)
     {
         using MapReference reference = MapReference.Load(templatesDirectory);
-        var options = new MapNavigationOptions { ReferenceScale = scale };
+        var options = new MapNavigationOptions();
+        using Mat raw = Cv2.ImRead(imagePath, ImreadModes.Color);
+        using Mat frame = MapVision.ToBaseBgr(raw);
+        var mapArea = new Rect(options.SearchX, options.SearchY, options.SearchWidth, options.SearchHeight);
+        (Point2d offset, double scale, double score) = reference.LocateOverview(frame, mapArea);
+        Console.WriteLine($"島: 画面の ({offset.X:F0}, {offset.Y:F0}) から {scale:F3} 倍で映っています（一致度 {score:F2}）。");
+        var island = new Rect((int)offset.X - 10, (int)offset.Y - 10, (int)(reference.Width * scale) + 20, (int)(reference.Height * scale) + 20).Intersect(mapArea);
+        if (reference.FindPlayer(frame, island) is not { } player)
+        {
+            Console.WriteLine("プレイヤーのアイコン（MapIcons/player.png）がありません。");
+            return 3;
+        }
+
+        Point2d onReference = (player.Center - offset) * (1 / scale);
+        Console.WriteLine($"プレイヤー: 画面の ({player.Center.X:F0}, {player.Center.Y:F0})（一致度 {player.Score:F2}）→ 地図画像の ({onReference.X:F0}, {onReference.Y:F0})・" +
+                          $"{reference.AreaAt(onReference.X, onReference.Y) ?? "エリア不明"}");
+        string output = Path.Combine(Path.GetTempPath(), "map_reference_player.png");
+        using Mat image = reference.RenderAreas(new[] { (onReference, "player") });
+        Cv2.ImWrite(output, image);
+        Console.WriteLine($"位置を描いた画像: {output}");
+        return player.Score >= options.PlayerMatchThreshold ? 0 : 3;
+    }
+
+    public static int Simulate(string samplesDirectory, string templatesDirectory, int seed, double scale, double finalScale = 4.4)
+    {
+        using MapReference reference = MapReference.Load(templatesDirectory);
+        var options = new MapNavigationOptions { ReferenceScale = scale, ReferenceFinalScale = finalScale };
         List<MapIconTemplate> icons = MapIconTemplate.LoadFrom(Path.Combine(templatesDirectory, MapIconTemplate.DirectoryName));
-        var world = new Mat();
-        Cv2.Resize(reference.Image, world, new Size(), scale, scale, InterpolationFlags.Cubic);
-        var worldIcons = reference.Icons.Select(icon => (icon.Center * scale, icon.Kind)).ToList();
-        using var sim = new MapSimulation(samplesDirectory, seed, 0.6, world, worldIcons);
-        Console.WriteLine($"シミュレーション: 地図画像を {scale:F2} 倍にしたマップ, アイコン {worldIcons.Count} 個, seed={seed}");
+        (Mat World, double Scale, List<(Point2d Position, string Kind)> Icons) Level(double levelScale)
+        {
+            var world = new Mat();
+            Cv2.Resize(reference.Image, world, new Size(), levelScale, levelScale, InterpolationFlags.Cubic);
+            return (world, levelScale, reference.Icons.Select(icon => (icon.Center * levelScale, icon.Kind)).ToList());
+        }
+
+        // 0: 全体図（島全体が見える）, 1: 移動に使う縮尺, 2: 仕上げの縮尺
+        var overviewLevel = Level(0.46);
+        overviewLevel.Icons.Clear();
+        var levels = new List<(Mat World, double Scale, List<(Point2d Position, string Kind)> Icons)> { overviewLevel, Level(scale) };
+        if (finalScale > scale * 1.3)
+        {
+            levels.Add(Level(finalScale));
+        }
+
+        using var sim = new MapSimulation(samplesDirectory, seed, 0.6, levels[1].World, levels[1].Icons);
+        sim.SetZoomLevels(levels, 1);
+        sim.OverviewLevel = 0;
+        using Mat playerIcon = Cv2.ImRead(Path.Combine(templatesDirectory, MapIconTemplate.DirectoryName, MapIconTemplate.PlayerIconName + ".png"), ImreadModes.Color);
+        if (!playerIcon.Empty())
+        {
+            sim.PlayerIcon = new Mat();
+            Cv2.Resize(playerIcon, sim.PlayerIcon, new Size(), 1.25, 1.25);
+        }
+        var labels = new SimulatedLabelReader(reference, sim, options);
+        Console.WriteLine($"シミュレーション: 地図画像を {scale:F2} 倍にしたマップ（仕上げ {finalScale:F2} 倍）, アイコン {reference.Icons.Count} 個, seed={seed}");
 
         var random = new Random(seed);
         var order = reference.Icons.Select((icon, index) => index).OrderBy(_ => random.Next()).ToList();
@@ -105,15 +154,21 @@ internal static class MapReferenceCheck
                 Area = targetArea
             };
 
-            // 少しずらした所から始める（アイコンの真上だと地名の札が出るので）。
+            // 少しずらした所から始める（アイコンの真上だと地名の札が出るので）。縮尺はいつも 1 段目から。
+            while (sim.CurrentScale > scale * 1.01)
+            {
+                sim.Press(AutoGameApprication.Controller.SwitchButton.ZL, 0, 0, CancellationToken.None);
+            }
+
             sim.CursorWorld = new Point2d(startRef.X * scale + 57, startRef.Y * scale - 43);
+            sim.PlayerPosition = sim.CursorWorld * (1 / scale);
             long start = sim.VirtualMilliseconds;
             string result;
             try
             {
-                var navigator = new MapNavigator(sim, options, icons, message => Console.WriteLine($"    {message}"));
+                var navigator = new MapNavigator(sim, options, icons, message => Console.WriteLine($"    {message}"), labels);
                 navigator.AlignToReference(reference, destination, null, CancellationToken.None);
-                double error = MapVision.Distance(sim.CursorWorld, targetRef * scale);
+                double error = MapVision.Distance(sim.CursorWorld, targetRef * sim.CurrentScale);
                 bool good = error <= options.Tolerance + 4;
                 ok += good ? 1 : 0;
                 result = good ? $"OK（ずれ {error:F1}px）" : $"NG（別の場所 ずれ {error:F0}px）";
@@ -139,6 +194,60 @@ internal static class MapReferenceCheck
         foreach (string warning in reference.Warnings)
         {
             Console.WriteLine($"  [注意] {warning}");
+        }
+    }
+
+    /// <summary>
+    /// シミュレーション用の文字の読み取り。左から 2 番目の縮尺（倍率 3 未満）のときだけ、画面に見えている各エリアの名前を
+    /// そのエリアの真ん中に一番近い画面の場所に出す（本当のカーソル位置から計算するので、いつも正しい）。
+    /// </summary>
+    private sealed class SimulatedLabelReader : IMapLabelReader
+    {
+        private readonly MapReference _reference;
+        private readonly MapSimulation _sim;
+        private readonly MapNavigationOptions _options;
+
+        public SimulatedLabelReader(MapReference reference, MapSimulation sim, MapNavigationOptions options)
+        {
+            _reference = reference;
+            _sim = sim;
+            _options = options;
+        }
+
+        public bool IsAvailable => true;
+
+        public IReadOnlyList<MapLabel> Read(Mat baseBgr, Rect area)
+        {
+            double scale = _sim.CurrentScale;
+            if (scale >= 3)
+            {
+                return Array.Empty<MapLabel>();
+            }
+
+            var cursor = new Point2d(_options.CursorX, _options.CursorY);
+            Point2d cursorOnReference = _sim.CursorWorld * (1 / scale);
+            var best = new Dictionary<string, (Point2d Screen, double Distance)>();
+            for (int y = area.Y + 20; y < area.Bottom - 20; y += 20)
+            {
+                for (int x = area.X + 60; x < area.Right - 60; x += 20)
+                {
+                    var screen = new Point2d(x, y);
+                    Point2d onReference = cursorOnReference + (screen - cursor) * (1 / scale);
+                    string? name = _reference.AreaAt(onReference.X, onReference.Y);
+                    if (name is null || _reference.AreaCenter(name) is not Point2d center)
+                    {
+                        continue;
+                    }
+
+                    double distance = MapVision.Distance(onReference, center);
+                    if (!best.TryGetValue(name, out var current) || distance < current.Distance)
+                    {
+                        best[name] = (screen, distance);
+                    }
+                }
+            }
+
+            return best.Select(item => new MapLabel(item.Key, new Rect((int)item.Value.Screen.X - 60, (int)item.Value.Screen.Y - 12, 120, 24))).ToList();
         }
     }
 }

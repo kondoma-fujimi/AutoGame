@@ -149,7 +149,7 @@ namespace AutoGameApprication.Navigation
         private MapNavigator CreateNavigator()
         {
             _iconTemplates ??= MapIconTemplate.LoadDefault();
-            return new MapNavigator(new ControllerAdapter(this), Map, _iconTemplates, _log);
+            return new MapNavigator(new ControllerAdapter(this), Map, _iconTemplates, _log, WindowsOcrLabelReader.Shared);
         }
 
         private void OpenMapAndZoom(CancellationToken cancellationToken)
@@ -178,6 +178,9 @@ namespace AutoGameApprication.Navigation
             public void Wait(int milliseconds, CancellationToken cancellationToken) => Sleep(milliseconds, cancellationToken);
 
             public Mat CaptureFrame(CancellationToken cancellationToken) => _runner.WaitFrame(cancellationToken);
+
+            public void Press(SwitchButton button, int pressMilliseconds, int waitAfterMilliseconds, CancellationToken cancellationToken) =>
+                _runner.Press(button, pressMilliseconds, waitAfterMilliseconds, cancellationToken);
         }
 
         private void OpenMap(CancellationToken cancellationToken)

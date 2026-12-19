@@ -54,11 +54,14 @@ namespace AutoGameApprication.Navigation
         private readonly Mat _matchImage;
         private readonly int[] _areaIndex;
         private readonly Dictionary<string, Point2d> _areaCenters = new();
+        private readonly Dictionary<string, double> _areaRadii = new();
+        private readonly List<(string Name, string Area)> _labelNames;
         private readonly Dictionary<string, string> _aliases = new();
 
-        private MapReference(Mat image, MapReferenceDefinition definition, IReadOnlyList<MapReferencePoint> points)
+        private MapReference(Mat image, MapReferenceDefinition definition, IReadOnlyList<MapReferencePoint> points, Mat? playerIcon)
         {
             Image = image;
+            PlayerIcon = playerIcon;
             Definition = definition;
             Points = points;
             foreach (MapReferenceArea area in definition.Areas)
@@ -73,6 +76,7 @@ namespace AutoGameApprication.Navigation
             _areaIndex = BuildAreaIndex(image, definition.Areas, out List<string> warnings);
             Warnings = warnings;
             ComputeAreaCenters();
+            _labelNames = BuildLabelNames();
             Icons = DetectIcons(image)
                 .Where(icon => !definition.IgnoreIconRects.Any(rect => rect.Length >= 4 &&
                     icon.Center.X >= rect[0] && icon.Center.Y >= rect[1] && icon.Center.X < rect[0] + rect[2] && icon.Center.Y < rect[1] + rect[3]))
@@ -81,6 +85,9 @@ namespace AutoGameApprication.Navigation
 
         /// <summary>地図画像（BGR）。</summary>
         public Mat Image { get; }
+
+        /// <summary>プレイヤーのアイコン（MapIcons/player.png）。無ければ null。</summary>
+        public Mat? PlayerIcon { get; }
 
         public int Width => Image.Width;
         public int Height => Image.Height;
@@ -158,7 +165,15 @@ namespace AutoGameApprication.Navigation
             IReadOnlyList<MapReferencePoint> points = File.Exists(listPath)
                 ? ParseFlyPointList(File.ReadAllLines(listPath))
                 : Array.Empty<MapReferencePoint>();
-            return new MapReference(image, definition, points);
+            string playerPath = Path.Combine(directory, MapIconTemplate.DirectoryName, MapIconTemplate.PlayerIconName + ".png");
+            Mat? playerIcon = File.Exists(playerPath) ? Cv2.ImRead(playerPath, ImreadModes.Color) : null;
+            if (playerIcon is not null && playerIcon.Empty())
+            {
+                playerIcon.Dispose();
+                playerIcon = null;
+            }
+
+            return new MapReference(image, definition, points, playerIcon);
         }
 
         /// <summary>
@@ -240,6 +255,130 @@ namespace AutoGameApprication.Navigation
         /// <summary>エリアの真ん中（境界線から一番遠い点）。エリアが無ければ null。</summary>
         public Point2d? AreaCenter(string area) =>
             _areaCenters.TryGetValue(ResolveArea(area), out Point2d center) ? center : null;
+
+        /// <summary>エリアの真ん中から一番遠いエリアの点までの距離（地図画像の px）。エリアが無ければ 0。</summary>
+        public double AreaRadius(string area) =>
+            _areaRadii.TryGetValue(ResolveArea(area), out double radius) ? radius : 0;
+
+        /// <summary>点 (x, y) から radius 以内に、エリア area の画素があるか（境界の近くの文字も受け入れるため）。</summary>
+        public bool IsNearArea(double x, double y, string area, double radius)
+        {
+            int target = Definition.Areas.FindIndex(item => item.Name == ResolveArea(area)) + 1;
+            if (target == 0)
+            {
+                return false;
+            }
+
+            int r = (int)Math.Ceiling(radius);
+            int cx = (int)Math.Round(x);
+            int cy = (int)Math.Round(y);
+            for (int dy = -r; dy <= r; dy += 2)
+            {
+                for (int dx = -r; dx <= r; dx += 2)
+                {
+                    int px = cx + dx;
+                    int py = cy + dy;
+                    if (dx * dx + dy * dy > r * r || px < 0 || py < 0 || px >= Width || py >= Height)
+                    {
+                        continue;
+                    }
+
+                    if (_areaIndex[py * Width + px] == target)
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// 画面で読んだ文字が、どのエリアの名前（または町の名前などの別名）か。分からなければ null。
+        /// 文字認識の読み違いを 1 文字まで許す（4 文字以上の名前のみ）。
+        /// </summary>
+        public string? MatchLabel(string text)
+        {
+            string normalized = NormalizeLabel(text);
+            if (normalized.Length < 2)
+            {
+                return null;
+            }
+
+            foreach ((string name, string area) in _labelNames)
+            {
+                if (normalized == name || (name.Length >= 3 && normalized.Contains(name, StringComparison.Ordinal)))
+                {
+                    return area;
+                }
+            }
+
+            foreach ((string name, string area) in _labelNames)
+            {
+                if (name.Length >= 4 && Math.Abs(name.Length - normalized.Length) <= 1 && EditDistance(name, normalized) <= 1)
+                {
+                    return area;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>文字認識の結果をそろえる（全角・半角、空白、「：」以降の方角など）。</summary>
+        public static string NormalizeLabel(string text)
+        {
+            string normalized = text.Normalize(System.Text.NormalizationForm.FormKC);
+            var builder = new System.Text.StringBuilder();
+            foreach (char c in normalized)
+            {
+                if (!char.IsWhiteSpace(c))
+                {
+                    builder.Append(c);
+                }
+            }
+
+            return builder.ToString();
+        }
+
+        private static int EditDistance(string a, string b)
+        {
+            var previous = new int[b.Length + 1];
+            var current = new int[b.Length + 1];
+            for (int j = 0; j <= b.Length; j++)
+            {
+                previous[j] = j;
+            }
+
+            for (int i = 1; i <= a.Length; i++)
+            {
+                current[0] = i;
+                for (int j = 1; j <= b.Length; j++)
+                {
+                    int cost = a[i - 1] == b[j - 1] ? 0 : 1;
+                    current[j] = Math.Min(Math.Min(current[j - 1] + 1, previous[j] + 1), previous[j - 1] + cost);
+                }
+
+                (previous, current) = (current, previous);
+            }
+
+            return previous[b.Length];
+        }
+
+        private List<(string Name, string Area)> BuildLabelNames()
+        {
+            var names = new List<(string Name, string Area)>();
+            foreach (MapReferenceArea area in Definition.Areas)
+            {
+                names.Add((NormalizeLabel(area.Name), area.Name));
+                foreach (string alias in area.Aliases)
+                {
+                    names.Add((NormalizeLabel(alias), area.Name));
+                }
+            }
+
+            // 長い名前から比べる（「テーブルシティ」より先に「テーブルシティ西門」などを見るため）。
+            return names.Where(item => item.Name.Length > 0).OrderByDescending(item => item.Name.Length).ToList();
+        }
 
         /// <summary>
         /// 白い境界線で区切られた領域ごとにエリアを決める。1 つの領域に複数のエリアの Seeds があるとき
@@ -347,6 +486,18 @@ namespace AutoGameApprication.Navigation
                 Cv2.DistanceTransform(mask, distance, DistanceTypes.L2, DistanceTransformMasks.Mask5);
                 Cv2.MinMaxLoc(distance, out _, out _, out _, out Point location);
                 _areaCenters[Definition.Areas[i].Name] = new Point2d(location.X, location.Y);
+                double farthest = 0;
+                for (int p = 0; p < pixels.Length; p += 3)
+                {
+                    if (pixels[p] != 0)
+                    {
+                        double dx = p % Width - location.X;
+                        double dy = p / Width - location.Y;
+                        farthest = Math.Max(farthest, dx * dx + dy * dy);
+                    }
+                }
+
+                _areaRadii[Definition.Areas[i].Name] = Math.Sqrt(farthest);
             }
         }
 
@@ -489,16 +640,18 @@ namespace AutoGameApprication.Navigation
         /// 今のマップ画面（1280x720 の BGR）のカーソルが、地図画像のどこにあるか。
         /// マップの絵を ReferenceScale 分の 1 に縮めて地図画像の中から探す（倍率は ±ReferenceScaleTolerance の範囲で一番合うもの）。
         /// near を渡すと、その周り radius（地図画像の px）だけを探す。fixedScale を渡すとその倍率だけで探す。
+        /// baseScaleOverride を渡すと ReferenceScale の代わりにその倍率の前後を探す（仕上げの拡大の後など）。
         /// アイコン・カーソル・地名の札など、地図画像に無いものは比べない。
         /// </summary>
-        public MapReferenceMatch Locate(Mat baseBgr, MapNavigationOptions options, Point2d? near = null, double radius = 0, double? fixedScale = null)
+        public MapReferenceMatch Locate(
+            Mat baseBgr, MapNavigationOptions options, Point2d? near = null, double radius = 0, double? fixedScale = null, double? baseScaleOverride = null)
         {
             var area = new Rect(options.ShiftX, options.ShiftY, options.ShiftWidth, options.ShiftHeight);
             var cursor = new Point2d(options.CursorX, options.CursorY);
             var exclude = new Rect(
                 options.CursorX - options.CursorExcludeWidth / 2, options.CursorY - options.CursorExcludeHeight * 2 / 3,
                 options.CursorExcludeWidth, options.CursorExcludeHeight);
-            double baseScale = options.ReferenceScale > 0 ? options.ReferenceScale : 4.4;
+            double baseScale = baseScaleOverride ?? (options.ReferenceScale > 0 ? options.ReferenceScale : 4.4);
             double tolerance = Math.Clamp(options.ReferenceScaleTolerance, 0, 0.3);
             var scales = new List<double> { fixedScale ?? baseScale };
             for (double step = 0.02; fixedScale is null && step <= tolerance + 1e-9; step += 0.02)
@@ -642,6 +795,77 @@ namespace AutoGameApprication.Navigation
         }
 
         // ------------------------------------------------------------------
+        // 全体図（一番縮小したマップ）でプレイヤーの現在地を探す
+        // ------------------------------------------------------------------
+
+        /// <summary>
+        /// 一番縮小したマップ（島全体が見える）で、地図画像がどこに・何倍で映っているか。
+        /// 地図画像の点 p は画面の Offset + p × Scale に映る。
+        /// </summary>
+        public (Point2d Offset, double Scale, double Score) LocateOverview(Mat baseBgr, Rect area, double minScale = 0.35, double maxScale = 0.56)
+        {
+            area = area.Intersect(new Rect(0, 0, baseBgr.Width, baseBgr.Height));
+            using var region = new Mat(baseBgr, area);
+            using var blurred = new Mat();
+            Cv2.GaussianBlur(region, blurred, new Size(0, 0), 1.0);
+            (Point2d Offset, double Scale, double Score) best = (new Point2d(), 0, 0);
+            for (double scale = minScale; scale <= maxScale + 1e-9; scale += 0.005)
+            {
+                var size = new Size((int)Math.Round(Width * scale), (int)Math.Round(Height * scale));
+                if (size.Width >= area.Width || size.Height >= area.Height)
+                {
+                    break;
+                }
+
+                using var small = new Mat();
+                Cv2.Resize(_matchImage, small, size, 0, 0, InterpolationFlags.Area);
+                using var result = new Mat();
+                Cv2.MatchTemplate(blurred, small, result, TemplateMatchModes.CCoeffNormed);
+                Cv2.MinMaxLoc(result, out _, out double max, out _, out Point location);
+                if (double.IsFinite(max) && max > best.Score)
+                {
+                    best = (new Point2d(area.X + location.X, area.Y + location.Y), scale, max);
+                }
+            }
+
+            return best;
+        }
+
+        /// <summary>
+        /// 画面の area の中でプレイヤーのアイコンを探す（大きさは 0.8〜1.6 倍まで試す）。中心と一致度。アイコンが無ければ null。
+        /// </summary>
+        public (Point2d Center, double Score)? FindPlayer(Mat baseBgr, Rect area)
+        {
+            if (PlayerIcon is null)
+            {
+                return null;
+            }
+
+            area = area.Intersect(new Rect(0, 0, baseBgr.Width, baseBgr.Height));
+            using var region = new Mat(baseBgr, area);
+            (Point2d Center, double Score)? best = null;
+            for (double scale = 0.8; scale <= 1.6 + 1e-9; scale += 0.05)
+            {
+                using var icon = new Mat();
+                Cv2.Resize(PlayerIcon, icon, new Size(), scale, scale, InterpolationFlags.Linear);
+                if (icon.Width >= region.Width || icon.Height >= region.Height)
+                {
+                    continue;
+                }
+
+                using var result = new Mat();
+                Cv2.MatchTemplate(region, icon, result, TemplateMatchModes.CCoeffNormed);
+                Cv2.MinMaxLoc(result, out _, out double max, out _, out Point location);
+                if (double.IsFinite(max) && (best is null || max > best.Value.Score))
+                {
+                    best = (new Point2d(area.X + location.X + icon.Width / 2.0, area.Y + location.Y + icon.Height / 2.0), max);
+                }
+            }
+
+            return best;
+        }
+
+        // ------------------------------------------------------------------
         // 確認用の画像
         // ------------------------------------------------------------------
 
@@ -703,6 +927,7 @@ namespace AutoGameApprication.Navigation
 
         public void Dispose()
         {
+            PlayerIcon?.Dispose();
             Image.Dispose();
             _matchImage.Dispose();
         }
