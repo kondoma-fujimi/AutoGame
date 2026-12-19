@@ -43,6 +43,7 @@ internal static class MapReferenceCheck
     {
         using MapReference reference = MapReference.Load(templatesDirectory);
         var options = new MapNavigationOptions();
+        List<MapIconTemplate> icons = MapIconTemplate.LoadFrom(Path.Combine(templatesDirectory, MapIconTemplate.DirectoryName));
         if (scale is double value)
         {
             options.ReferenceScale = value;
@@ -68,6 +69,23 @@ internal static class MapReferenceCheck
                               $"一致度 {match.Score:F2}（2 番目との差 {match.Margin:F2}）, 倍率 {match.Scale:F2}" +
                               (icon is { } found ? $", 近くのアイコン ({found.Center.X:F0}, {found.Center.Y:F0}) {found.Kind}" : ""));
             marks.Add((match.Cursor, Path.GetFileNameWithoutExtension(file)));
+
+            // 画面のアイコンの並びからも探す。
+            var shiftArea = new Rect(options.ShiftX, options.ShiftY, options.ShiftWidth, options.ShiftHeight);
+            List<DetectedIcon> detected = MapVision.DetectIcons(frame, icons, shiftArea, options.IconMatchThreshold, options.IconScales);
+            Console.WriteLine($"  画面のアイコン {detected.Count} 個: " +
+                              string.Join(" ", detected.Select(icon => $"{icon.Kind}({icon.Center.X:F0},{icon.Center.Y:F0})")));
+            var cursor = new Point2d(options.CursorX, options.CursorY);
+            if (reference.LocateByIcons(detected, cursor, options.ReferenceScale, options.ReferenceScaleTolerance) is { } byIcons)
+            {
+                Console.WriteLine($"  アイコンの並びから: 地図画像の ({byIcons.Cursor.X:F0}, {byIcons.Cursor.Y:F0})・" +
+                                  $"{reference.AreaAt(byIcons.Cursor.X, byIcons.Cursor.Y) ?? "エリア不明"}（重なった割合 {byIcons.Score:F2}, 2 番目との差 {byIcons.Margin:F0}, 倍率 {byIcons.Scale:F2}）");
+                marks.Add((byIcons.Cursor, "icons"));
+            }
+            else
+            {
+                Console.WriteLine("  アイコンの並びからは決まりませんでした。");
+            }
         }
 
         string output = Path.Combine(Path.GetTempPath(), "map_reference_locate.png");
@@ -139,12 +157,16 @@ internal static class MapReferenceCheck
 
         var random = new Random(seed);
         var order = reference.Icons.Select((icon, index) => index).OrderBy(_ => random.Next()).ToList();
-        int trials = Math.Min(8, order.Count / 2);
+        int landTrials = Math.Min(8, order.Count / 2);
+        // 海の上から始める試し（海に出て動けなくなった所から陸へ戻れるか）。
+        var seaStarts = new[] { new Point2d(60, 600), new Point2d(950, 650), new Point2d(500, 905) }
+            .Where(point => reference.IsWater(point.X, point.Y)).ToList();
+        int trials = landTrials + seaStarts.Count;
         int ok = 0;
         for (int trial = 0; trial < trials; trial++)
         {
-            (Point2d targetRef, _) = reference.Icons[order[trial * 2]];
-            (Point2d startRef, _) = reference.Icons[order[trial * 2 + 1]];
+            (Point2d targetRef, _) = reference.Icons[order[trial < landTrials ? trial * 2 : trial - landTrials]];
+            Point2d startRef = trial < landTrials ? reference.Icons[order[trial * 2 + 1]].Center : seaStarts[trial - landTrials];
             string? targetArea = reference.AreaAt(targetRef.X, targetRef.Y);
             var destination = new MapDestination
             {
@@ -160,7 +182,7 @@ internal static class MapReferenceCheck
                 sim.Press(AutoGameApprication.Controller.SwitchButton.ZL, 0, 0, CancellationToken.None);
             }
 
-            sim.CursorWorld = new Point2d(startRef.X * scale + 57, startRef.Y * scale - 43);
+            sim.CursorWorld = trial < landTrials ? new Point2d(startRef.X * scale + 57, startRef.Y * scale - 43) : startRef * scale;
             sim.PlayerPosition = sim.CursorWorld * (1 / scale);
             long start = sim.VirtualMilliseconds;
             string result;
@@ -178,7 +200,8 @@ internal static class MapReferenceCheck
                 result = $"NG（{exception.Message}）";
             }
 
-            Console.WriteLine($"  {trial + 1}. {reference.AreaAt(startRef.X, startRef.Y)} → {destination.Name}: {result}, " +
+            string startName = reference.IsWater(startRef.X, startRef.Y) ? $"海({startRef.X:F0},{startRef.Y:F0})" : reference.AreaAt(startRef.X, startRef.Y) ?? "?";
+            Console.WriteLine($"  {trial + 1}. {startName} → {destination.Name}: {result}, " +
                               $"{(sim.VirtualMilliseconds - start) / 1000.0:F1} 秒（仮想時間）");
         }
 
@@ -191,6 +214,13 @@ internal static class MapReferenceCheck
         Console.WriteLine($"地図画像 {reference.Width}x{reference.Height}, エリア {reference.Definition.Areas.Count} 個, " +
                           $"画像のアイコン {reference.Icons.Count} 個（ポケセン {reference.Icons.Count(icon => icon.Kind == "pokecenter")}, " +
                           $"羽根 {reference.Icons.Count(icon => icon.Kind == "fly")}）, 一覧の地点 {reference.Points.Count} か所");
+        foreach (string name in new[] { "ベイクタウン", "セルクルタウン", "ボウルタウン", "南6番エリア" })
+        {
+            Console.WriteLine(reference.GuessPosition(name) is { } guess
+                ? $"  名前から見積もり: {name} → {guess.Area} ({guess.Position.X:F0}, {guess.Position.Y:F0})"
+                : $"  名前から見積もり: {name} → 分からない");
+        }
+
         foreach (string warning in reference.Warnings)
         {
             Console.WriteLine($"  [注意] {warning}");
