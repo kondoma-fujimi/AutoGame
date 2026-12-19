@@ -99,7 +99,7 @@ namespace AutoGameApprication {
                 return;
             }
             _contentLoaded = true;
-            System.Uri resourceLocater = new System.Uri("/AutoGameApprication;component/menuwindow.xaml", System.UriKind.Relative);
+            System.Uri resourceLocater = new System.Uri("/AutoGameApprication;V1.0.0.0;component/menuwindow.xaml", System.UriKind.Relative);
             
             #line 1 "..\..\..\MenuWindow.xaml"
             System.Windows.Application.LoadComponent(this, resourceLocater);

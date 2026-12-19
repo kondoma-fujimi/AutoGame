@@ -98,12 +98,6 @@ C:\Users\Mining-Base\AppData\Local\Temp\AutoGameBuild\bin\Debug\net8.0-windows\A
 C:\Users\Mining-Base\AppData\Local\Temp\AutoGameBuild\bin\Debug\net8.0-windows\AutoGameApprication.runtimeconfig.json
 C:\Users\Mining-Base\AppData\Local\Temp\AutoGameBuild\bin\Debug\net8.0-windows\AutoGameApprication.dll
 C:\Users\Mining-Base\AppData\Local\Temp\AutoGameBuild\bin\Debug\net8.0-windows\AutoGameApprication.pdb
-D:\dev\my_Project\AutoGame\AutoGame\XAML\AutoGameApprication\bin\Debug\net8.0-windows\VisionTemplates\box_temochi.png
-D:\dev\my_Project\AutoGame\AutoGame\XAML\AutoGameApprication\bin\Debug\net8.0-windows\VisionTemplates\mainmenu_header.png
-D:\dev\my_Project\AutoGame\AutoGame\XAML\AutoGameApprication\bin\Debug\net8.0-windows\VisionTemplates\map_header.png
-D:\dev\my_Project\AutoGame\AutoGame\XAML\AutoGameApprication\bin\Debug\net8.0-windows\VisionTemplates\picnic_quit.png
-D:\dev\my_Project\AutoGame\AutoGame\XAML\AutoGameApprication\bin\Debug\net8.0-windows\VisionTemplates\restaurant_special.png
-D:\dev\my_Project\AutoGame\AutoGame\XAML\AutoGameApprication\bin\Debug\net8.0-windows\VisionTemplates\templates.json
 D:\dev\my_Project\AutoGame\AutoGame\XAML\AutoGameApprication\bin\Debug\net8.0-windows\AutoGameApprication.runtimeconfig.dev.json
 D:\dev\my_Project\AutoGame\AutoGame\XAML\AutoGameApprication\bin\Debug\net8.0-windows\GameTitles\pokemon_bdsp.json
 D:\dev\my_Project\AutoGame\AutoGame\XAML\AutoGameApprication\bin\Debug\net8.0-windows\GameTitles\pokemon_legends_arceus.json
@@ -136,3 +130,11 @@ D:\dev\my_Project\AutoGame\AutoGame\XAML\AutoGameApprication\obj\Debug\net8.0-wi
 D:\dev\my_Project\AutoGame\AutoGame\XAML\AutoGameApprication\obj\Debug\net8.0-windows\Debug\VisionDebugWindow.g.cs
 D:\dev\my_Project\AutoGame\AutoGame\XAML\AutoGameApprication\obj\Debug\net8.0-windows\Navigation\NavigationWindow.baml
 D:\dev\my_Project\AutoGame\AutoGame\XAML\AutoGameApprication\obj\Debug\net8.0-windows\Navigation\NavigationWindow.g.cs
+D:\dev\my_Project\AutoGame\AutoGame\XAML\AutoGameApprication\bin\Debug\net8.0-windows\VisionTemplates\SV\box_temochi.png
+D:\dev\my_Project\AutoGame\AutoGame\XAML\AutoGameApprication\bin\Debug\net8.0-windows\VisionTemplates\SV\mainmenu_header.png
+D:\dev\my_Project\AutoGame\AutoGame\XAML\AutoGameApprication\bin\Debug\net8.0-windows\VisionTemplates\SV\MapIcons\fly.png
+D:\dev\my_Project\AutoGame\AutoGame\XAML\AutoGameApprication\bin\Debug\net8.0-windows\VisionTemplates\SV\MapIcons\pokecenter.png
+D:\dev\my_Project\AutoGame\AutoGame\XAML\AutoGameApprication\bin\Debug\net8.0-windows\VisionTemplates\SV\map_header.png
+D:\dev\my_Project\AutoGame\AutoGame\XAML\AutoGameApprication\bin\Debug\net8.0-windows\VisionTemplates\SV\picnic_quit.png
+D:\dev\my_Project\AutoGame\AutoGame\XAML\AutoGameApprication\bin\Debug\net8.0-windows\VisionTemplates\SV\restaurant_special.png
+D:\dev\my_Project\AutoGame\AutoGame\XAML\AutoGameApprication\bin\Debug\net8.0-windows\VisionTemplates\SV\templates.json

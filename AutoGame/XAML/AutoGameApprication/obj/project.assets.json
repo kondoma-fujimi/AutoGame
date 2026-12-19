@@ -553,9 +553,9 @@
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "d:\\dev\\my_Project\\AutoGame\\AutoGame\\XAML\\AutoGameApprication\\AutoGameApprication_5hnalwuk_wpftmp.csproj",
+      "projectUniqueName": "D:\\dev\\my_Project\\AutoGame\\AutoGame\\XAML\\AutoGameApprication\\AutoGameApprication.csproj",
       "projectName": "AutoGameApprication",
-      "projectPath": "d:\\dev\\my_Project\\AutoGame\\AutoGame\\XAML\\AutoGameApprication\\AutoGameApprication_5hnalwuk_wpftmp.csproj",
+      "projectPath": "D:\\dev\\my_Project\\AutoGame\\AutoGame\\XAML\\AutoGameApprication\\AutoGameApprication.csproj",
       "packagesPath": "C:\\Users\\Mining-Base\\.nuget\\packages\\",
       "outputPath": "D:\\dev\\my_Project\\AutoGame\\AutoGame\\XAML\\AutoGameApprication\\obj\\",
       "projectStyle": "PackageReference",

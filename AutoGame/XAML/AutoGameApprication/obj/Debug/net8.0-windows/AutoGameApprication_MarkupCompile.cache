@@ -1,5 +1,5 @@
 ﻿AutoGameApprication
-
+1.0.0.0
 
 winexe
 C#
@@ -12,9 +12,9 @@ TRACE;DEBUG;NET;NET8_0;NETCOREAPP;WINDOWS;WINDOWS7_0;NET5_0_OR_GREATER;NET6_0_OR
 D:\dev\my_Project\AutoGame\AutoGame\XAML\AutoGameApprication\App.xaml
 13-1181001904
 
-43-1319062848
+48-1553972885
 205-1585831473
 AutoGameWindow.xaml;ComPortSelectionWindow.xaml;ControlWindow.xaml;Debug\HatchStepDebugWindow.xaml;Debug\LogWindow.xaml;Debug\VisionDebugWindow.xaml;EggHatching\BoxNameEditorWindow.xaml;EggHatching\PokemonPickerWindow.xaml;MainWindow.xaml;MenuWindow.xaml;Navigation\NavigationWindow.xaml;NewProjectWindow.xaml;ProjectSelectionWindow.xaml;
 
-False
+True
 
