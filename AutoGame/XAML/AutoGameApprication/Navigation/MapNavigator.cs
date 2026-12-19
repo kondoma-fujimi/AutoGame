@@ -737,7 +737,7 @@ namespace AutoGameApprication.Navigation
             if (_icons.Count == 0)
             {
                 throw new NavigationException(
-                    $"そらをとぶアイコンの見本がありません。VisionTemplates/{MapIconTemplate.DirectoryName} に PNG を置いてください。");
+                    $"そらをとぶアイコンの見本がありません。VisionTemplates/SV/{MapIconTemplate.DirectoryName} に PNG を置いてください。");
             }
         }
 
