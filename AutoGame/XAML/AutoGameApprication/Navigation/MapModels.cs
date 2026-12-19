@@ -102,10 +102,48 @@ namespace AutoGameApprication.Navigation
 
         /// <summary>
         /// 地図画像（VisionTemplates/SV/map_clickable.png）の 1px が、マップ画面（1280x720 基準）の何 px か。
-        /// 縮尺そろえで決まる。サンプル画像では ZL*4, ZR*2（拡大 3 段目）で約 4.4、ZL*4, ZR（2 段目）で約 2.2。
-        /// 2 段目は地図画像と合わせたときのずれが大きいので、3 段目（4.4）をおすすめ。
+        /// 縮尺そろえで決まる。サンプル画像では ZL*4, ZR（左から 2 番目の縮尺）で約 2.2、ZL*4, ZR*2（3 番目）で約 4.4。
+        /// 2 番目の縮尺はエリア名・町の名前が出るので、それを読んで進み具合を確かめながら動かせる。
         /// </summary>
-        public double ReferenceScale { get; set; } = 4.4;
+        public double ReferenceScale { get; set; } = 2.2;
+
+        /// <summary>
+        /// 目的地の近くに着いたら押すボタン（仕上げの拡大）。2 番目の縮尺は地図画像と合わせたときのずれが大きいので、
+        /// 1 段拡大してから位置を合わせ直し、アイコンにカーソルを合わせる。空なら拡大しない。
+        /// </summary>
+        public List<TimedButton> ReferenceFinalZoom { get; set; } = new()
+        {
+            new TimedButton { Button = SwitchButton.ZR, PressMilliseconds = 100, WaitAfterMilliseconds = 600 }
+        };
+
+        /// <summary>仕上げの拡大の後の、地図画像の 1px がマップ画面の何 px か（3 番目の縮尺で約 4.4）。ReferenceScale の 1.3 倍以下なら拡大しない。</summary>
+        public double ReferenceFinalScale { get; set; } = 4.4;
+
+        /// <summary>
+        /// 出発する前に、マップを一番縮小（全体図）してプレイヤーのアイコン（MapIcons/player.png）を探し、現在地を調べるか。
+        /// マップは開いた直後はプレイヤーの現在地にカーソルがあるので、その場所を出発点にする。
+        /// </summary>
+        public bool ReferenceFindPlayer { get; set; } = true;
+
+        /// <summary>全体図にするボタン（多めに押しても一番縮小で止まる）。</summary>
+        public List<TimedButton> ReferenceOverviewZoom { get; set; } = new()
+        {
+            new TimedButton { Button = SwitchButton.ZL, PressMilliseconds = 100, WaitAfterMilliseconds = 350 },
+            new TimedButton { Button = SwitchButton.ZL, PressMilliseconds = 100, WaitAfterMilliseconds = 350 },
+            new TimedButton { Button = SwitchButton.ZL, PressMilliseconds = 100, WaitAfterMilliseconds = 600 }
+        };
+
+        /// <summary>全体図から移動に使う縮尺へ戻すボタン。縮尺そろえが ZR で終わっていれば、その ZR の回数を使うので、これは使わない。</summary>
+        public List<TimedButton> ReferenceOverviewReturn { get; set; } = new()
+        {
+            new TimedButton { Button = SwitchButton.ZR, PressMilliseconds = 100, WaitAfterMilliseconds = 600 }
+        };
+
+        /// <summary>全体図でプレイヤーのアイコンの一致度（0〜1）がこの値以上なら、その場所を現在地とみなす。</summary>
+        public double PlayerMatchThreshold { get; set; } = 0.6;
+
+        /// <summary>何回スティックを倒すごとに、画面のエリア名・町の名前を読んで今の位置が合っているか確かめるか（0 なら読まない）。</summary>
+        public int ReferenceLabelCheckInterval { get; set; } = 3;
 
         /// <summary>ReferenceScale の前後どこまで倍率を変えて探すか（0.06 = ±6%）。キャプチャボードによる大きさの違いを吸収する。</summary>
         public double ReferenceScaleTolerance { get; set; } = 0.06;

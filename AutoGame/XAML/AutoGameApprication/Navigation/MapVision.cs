@@ -52,6 +52,9 @@ namespace AutoGameApprication.Navigation
 
         public const string DirectoryName = "MapIcons";
 
+        /// <summary>MapIcons の中のプレイヤーのアイコン（player.png）。そらをとぶのアイコンとしては使わない。</summary>
+        public const string PlayerIconName = "player";
+
         /// <summary>フォルダー内の PNG をすべて読み込む。フォルダーが無ければ空。</summary>
         public static List<MapIconTemplate> LoadFrom(string directory)
         {
@@ -63,6 +66,12 @@ namespace AutoGameApprication.Navigation
 
             foreach (string path in Directory.EnumerateFiles(directory, "*.png").Order(StringComparer.Ordinal))
             {
+                // プレイヤーのアイコンはそらをとぶ場所ではないので、見本に入れない（MapReference が現在地探しに使う）。
+                if (string.Equals(Path.GetFileNameWithoutExtension(path), PlayerIconName, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
                 Mat image = Cv2.ImRead(path, ImreadModes.Color);
                 if (image.Empty())
                 {

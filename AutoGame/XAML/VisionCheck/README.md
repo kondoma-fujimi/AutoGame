@@ -24,11 +24,15 @@ dotnet run -- simulate 2 0.9
 dotnet run -- refmap-areas areas.png
 
 # マップ画面のスクリーンショットのカーソルが、地図画像のどこ（どのエリア）かを調べる（倍率は省略時 4.4）
-dotnet run -- refmap-locate samples/SV/Map/sv_map_bake2.jpg
-dotnet run -- refmap-locate path\to\map_screenshot.png 4.4
+dotnet run -- refmap-locate samples/SV/Map/sv_map_bake1.jpg 2.2
+dotnet run -- refmap-locate samples/SV/Map/sv_map_bake2.jpg 4.4
 
-# 地図画像を拡大したマップで、「エリアへ向かう → アイコンにカーソルを合わせる」をシミュレーションで確かめる（seed と倍率は省略可）
-dotnet run -- refmap-simulate 1 4.4
+# 全体図（一番縮小したマップ）のスクリーンショットで、プレイヤーのアイコンから現在地を調べる
+dotnet run -- refmap-player samples/SV/Map/sv_map_zoomout.jpg
+
+# 地図画像を拡大したマップで、「全体図で現在地 → 2 番目の縮尺で地名を確かめながらエリアへ → 1 段拡大してアイコンに合わせる」を確かめる
+# （seed・倍率・仕上げの倍率は省略可）
+dotnet run -- refmap-simulate 1 2.2 4.4
 ```
 
 テンプレートフォルダーは既定で `../AutoGameApprication/VisionTemplates/SV` を使います。別のフォルダーを使うときはコマンドの最後に指定します。
