@@ -100,6 +100,28 @@ namespace AutoGameApprication.Navigation
         /// <summary>今の画面が地図のどこかを探したときの一致度（0〜1）がこの値未満なら、地図を使わずに探す。</summary>
         public double LocalizeThreshold { get; set; } = 0.45;
 
+        /// <summary>
+        /// 地図画像（VisionTemplates/SV/map_clickable.png）の 1px が、マップ画面（1280x720 基準）の何 px か。
+        /// 縮尺そろえで決まる。サンプル画像では ZL*4, ZR*2（拡大 3 段目）で約 4.4、ZL*4, ZR（2 段目）で約 2.2。
+        /// 2 段目は地図画像と合わせたときのずれが大きいので、3 段目（4.4）をおすすめ。
+        /// </summary>
+        public double ReferenceScale { get; set; } = 4.4;
+
+        /// <summary>ReferenceScale の前後どこまで倍率を変えて探すか（0.06 = ±6%）。キャプチャボードによる大きさの違いを吸収する。</summary>
+        public double ReferenceScaleTolerance { get; set; } = 0.06;
+
+        /// <summary>今のマップ画面を地図画像から探したときの一致度（0〜1）がこの値以上なら、その場所とみなす。</summary>
+        public double ReferenceLocateThreshold { get; set; } = 0.55;
+
+        /// <summary>
+        /// マップを開いた直後に地図画像全体から探したとき、1 番目と 2 番目に良い場所の一致度の差がこの値未満なら、
+        /// 似た場所と取り違えているかもしれないので使わない（縮尺が合っていないときも小さくなる）。
+        /// </summary>
+        public double ReferenceMarginThreshold { get; set; } = 0.04;
+
+        /// <summary>目的地のエリアへ向かうとき・目的地の近くへ向かうときに、スティックを倒す回数の上限。</summary>
+        public int ReferenceTravelMaxPulses { get; set; } = 60;
+
         /// <summary>カーソルを合わせた後に押すボタン（そらをとぶの決定と確認）。</summary>
         public List<TimedButton> ConfirmSequence { get; set; } = new()
         {
@@ -164,6 +186,13 @@ namespace AutoGameApprication.Navigation
         /// <summary>地図を九等分したブロック番号（1〜9、左上が 1、右下が 9）。</summary>
         public int? Block { get; set; }
 
+        /// <summary>地図画像（map_clickable.png）上の位置。地図画像から選んで登録したときに入る。</summary>
+        public double? ReferenceX { get; set; }
+        public double? ReferenceY { get; set; }
+
+        /// <summary>地図画像で判定したエリア名（例: 南6番エリア）。</summary>
+        public string? Area { get; set; }
+
         /// <summary>着いた後に続けて再生するルートの名前（省略可）。</summary>
         public string? RouteAfterArrival { get; set; }
 
@@ -172,9 +201,14 @@ namespace AutoGameApprication.Navigation
         [JsonIgnore]
         public bool HasMapPosition => MapX.HasValue && MapY.HasValue;
 
+        [JsonIgnore]
+        public bool HasReferencePosition => ReferenceX.HasValue && ReferenceY.HasValue;
+
         public override string ToString()
         {
-            string place = IconId is int id ? $" [アイコン{id}・ブロック{Block}]" : HasMapPosition ? $" [ブロック{Block}]" : " [地図なし]";
+            string place = HasReferencePosition
+                ? $" [{Area ?? "エリア不明"}・地図画像 {ReferenceX:F0},{ReferenceY:F0}]"
+                : IconId is int id ? $" [アイコン{id}・ブロック{Block}]" : HasMapPosition ? $" [ブロック{Block}]" : " [地図なし]";
             return string.IsNullOrWhiteSpace(RouteAfterArrival) ? Name + place : $"{Name}{place}（着いたら「{RouteAfterArrival}」）";
         }
     }

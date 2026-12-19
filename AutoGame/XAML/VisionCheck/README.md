@@ -19,6 +19,16 @@ dotnet run -- crop path\to\screenshot.png 885 115 150 38 ..\AutoGameApprication\
 
 # そらをとぶアイコンの地図作りと、目的地へのカーソル合わせをシミュレーションで確かめる（seed と速さ px/ms は省略可）
 dotnet run -- simulate 2 0.9
+
+# 地図画像（map_clickable.png）のエリア分けを色分けした画像を作る（境界線の上の Seeds や、地点一覧のエリア名の漏れも表示）
+dotnet run -- refmap-areas areas.png
+
+# マップ画面のスクリーンショットのカーソルが、地図画像のどこ（どのエリア）かを調べる（倍率は省略時 4.4）
+dotnet run -- refmap-locate samples/SV/Map/sv_map_bake2.jpg
+dotnet run -- refmap-locate path\to\map_screenshot.png 4.4
+
+# 地図画像を拡大したマップで、「エリアへ向かう → アイコンにカーソルを合わせる」をシミュレーションで確かめる（seed と倍率は省略可）
+dotnet run -- refmap-simulate 1 4.4
 ```
 
 テンプレートフォルダーは既定で `../AutoGameApprication/VisionTemplates/SV` を使います。別のフォルダーを使うときはコマンドの最後に指定します。

@@ -239,6 +239,47 @@ namespace AutoGameApprication.Navigation
                 : $"（地図のアイコン#{located.Icon.Id}・ブロック{destination.Block}）";
         }
 
+        /// <summary>
+        /// 地図画像をクリックして目的地を選ぶ。同じ名前の目的地があれば、地図画像の位置とエリアだけ上書きする
+        /// （「今のマップ画面で登録」した画像は残り、合わせた後の確認に使う）。
+        /// </summary>
+        private void PickFromReferenceButton_Click(object sender, RoutedEventArgs e)
+        {
+            MapReference? reference = MapReference.GetShared(out string? error);
+            if (reference is null)
+            {
+                ShowMessage($"地図画像を読み込めません: {error}");
+                return;
+            }
+
+            foreach (string warning in reference.Warnings)
+            {
+                AddLog($"地図画像: {warning}");
+            }
+
+            string? initialName = (DestinationList.SelectedItem as DestinationItem)?.Destination.Name ?? DestinationNameTextBox.Text.Trim();
+            var picker = new ReferenceMapPickerWindow(reference, Settings.Destinations, initialName) { Owner = this };
+            if (picker.ShowDialog() != true || picker.SelectedPosition is not Point2d position)
+            {
+                return;
+            }
+
+            string name = picker.DestinationName;
+            MapDestination? existing = Settings.FindDestination(name);
+            MapDestination destination = existing ?? new MapDestination { Name = name, RouteAfterArrival = SelectedAfterRoute() };
+            destination.ReferenceX = Math.Round(position.X, 1);
+            destination.ReferenceY = Math.Round(position.Y, 1);
+            destination.Area = picker.SelectedArea;
+            if (existing is null)
+            {
+                Settings.Destinations.Add(destination);
+            }
+
+            AddLog($"目的地「{name}」を地図画像の ({position.X:F0}, {position.Y:F0})・{picker.SelectedArea ?? "エリア不明"} にしました。" +
+                   (existing is null ? "" : "（登録済みの画像はそのまま残し、合わせた後の確認に使います）"));
+            RefreshLists(selectDestination: name);
+        }
+
         private string? SelectedAfterRoute() =>
             AfterRouteComboBox.SelectedItem is string route && route != NoRoute ? route : null;
 
@@ -622,6 +663,7 @@ namespace AutoGameApprication.Navigation
             ZoomSequenceTextBox.Text = MapNavigationOptions.FormatButtonSequence(map.ZoomSequence);
             CursorXTextBox.Text = map.CursorX.ToString();
             CursorYTextBox.Text = map.CursorY.ToString();
+            ReferenceScaleTextBox.Text = map.ReferenceScale.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
         }
 
         /// <summary>画面のマップ設定を設定に書き込む。正しく読めなければメッセージを出して false。</summary>
@@ -640,7 +682,15 @@ namespace AutoGameApprication.Navigation
                 return false;
             }
 
+            if (!double.TryParse(ReferenceScaleTextBox.Text.Trim(), System.Globalization.NumberStyles.Float,
+                    System.Globalization.CultureInfo.InvariantCulture, out double referenceScale) || referenceScale < 0.5 || referenceScale > 20)
+            {
+                ShowMessage("地図画像の倍率（0.5〜20、例: 4.4）を数字で入れてください。");
+                return false;
+            }
+
             MapNavigationOptions map = Settings.Map;
+            map.ReferenceScale = referenceScale;
             map.ZoomSequence = zoomButtons
                 .Select(button => new TimedButton { Button = button, PressMilliseconds = 100, WaitAfterMilliseconds = 350 })
                 .ToList();

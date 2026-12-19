@@ -52,6 +52,10 @@ namespace AutoGameApprication.Navigation
         private Mat? _overview;
         private int _overviewScale = 4;
 
+        // 地図画像（map_clickable.png）を使うときの地図画像と倍率。地図座標 = 地図画像の座標 × _referenceScale。
+        private MapReference? _reference;
+        private double _referenceScale = 4.4;
+
         public MapNavigator(IMapController io, MapNavigationOptions options, IReadOnlyList<MapIconTemplate> icons, Action<string> log)
         {
             _io = io;
@@ -448,7 +452,7 @@ namespace AutoGameApprication.Navigation
                     .OrderBy(icon => MapVision.Distance(icon.Center, expected))
                     .Cast<DetectedIcon?>()
                     .FirstOrDefault();
-                if (seen is null && _overview is not null && RelocalizeNear(current))
+                if (seen is null && (_overview is not null || _reference is not null) && RelocalizeNear(current))
                 {
                     // 地図と重ねて View を直したので、アイコンの見える場所を見直す。
                     expected = target - _view;
@@ -547,6 +551,11 @@ namespace AutoGameApprication.Navigation
         /// </summary>
         private bool RelocalizeNear(Frame current)
         {
+            if (_reference is not null)
+            {
+                return RelocalizeOnReference(current, 30, out _);
+            }
+
             (Point2d view, double score) = MapVision.Localize(
                 _overview!, current.Gray, ShiftArea, CursorExclude, _overviewScale, _view, 160);
             if (score < _options.LocalizeThreshold + 0.15 || MapVision.Distance(view, _view) < _overviewScale)
@@ -586,6 +595,171 @@ namespace AutoGameApprication.Navigation
             }
 
             return best;
+        }
+
+        // ------------------------------------------------------------------
+        // 地図画像（map_clickable.png）を使って目的地へカーソルを合わせる
+        // ------------------------------------------------------------------
+
+        /// <summary>
+        /// 地図画像で選んだ目的地（destination.ReferenceX/Y）へカーソルを合わせる。マップは開いて縮尺をそろえた状態で呼ぶ。
+        /// 1. 今のマップ画面を地図画像から探して、カーソルが地図画像のどこ（どのエリア）にあるかを調べる。
+        /// 2. 目的地のエリアへ向かって動かす。動かすたびに地図画像と重ねて位置を直し、エリアに入ったか確かめる。
+        /// 3. 目的地が画面に入ったら、目的地のそらをとぶアイコンにカーソルを合わせる。
+        /// template（登録した目的地の画像）があれば、合わせた後に照合する。戻り値は照合の一致度（template が無ければ 1）。
+        /// </summary>
+        public double AlignToReference(MapReference reference, MapDestination destination, Mat? template, CancellationToken cancellationToken)
+        {
+            RequireIcons();
+            if (!destination.HasReferencePosition)
+            {
+                throw new NavigationException($"「{destination.Name}」には地図画像の位置がありません。地図画像から選んで登録してください。");
+            }
+
+            var targetOnReference = new Point2d(destination.ReferenceX!.Value, destination.ReferenceY!.Value);
+            string? targetArea = destination.Area ?? reference.AreaAt(targetOnReference.X, targetOnReference.Y);
+            Frame current = Frame.Capture(_io, cancellationToken);
+            try
+            {
+                MapReferenceMatch match = reference.Locate(current.Bgr, _options);
+                if (match.Score < _options.ReferenceLocateThreshold || match.Margin < _options.ReferenceMarginThreshold)
+                {
+                    throw new NavigationException(
+                        $"今のマップ画面が地図画像のどこか分かりません（一致度 {match.Score:F2}, 2 番目との差 {match.Margin:F2}）。" +
+                        "海の上など模様の少ない所なら、陸の上にカーソルを動かしてからやり直してください。" +
+                        $"縮尺そろえと ReferenceScale（今は {_options.ReferenceScale:F2}）が合っているか確かめてください。");
+                }
+
+                _reference = reference;
+                _referenceScale = match.Scale;
+                _view = match.Cursor * match.Scale - Cursor;
+                string? here = reference.AreaAt(match.Cursor.X, match.Cursor.Y);
+                _log($"今のカーソルは地図画像の ({match.Cursor.X:F0}, {match.Cursor.Y:F0})・{here ?? "エリア不明"} です" +
+                     $"（一致度 {match.Score:F2}, 2 番目との差 {match.Margin:F2}, 倍率 {match.Scale:F2}）。" +
+                     $"目的地「{destination.Name}」は ({targetOnReference.X:F0}, {targetOnReference.Y:F0})・{targetArea ?? "エリア不明"}。");
+
+                Point2d target = targetOnReference * _referenceScale;
+                if (targetArea is not null && here == targetArea)
+                {
+                    _log($"もう {targetArea} の中にいます。目的地の近くへ動かします。");
+                }
+                else if (targetArea is not null)
+                {
+                    _log($"{targetArea} へ向かいます。");
+                }
+
+                TravelNear(target, targetArea, here, ref current, cancellationToken);
+
+                _log("目的地が画面に入りました。そらをとぶアイコンにカーソルを合わせます。");
+                if (!MoveCursorTo(target, ref current, cancellationToken))
+                {
+                    throw new NavigationException(
+                        $"「{destination.Name}」の場所にそらをとぶアイコンが見つからず、カーソルを合わせられませんでした。" +
+                        "地図画像で選んだ場所がアイコンの上か、ReferenceScale が合っているか確かめてください。");
+                }
+
+                if (template is null || template.Empty())
+                {
+                    _log($"「{destination.Name}」にカーソルを合わせました。");
+                    return 1.0;
+                }
+
+                double score = VerifyDestination(template, ref current, cancellationToken);
+                if (score < _options.MatchThreshold)
+                {
+                    throw new NavigationException(
+                        $"カーソルを合わせた場所が、登録した「{destination.Name}」の画像と一致しません（一致度 {score:F2} < {_options.MatchThreshold:F2}）。");
+                }
+
+                _log($"「{destination.Name}」と一致しました（一致度 {score:F2}）。");
+                return score;
+            }
+            finally
+            {
+                current.Dispose();
+                _reference = null;
+            }
+        }
+
+        /// <summary>
+        /// 目的地（地図座標）が画面の内側に入るまで、スティックを全部倒して動かす。
+        /// 動かすたびに地図画像と重ねて位置を直し、エリアが変わったらログに出す。
+        /// </summary>
+        private void TravelNear(Point2d target, string? targetArea, string? startArea, ref Frame current, CancellationToken cancellationToken)
+        {
+            Rect area = ShiftArea;
+            // 目的地がこの範囲（カーソルからの距離）に入れば、あとはアイコンを見ながら合わせる。
+            double arrive = Math.Min(area.Width, area.Height) * 0.35;
+            string? lastArea = startArea;
+            int lost = 0;
+            double bestDistance = double.MaxValue;
+            int sinceImproved = 0;
+            for (int pulse = 0; pulse < _options.ReferenceTravelMaxPulses; pulse++)
+            {
+                Point2d delta = target - (Cursor + _view);
+                double distance = Math.Sqrt(delta.X * delta.X + delta.Y * delta.Y);
+                if (distance <= arrive)
+                {
+                    return;
+                }
+
+                if (distance < bestDistance - 5)
+                {
+                    bestDistance = distance;
+                    sinceImproved = 0;
+                }
+                else if (++sinceImproved >= 6)
+                {
+                    throw new NavigationException($"目的地に近づきません（残り {distance:F0}px）。マップの端に引っかかっていないか確かめてください。");
+                }
+
+                Point2d direction = delta * (1 / distance);
+                byte x = (byte)Math.Clamp(Math.Round(128 + direction.X * 127), 0, 255);
+                byte y = (byte)Math.Clamp(Math.Round(128 + direction.Y * 127), 0, 255);
+                StickPulse(ref current, x, y, direction, distance - arrive * 0.5, true, cancellationToken);
+
+                if (RelocalizeOnReference(current, 40, out MapReferenceMatch match))
+                {
+                    lost = 0;
+                    string? now = _reference!.AreaAt(match.Cursor.X, match.Cursor.Y);
+                    if (now is not null && now != lastArea)
+                    {
+                        _log(now == targetArea
+                            ? $"{now} に入りました（地図画像の {match.Cursor.X:F0}, {match.Cursor.Y:F0}）。"
+                            : $"{now} を通っています（地図画像の {match.Cursor.X:F0}, {match.Cursor.Y:F0}）。");
+                        lastArea = now;
+                    }
+                }
+                else if (++lost == 4)
+                {
+                    _log("海など模様の少ない所で、地図画像と重ねられません。動いた量から位置を見積もって進みます。");
+                }
+            }
+
+            throw new NavigationException($"スティックを {_options.ReferenceTravelMaxPulses} 回倒しても目的地の近くに着きませんでした。");
+        }
+
+        /// <summary>
+        /// 今の View の周り（地図画像で radius px）で、今の画面を地図画像から探して View を直す。
+        /// 一致度が低ければ直さずに false。
+        /// </summary>
+        private bool RelocalizeOnReference(Frame current, double radius, out MapReferenceMatch match)
+        {
+            match = default;
+            if (_reference is null)
+            {
+                return false;
+            }
+
+            Point2d near = (Cursor + _view) * (1 / _referenceScale);
+            match = _reference.Locate(current.Bgr, _options, near, radius, _referenceScale);
+            if (match.Score < _options.ReferenceLocateThreshold)
+            {
+                return false;
+            }
+
+            _view = match.Cursor * _referenceScale - Cursor;
+            return true;
         }
 
         // ------------------------------------------------------------------
