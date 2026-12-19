@@ -1,3 +1,4 @@
+using System.IO;
 using OpenCvSharp;
 
 namespace AutoGameApprication.Navigation
