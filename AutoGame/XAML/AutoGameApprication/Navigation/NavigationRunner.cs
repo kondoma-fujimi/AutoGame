@@ -165,12 +165,14 @@ namespace AutoGameApprication.Navigation
         }
 
         private MapLearning? _learning;
+        private MapCursorTemplate? _cursorTemplate;
 
         private MapNavigator CreateNavigator()
         {
             _iconTemplates ??= MapIconTemplate.LoadDefault();
             _learning ??= MapLearning.Load(MapLearning.DefaultPath);
-            return new MapNavigator(new ControllerAdapter(this), Map, _iconTemplates, _log, WindowsOcrLabelReader.Shared, _learning);
+            _cursorTemplate ??= MapCursorTemplate.LoadDefault();
+            return new MapNavigator(new ControllerAdapter(this), Map, _iconTemplates, _log, WindowsOcrLabelReader.Shared, _learning, _cursorTemplate);
         }
 
         private void OpenMapAndZoom(CancellationToken cancellationToken)

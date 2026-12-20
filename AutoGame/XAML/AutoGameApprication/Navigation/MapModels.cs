@@ -94,6 +94,15 @@ namespace AutoGameApprication.Navigation
         /// <summary>画面が止まるのを待つ最長の時間。</summary>
         public int StillMaxMilliseconds { get; set; } = 1500;
 
+        /// <summary>カーソルの見本（MapIcons/cursol.png）との一致度がこの値以上なら、そこにカーソルがあるとみなす。</summary>
+        public double CursorMatchThreshold { get; set; } = 0.6;
+
+        /// <summary>カーソルの輪の内側の半径（1280x720 基準）。ゲームではアイコンがこの中に入れば選べ、名前の札が出る。</summary>
+        public double CursorRingRadius { get; set; } = 24;
+
+        /// <summary>カーソルの周りこの画素数以内にそらをとぶアイコンが見えれば、それにカーソルを合わせる。</summary>
+        public double CursorSnapRadius { get; set; } = 70;
+
         /// <summary>目的地の近くで、札（アイコンの上に出る名前の吹き出し）の名前を確かめるアイコンの数の上限。0 なら確かめない。</summary>
         public int NameCheckCandidates { get; set; } = 5;
 

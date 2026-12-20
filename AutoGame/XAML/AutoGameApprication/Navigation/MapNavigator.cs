@@ -66,6 +66,12 @@ namespace AutoGameApprication.Navigation
         private readonly IMapLabelReader? _labels;
         private readonly HashSet<string> _confirmedLabels = new();
 
+        // カーソルの見本（MapIcons/cursol.png）。あれば画面でカーソルの本当の位置を探す。
+        private readonly MapCursorTemplate? _cursorTemplate;
+
+        // 画面で見つけたカーソルの位置（見つからなければ設定の CursorX, CursorY）。
+        private Point2d? _cursorFound;
+
         // 覚えたこと（確かめた地点・スティックの速さ・画面が止まるまでの時間・倍率）。無ければ覚えない。
         private readonly MapLearning? _learning;
 
@@ -76,10 +82,11 @@ namespace AutoGameApprication.Navigation
 
         public MapNavigator(
             IMapController io, MapNavigationOptions options, IReadOnlyList<MapIconTemplate> icons, Action<string> log,
-            IMapLabelReader? labels = null, MapLearning? learning = null)
+            IMapLabelReader? labels = null, MapLearning? learning = null, MapCursorTemplate? cursorTemplate = null)
         {
             _labels = labels is { IsAvailable: true } ? labels : null;
             _learning = learning;
+            _cursorTemplate = cursorTemplate;
             _io = io;
             _options = options;
             _icons = icons;
@@ -97,7 +104,90 @@ namespace AutoGameApprication.Navigation
             _options.CursorExcludeWidth,
             _options.CursorExcludeHeight);
 
-        private Point2d Cursor => new(_options.CursorX, _options.CursorY);
+        private Point2d Cursor => _cursorFound ?? new Point2d(_options.CursorX, _options.CursorY);
+
+        /// <summary>画面でカーソルを探す（設定の位置の周り 120px）。見本が無い・見つからなければ null。</summary>
+        private (Point2d Center, double Score)? FindCursor(Frame frame)
+        {
+            if (_cursorTemplate is null)
+            {
+                return null;
+            }
+
+            var around = new Rect(_options.CursorX - 120, _options.CursorY - 120, 240, 240);
+            return _cursorTemplate.Find(frame.Bgr, around, _options.CursorMatchThreshold);
+        }
+
+        /// <summary>最初に 1 回、カーソルの本当の位置を調べる（設定から 3px 以上ずれていればそれを使う）。</summary>
+        private void CalibrateCursor(Frame frame)
+        {
+            if (FindCursor(frame) is not { } found)
+            {
+                if (_cursorTemplate is not null)
+                {
+                    _log($"画面でカーソルが見つからなかったので、設定の位置 ({_options.CursorX}, {_options.CursorY}) を使います。");
+                }
+
+                return;
+            }
+
+            var configured = new Point2d(_options.CursorX, _options.CursorY);
+            if (MapVision.Distance(found.Center, configured) >= 3 && MapVision.Distance(found.Center, configured) <= 60)
+            {
+                // 地図座標でのカーソルの位置は変えずに、画面での位置だけ直す。
+                Point2d onMap = Cursor + _view;
+                _cursorFound = new Point2d(Math.Round(found.Center.X), Math.Round(found.Center.Y));
+                _view = onMap - Cursor;
+                _log($"カーソルは画面の ({_cursorFound.Value.X:F0}, {_cursorFound.Value.Y:F0}) にあります（一致度 {found.Score:F2}、設定は {_options.CursorX}, {_options.CursorY}）。");
+            }
+        }
+
+        /// <summary>
+        /// カーソルの周り（CursorSnapRadius）にそらをとぶアイコンが見えれば、それにカーソルを合わせる。
+        /// prefer を渡すと、その画面位置に一番近いアイコンを選ぶ（無ければカーソルに一番近いアイコン）。
+        /// カーソルとアイコンを毎回画面で見て、スティックを少しずつ倒して合わせる。合えば true。
+        /// </summary>
+        private bool SnapToNearbyIcon(ref Frame current, Point2d? prefer, CancellationToken cancellationToken)
+        {
+            double radius = _options.CursorSnapRadius;
+            for (int step = 0; step < 10; step++)
+            {
+                Point2d cursor = FindCursor(current)?.Center ?? Cursor;
+                List<DetectedIcon> near = MapVision.DetectIcons(current.Bgr, _icons, ShiftArea, _options.IconMatchThreshold, _options.IconScales)
+                    .Where(icon => MapVision.Distance(icon.Center, cursor) <= radius)
+                    .ToList();
+                if (near.Count == 0)
+                {
+                    return step > 0 && IconUnderCursor(current);
+                }
+
+                Point2d aim = prefer is Point2d wanted ? wanted : cursor;
+                DetectedIcon icon = near.OrderBy(found => MapVision.Distance(found.Center, aim)).First();
+                Point2d delta = icon.Center - cursor;
+                double distance = Math.Sqrt(delta.X * delta.X + delta.Y * delta.Y);
+                // ゲームではアイコンがカーソルの輪の中に入れば選べる。輪の中心近くまで寄せる。
+                if (distance <= Math.Min(_options.Tolerance, _options.CursorRingRadius * 0.5))
+                {
+                    if (step > 0)
+                    {
+                        _log($"カーソルの近くのそらをとぶアイコンに合わせました（ずれ {distance:F0}px）。");
+                    }
+
+                    return true;
+                }
+
+                // 合わせた後は、次の目標の画面位置もアイコンと一緒に動く。
+                prefer = icon.Center;
+                Point2d direction = delta * (1 / distance);
+                // 近いので半分だけ倒して少しずつ動かす。
+                byte x = (byte)Math.Clamp(Math.Round(128 + direction.X * 64), 0, 255);
+                byte y = (byte)Math.Clamp(Math.Round(128 + direction.Y * 64), 0, 255);
+                Point2d moved = StickPulse(ref current, x, y, direction, distance * 0.8, false, cancellationToken);
+                prefer = prefer.Value - moved;
+            }
+
+            return false;
+        }
 
         // ------------------------------------------------------------------
         // 地図を作る
@@ -562,7 +652,7 @@ namespace AutoGameApprication.Navigation
         /// <summary>カーソルの真下にアイコンが見えるか。</summary>
         private bool IconUnderCursor(Frame frame) =>
             MapVision.DetectIcons(frame.Bgr, _icons, ShiftArea, _options.IconMatchThreshold, _options.IconScales)
-                .Any(icon => MapVision.Distance(icon.Center, Cursor) <= _options.Tolerance + 6);
+                .Any(icon => MapVision.Distance(icon.Center, Cursor) <= Math.Max(_options.Tolerance + 6, _options.CursorRingRadius * 0.8));
 
         /// <summary>カーソルの近く（40〜160px）に見えるアイコンのうち、一番近いもの。</summary>
         private Point2d? NearestIconAround(Frame frame) =>
@@ -663,6 +753,7 @@ namespace AutoGameApprication.Navigation
 
             string? targetArea = destination.Area ?? reference.AreaAt(targetOnReference.X, targetOnReference.Y);
             Frame current = Frame.Capture(_io, cancellationToken);
+            CalibrateCursor(current);
             double configuredScale = _options.ReferenceScale > 0 ? _options.ReferenceScale : 4.4;
             LearnedMotion? learnedMotion = _learning?.FindMotion(configuredScale);
             try
@@ -782,7 +873,9 @@ namespace AutoGameApprication.Navigation
                     return 1.0;
                 }
 
-                if (!MoveCursorTo(target, ref current, cancellationToken))
+                bool aligned = MoveCursorTo(target, ref current, cancellationToken);
+                aligned = SnapToNearbyIcon(ref current, target - _view, cancellationToken) || aligned;
+                if (!aligned)
                 {
                     throw new NavigationException(
                         $"「{destination.Name}」の場所にそらをとぶアイコンが見つからず、カーソルを合わせられませんでした。" +
@@ -889,6 +982,7 @@ namespace AutoGameApprication.Navigation
 
             candidates = candidates.OrderBy(onMap => MapVision.Distance(onMap, target)).Take(_options.NameCheckCandidates).ToList();
             _log($"目的地の周りのアイコン {candidates.Count} 個に近い順でカーソルを合わせ、札の名前を確かめます。");
+
             int tried = 0;
             int unread = 0;
             var seen = new List<Point2d>();
@@ -907,13 +1001,17 @@ namespace AutoGameApprication.Navigation
                     continue;
                 }
 
+                // カーソルの周りにそらをとぶアイコンが見えれば、ぴったり合わせてから札を読む。
+                SnapToNearbyIcon(ref current, index > 0 ? candidate - _view : null, cancellationToken);
+
                 Point2d onMap = Cursor + _view;
                 Point2d onReference = onMap * (1 / _referenceScale);
                 string? name = ReadPopup(ref current, cancellationToken);
-                if (index > 0 || name is not null)
+                // 札が出た場所は済み。出なかったときは、その候補だけ済みにする（すぐ近くの別のアイコンは確かめる）。
+                seen.Add(candidate);
+                if (name is not null)
                 {
                     seen.Add(onMap);
-                    seen.Add(candidate);
                 }
 
                 // カーソルが動いたので、さっきまでカーソルに隠れていたアイコンが見えることがある。候補に足す。
@@ -1048,7 +1146,7 @@ namespace AutoGameApprication.Navigation
                     // 近づかない: 海の上・位置の見積もりのずれなど。位置を確かめ直してルートを作り直す（3 回まで）。
                     if (recoveries < 3)
                     {
-                        route = RecoverToLand(lastGood, targetOnReference, ref recoveries, ref current, cancellationToken);
+                        route = RecoverToLand(lastGood, targetOnReference, route, ref recoveries, ref current, cancellationToken);
                         lost = 0;
                         bestDistance = double.MaxValue;
                         sinceImproved = 0;
@@ -1089,7 +1187,7 @@ namespace AutoGameApprication.Navigation
                     Point2d estimate = CursorOnReference;
                     if (lost >= 3 || (lost >= 2 && _reference!.IsWater(estimate.X, estimate.Y)))
                     {
-                        route = RecoverToLand(lastGood, targetOnReference, ref recoveries, ref current, cancellationToken);
+                        route = RecoverToLand(lastGood, targetOnReference, route, ref recoveries, ref current, cancellationToken);
                         lost = 0;
                         bestDistance = double.MaxValue;
                         sinceImproved = 0;
@@ -1125,7 +1223,7 @@ namespace AutoGameApprication.Navigation
         /// 位置を確かめ直してから、目的地までのルートを作り直す。3 回戻っても駄目なら NavigationException。
         /// </summary>
         private List<Point2d> RecoverToLand(
-            Point2d? lastGood, Point2d targetOnReference, ref int recoveries, ref Frame current, CancellationToken cancellationToken)
+            Point2d? lastGood, Point2d targetOnReference, List<Point2d> route, ref int recoveries, ref Frame current, CancellationToken cancellationToken)
         {
             if (++recoveries > 3)
             {
@@ -1142,7 +1240,8 @@ namespace AutoGameApprication.Navigation
             }
             else
             {
-                land = lastGood ?? _reference.NearestLand(estimate);
+                // ルートの先（目的地側）に近い陸があれば、戻らずにそこへ渡る（湖や入り江を越えるルートのとき）。
+                land = LandAhead(estimate, route) ?? lastGood ?? _reference.NearestLand(estimate);
                 _log($"海の上で位置が分からなくなりました（見積もり 地図画像の {estimate.X:F0}, {estimate.Y:F0}）。" +
                      $"陸の ({land.X:F0}, {land.Y:F0}) へ戻ります。");
             }
@@ -1188,6 +1287,37 @@ namespace AutoGameApprication.Navigation
                 ? $"位置を確かめました: 地図画像の ({now.X:F0}, {now.Y:F0})・{_reference!.AreaAt(now.X, now.Y) ?? "エリア不明"}。ルートを作り直します。"
                 : "位置を確かめられませんでしたが、見積もりの位置からルートを作り直します。");
             return PlanRoute(targetOnReference);
+        }
+
+        /// <summary>今の見積もりからルートをたどって、最初に陸になる点（150px 以内）。無ければ null。</summary>
+        private Point2d? LandAhead(Point2d from, List<Point2d> route)
+        {
+            Point2d previous = from;
+            double travelled = 0;
+            foreach (Point2d next in route)
+            {
+                double length = MapVision.Distance(previous, next);
+                for (double t = 4; t <= length; t += 4)
+                {
+                    Point2d p = previous + (next - previous) * (t / length);
+                    if (travelled + t > 150)
+                    {
+                        return null;
+                    }
+
+                    if (!_reference!.IsWater(p.X, p.Y))
+                    {
+                        // 岸ぎわは模様が少ないので、少し内側まで入る。
+                        Point2d inland = previous + (next - previous) * (Math.Min(length, t + 16) / length);
+                        return _reference.IsWater(inland.X, inland.Y) ? p : inland;
+                    }
+                }
+
+                travelled += length;
+                previous = next;
+            }
+
+            return null;
         }
 
         /// <summary>画面に見えるそらをとぶアイコンの並びから、地図画像での位置を探す（near を渡すとその周り radius だけ）。</summary>

@@ -53,6 +53,7 @@ internal static class MapReferenceCheck
             ? Directory.EnumerateFiles(target).Where(path => path.EndsWith(".jpg") || path.EndsWith(".png")).Order(StringComparer.Ordinal)
             : new[] { target };
         var marks = new List<(Point2d, string)>();
+        using MapCursorTemplate? cursorTemplate = MapCursorTemplate.LoadFrom(Path.Combine(templatesDirectory, MapIconTemplate.DirectoryName));
         foreach (string file in files)
         {
             using Mat raw = Cv2.ImRead(file, ImreadModes.Color);
@@ -76,6 +77,14 @@ internal static class MapReferenceCheck
             Console.WriteLine($"  画面のアイコン {detected.Count} 個: " +
                               string.Join(" ", detected.Select(icon => $"{icon.Kind}({icon.Center.X:F0},{icon.Center.Y:F0})")));
             var cursor = new Point2d(options.CursorX, options.CursorY);
+            if (cursorTemplate is not null)
+            {
+                var foundCursor = cursorTemplate.Find(frame, new Rect(options.CursorX - 120, options.CursorY - 120, 240, 240), 0);
+                Console.WriteLine(foundCursor is { } c
+                    ? $"  カーソル: 画面の ({c.Center.X:F0}, {c.Center.Y:F0})（一致度 {c.Score:F2}, 倍率 {cursorTemplate.BestScale:F2}）"
+                    : "  カーソル: 見つかりません");
+            }
+
             if (reference.LocateByIcons(detected, cursor, options.ReferenceScale, options.ReferenceScaleTolerance) is { } byIcons)
             {
                 Console.WriteLine($"  アイコンの並びから: 地図画像の ({byIcons.Cursor.X:F0}, {byIcons.Cursor.Y:F0})・" +
@@ -159,6 +168,7 @@ internal static class MapReferenceCheck
         var labels = new SimulatedLabelReader(reference, sim, options);
         // 試しの間で覚えたことを使い回す（ファイルには保存しない）。
         var learning = new MapLearning();
+        using MapCursorTemplate? cursorTemplate = MapCursorTemplate.LoadFrom(Path.Combine(templatesDirectory, MapIconTemplate.DirectoryName));
         Console.WriteLine($"シミュレーション: 地図画像を {scale:F2} 倍にしたマップ（仕上げ {finalScale:F2} 倍）, アイコン {reference.Icons.Count} 個, seed={seed}");
 
         var random = new Random(seed);
@@ -197,10 +207,13 @@ internal static class MapReferenceCheck
             string result;
             try
             {
-                var navigator = new MapNavigator(sim, options, icons, message => Console.WriteLine(Environment.GetEnvironmentVariable("SIM_TRUTH") == "1" ? $"    {message} [本当: {sim.CursorWorld.X / sim.CurrentScale:F0},{sim.CursorWorld.Y / sim.CurrentScale:F0}]" : $"    {message}"), labels, learning);
+                var navigator = new MapNavigator(sim, options, icons, message => Console.WriteLine(Environment.GetEnvironmentVariable("SIM_TRUTH") == "1" ? $"    {message} [本当: {sim.CursorWorld.X / sim.CurrentScale:F0},{sim.CursorWorld.Y / sim.CurrentScale:F0}]" : $"    {message}"), labels, learning, cursorTemplate);
                 navigator.AlignToReference(reference, destination, null, CancellationToken.None);
                 double error = MapVision.Distance(sim.CursorWorld, targetRef * sim.CurrentScale);
-                bool good = error <= options.Tolerance + 4;
+                // ゲームでは輪の中に入ったアイコンを選べる。輪の中で目的地のアイコンが一番近ければ合格。
+                Point2d cursorRef = sim.CursorWorld * (1 / sim.CurrentScale);
+                bool nearestIsTarget = reference.Icons.OrderBy(icon => MapVision.Distance(icon.Center, cursorRef)).First().Center == targetRef;
+                bool good = error <= options.CursorRingRadius && nearestIsTarget;
                 ok += good ? 1 : 0;
                 result = good ? $"OK（ずれ {error:F1}px）" : $"NG（別の場所 ずれ {error:F0}px）";
             }
@@ -274,7 +287,8 @@ internal static class MapReferenceCheck
                 // 札: カーソルがアイコンの上にあれば、その名前がカーソルの上に出る。
                 foreach ((Point2d position, string _) in _sim.Icons)
                 {
-                    if (MapVision.Distance(position, _sim.CursorWorld) <= 10)
+                    // ゲームと同じく、アイコンがカーソルの輪の中に入っていれば札が出る。
+                    if (MapVision.Distance(position, _sim.CursorWorld) <= _options.CursorRingRadius)
                     {
                         Point2d onReference = position * (1 / scale);
                         var reference = _reference.Icons.OrderBy(icon => MapVision.Distance(icon.Center, onReference)).First().Center;
