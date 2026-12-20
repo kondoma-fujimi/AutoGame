@@ -312,6 +312,11 @@ namespace AutoGameApprication.Navigation
         public double? CornerViewX { get; set; }
         public double? CornerViewY { get; set; }
 
+        /// <summary>手動の地図作成で、通常の 1 回の移動（1 マス）で地図が動く量（px）。小数のマスを出すのに使う。</summary>
+        public double? GridPixelsX { get; set; }
+
+        public double? GridPixelsY { get; set; }
+
         /// <summary>札の名前を読んだアイコンの数。</summary>
         public int NamedCount => Icons.Count(icon => !string.IsNullOrWhiteSpace(icon.Name));
 
@@ -376,8 +381,14 @@ namespace AutoGameApprication.Navigation
         /// </summary>
         public List<MapStep>? RouteFromOrigin { get; set; }
 
+        /// <summary>手動の地図作成での座標（左上 = 0, 0。通常の 1 回の移動 = 1 マス。細かい位置は小数）。</summary>
+        public double? GridX { get; set; }
+
+        public double? GridY { get; set; }
+
         public double DistanceTo(double x, double y) => Math.Sqrt((X - x) * (X - x) + (Y - y) * (Y - y));
 
-        public override string ToString() => $"#{Id} ({X:F0}, {Y:F0}) ブロック{Block} {Kind}{(string.IsNullOrWhiteSpace(Name) ? "" : $" 「{Name}」")}";
+        public override string ToString() => $"#{Id} ({X:F0}, {Y:F0}) ブロック{Block} {Kind}{(string.IsNullOrWhiteSpace(Name) ? "" : $" 「{Name}」")}" +
+                                             (GridX is double gx && GridY is double gy ? $" マス ({gx:0.#}, {gy:0.#})" : "");
     }
 }

@@ -12,8 +12,8 @@ namespace AutoGameApprication
 {
     /// <summary>
     /// Debug ビルド専用。マップを 1 回ずつ（8 方向）動かして、そらをとぶ・ポケセンの地点を手で地図に登録する。
-    /// 1 回動かすたびに画面が止まるのを待ってから、動いた量で左上の原点からの座標を測る。
-    /// 原点合わせの後の操作は、登録した地点の道順として覚え、そらをとぶでは次からその道順で向かう。
+    /// 左上の端で「座標をリセット」して (0, 0) にし、1 回動かすたびに画面が止まるのを待ってから座標を更新する
+    /// （通常の上下左右 1 回 = 1 マス）。リセット後の操作は、登録した地点の道順として覚え、そらをとぶでは次からその道順で向かう。
     /// </summary>
     public partial class MapBuildDebugWindow : Window
     {
@@ -62,28 +62,33 @@ namespace AutoGameApprication
             return Settings.Atlas;
         }
 
-        private void StartButton_Click(object sender, RoutedEventArgs e)
+        /// <summary>初めての操作のときに、コントローラーと映像を確かめて手動の操作を始める（マップは自分で開いておく）。</summary>
+        private bool EnsureNavigator()
         {
+            if (_navigator is not null && _controller is not null)
+            {
+                return true;
+            }
+
             if (_controllerAccessor() is not SwitchController controller)
             {
                 AddLog("コントローラーが未接続です。ゲーム操作画面の「Manual」で接続してください。");
-                return;
+                return false;
             }
 
             if (!_mainWindow.IsCapturing)
             {
                 AddLog("映像がありません。ゲーム操作画面の「接続」でキャプチャボードに接続してください。");
-                return;
+                return false;
             }
 
             if (_isAutomationRunning())
             {
                 AddLog("AUTO の実行中です。止めてから使ってください。");
-                return;
+                return false;
             }
 
             EnsureAnalyzer();
-            _navigator?.ManualEnd();
             _controller = controller;
             _runner = new NavigationRunner(
                 controller,
@@ -93,18 +98,13 @@ namespace AutoGameApprication
                 _mainWindow.ControllerProfile,
                 message => Dispatcher.BeginInvoke(() => AddLog(message)));
             _navigator = _runner.CreateNavigatorForDebug();
-            MapAtlas? atlas = Settings.Atlas;
-            Run("開始", token =>
-            {
-                _runner.PrepareMap(token);
-                _navigator.ManualStart(atlas, token);
-            });
+            return true;
         }
 
-        private void OriginButton_Click(object sender, RoutedEventArgs e)
+        private void ResetButton_Click(object sender, RoutedEventArgs e)
         {
             MapAtlas atlas = EnsureAtlas();
-            Run("原点合わせ", token => _navigator!.ManualOrigin(atlas, token));
+            Run(null, token => _navigator!.ManualReset(atlas, token));
         }
 
         private void ArrowButton_Click(object sender, RoutedEventArgs e)
@@ -114,19 +114,31 @@ namespace AutoGameApprication
                 return;
             }
 
-            if (!int.TryParse(StepMillisecondsTextBox.Text, out int milliseconds) || milliseconds is < 1 or > 3000)
+            if (!int.TryParse(StepMillisecondsTextBox.Text, out int unitMilliseconds) || unitMilliseconds is < 1 or > 3000)
             {
-                AddLog("1 回に倒す時間は 1〜3000ms で入れてください。");
+                AddLog("通常の時間は 1〜3000ms で入れてください。");
+                return;
+            }
+
+            int milliseconds = unitMilliseconds;
+            if (LongStepRadio.IsChecked == true &&
+                (!int.TryParse(LongStepMillisecondsTextBox.Text, out milliseconds) || milliseconds is < 1 or > 3000))
+            {
+                AddLog("長めの時間は 1〜3000ms で入れてください。");
                 return;
             }
 
             int dx = int.Parse(xText);
             int dy = int.Parse(yText);
-            Run(null, token => _navigator!.ManualStep(dx, dy, milliseconds, token));
+            MapAtlas atlas = EnsureAtlas();
+            Run(null, token => _navigator!.ManualStep(atlas, dx, dy, milliseconds, unitMilliseconds, token));
         }
 
-        private void SnapButton_Click(object sender, RoutedEventArgs e) =>
-            Run("アイコンに合わせる", token => _navigator!.ManualSnap(token));
+        private void SnapButton_Click(object sender, RoutedEventArgs e)
+        {
+            MapAtlas atlas = EnsureAtlas();
+            Run("アイコンに合わせる", token => _navigator!.ManualSnap(atlas, token));
+        }
 
         private void ReadNameButton_Click(object sender, RoutedEventArgs e) =>
             Run("札を読む", token =>
@@ -142,7 +154,7 @@ namespace AutoGameApprication
         {
             if (_navigator is null)
             {
-                AddLog("先に「開始」を押してください。");
+                AddLog("先にマップを開いて「座標をリセット」を押してください。");
                 return;
             }
 
@@ -160,7 +172,7 @@ namespace AutoGameApprication
 
         private void GoButton_Click(object sender, RoutedEventArgs e)
         {
-            if (PlaceList.SelectedItem is not MapIcon { Name: string name })
+            if (PlaceList.SelectedItem is not MapIcon { Name: string name } icon)
             {
                 AddLog("一覧から地点を選んでください。");
                 return;
@@ -172,7 +184,7 @@ namespace AutoGameApprication
                 // 道順で向かう処理は自分で画面を取り直すので、手動の画面はいったん手放す。
                 _navigator!.ManualEnd();
                 _navigator.AlignByAtlasName(atlas, name, token);
-                _navigator.ManualStart(null, token);
+                _navigator.ManualContinueAt(icon, token);
             });
         }
 
@@ -217,13 +229,12 @@ namespace AutoGameApprication
                 return;
             }
 
-            if (_navigator is null || _controller is null)
+            if (!EnsureNavigator())
             {
-                AddLog("先に「開始」を押してください。");
                 return;
             }
 
-            SwitchController controller = _controller;
+            SwitchController controller = _controller!;
             var cancellation = new CancellationTokenSource();
             _cancellation = cancellation;
             StopButton.IsEnabled = true;
@@ -267,9 +278,10 @@ namespace AutoGameApprication
                 return;
             }
 
-            var position = _navigator.ManualPosition;
-            PositionText.Text = $"カーソル: 地図の ({position.X:F0}, {position.Y:F0})" +
-                                (_navigator.ManualOriginKnown ? $"  原点からの操作 {_navigator.ManualSteps.Count} 回" : "  （原点合わせの前）");
+            var grid = _navigator.ManualGrid;
+            PositionText.Text = _navigator.ManualOriginKnown
+                ? $"座標: ({grid.X:0.#}, {grid.Y:0.#})  (0, 0) からの操作 {_navigator.ManualSteps.Count} 回"
+                : "座標: まだリセットしていません";
         }
 
         private void RefreshPlaces()

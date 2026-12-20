@@ -36,14 +36,18 @@
         </Grid.RowDefinitions>
 
         <TextBlock Grid.Row="0" TextWrapping="Wrap" Foreground="DimGray" Margin="0,0,0,6"
-                   Text="フィールドで「開始」→「原点合わせ」→ 矢印で 1 回ずつ動かす（毎回、画面が止まるのを待ってから位置を測ります）→ そらをとぶ・ポケセンのアイコンに合わせて「札を読む」→「登録」。原点からの操作が、その地点の道順として覚えられ、そらをとぶでは次からこの道順で向かいます。" />
+                   Text="マップを開いて左上の端に合わせたら「座標をリセット」で (0, 0) にします。矢印は 1 回押すと 1 回だけ動かし、画面が止まるのを待ってから座標を更新します（通常の上下左右 1 回 = 1 マス。斜め・長め・アイコンへの寄せは小数になります）。アイコンに吸い付いて動かないときは「長め」を選んでください。そらをとぶ・ポケセンのアイコンに合わせて「札を読む」→「この位置を登録」で、座標と (0, 0) からの道順が覚えられます。" />
 
         <WrapPanel Grid.Row="1" Margin="0,0,0,6">
-            <Button x:Name="StartButton" Content="開始（マップを開く）" Click="StartButton_Click" />
-            <Button x:Name="OriginButton" Content="原点合わせ（左上の端へ）" Click="OriginButton_Click" />
-            <TextBlock Text="1 回に倒す時間" VerticalAlignment="Center" Margin="6,0,4,0" />
-            <TextBox x:Name="StepMillisecondsTextBox" Text="50" Width="48" VerticalContentAlignment="Center" Margin="0,2,2,2"
-                     ToolTip="スティックを 1 回に倒す時間（ms）。1 フレームは約 17ms です" />
+            <Button x:Name="ResetButton" Content="座標をリセット（ここを 0, 0 に）" Click="ResetButton_Click"
+                    ToolTip="今のカーソルの場所を (0, 0) にして、道順の記録を最初からにします" />
+            <RadioButton x:Name="NormalStepRadio" Content="通常" IsChecked="True" GroupName="StepLength" VerticalAlignment="Center" Margin="6,0,4,0" />
+            <TextBox x:Name="StepMillisecondsTextBox" Text="50" Width="44" VerticalContentAlignment="Center" Margin="0,2,2,2"
+                     ToolTip="通常の 1 回に倒す時間（ms）。この時間の上下左右 1 回が 1 マスです。1 フレームは約 17ms" />
+            <TextBlock Text="ms" VerticalAlignment="Center" Margin="0,0,8,0" />
+            <RadioButton x:Name="LongStepRadio" Content="長め" GroupName="StepLength" VerticalAlignment="Center" Margin="0,0,4,0" />
+            <TextBox x:Name="LongStepMillisecondsTextBox" Text="150" Width="44" VerticalContentAlignment="Center" Margin="0,2,2,2"
+                     ToolTip="アイコンに吸い付いて通常では動かないときの時間（ms）。動いた量を測って小数のマスで数えます" />
             <TextBlock Text="ms" VerticalAlignment="Center" Margin="0,0,12,0" />
             <Button x:Name="StopButton" Content="■ 停止" IsEnabled="False" Click="StopButton_Click" />
             <Button Content="プロジェクトに保存" Click="SaveButton_Click" />
@@ -68,13 +72,13 @@
             </UniformGrid>
 
             <StackPanel Grid.Column="1">
-                <TextBlock x:Name="PositionText" FontSize="14" Margin="0,0,0,6" Text="カーソル: まだ開始していません" />
+                <TextBlock x:Name="PositionText" FontSize="14" Margin="0,0,0,6" Text="座標: まだリセットしていません" />
                 <WrapPanel>
                     <Button Content="札を読む" Click="ReadNameButton_Click" />
                     <TextBlock Text="名前" VerticalAlignment="Center" Margin="6,0,4,0" />
                     <TextBox x:Name="NameTextBox" Width="200" VerticalContentAlignment="Center" Margin="0,2,6,2" />
                     <Button Content="この位置を登録" Click="RegisterButton_Click"
-                            ToolTip="今のカーソルの位置を、この名前の地点として地図に登録します（近くのアイコンがあればそれを直します）。原点合わせの後なら道順も覚えます" />
+                            ToolTip="今のカーソルの位置を、この名前の地点として地図に登録します（近くのアイコンがあればそれを直します）。座標リセットの後なら座標と道順も覚えます" />
                 </WrapPanel>
                 <WrapPanel>
                     <Button Content="選んだ地点へ移動（覚えた道順）" Click="GoButton_Click"

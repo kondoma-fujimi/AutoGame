@@ -317,6 +317,7 @@ internal static class MapReferenceCheck
         var manual = new MapNavigator(sim, options, icons, log, labels, learning, cursorTemplate);
         manual.ManualStart(null, CancellationToken.None);
         manual.ManualOrigin(manualAtlas, CancellationToken.None);
+        manual.ManualReset(manualAtlas, CancellationToken.None);
         (Point2d goalRef, _) = reference.Icons.OrderBy(_ => random.Next()).First();
         string? manualName = null;
         for (int step = 0; step < 200; step++)
@@ -324,13 +325,14 @@ internal static class MapReferenceCheck
             Point2d delta = goalRef * scale - sim.CursorWorld;
             if (Math.Abs(delta.X) < 40 && Math.Abs(delta.Y) < 40)
             {
-                manual.ManualSnap(CancellationToken.None);
+                manual.ManualSnap(manualAtlas, CancellationToken.None);
                 manualName = manual.ManualReadName(CancellationToken.None);
                 break;
             }
 
             // 人が画面を見ながら押すつもりで、本当の位置への向きに 1 回ずつ倒す。
-            manual.ManualStep(Math.Sign(Math.Round(delta.X / 60)), Math.Sign(Math.Round(delta.Y / 60)), 120, CancellationToken.None);
+            // ときどき「長め」（150ms）も混ぜる。座標は通常 50ms の上下左右 1 回 = 1 マス。
+            manual.ManualStep(manualAtlas, Math.Sign(Math.Round(delta.X / 60)), Math.Sign(Math.Round(delta.Y / 60)), step % 7 == 6 ? 150 : 50, 50, CancellationToken.None);
         }
 
         bool manualOk = false;
@@ -341,6 +343,7 @@ internal static class MapReferenceCheck
             new MapNavigator(sim, options, icons, log, labels, learning, cursorTemplate).AlignByAtlasName(manualAtlas, manualName, CancellationToken.None);
             Point2d cursorRef = sim.CursorWorld * (1 / sim.CurrentScale);
             manualOk = MapVision.Distance(cursorRef, goalRef) * scale <= options.CursorRingRadius;
+            Console.WriteLine($"  1 マス = ({manualAtlas.GridPixelsX:F1}, {manualAtlas.GridPixelsY:F1})px, 画素から見たマス ({registered.X / (manualAtlas.GridPixelsX ?? 1):F1}, {registered.Y / (manualAtlas.GridPixelsY ?? 1):F1})");
             Console.WriteLine($"  手動登録: {registered}, 道順 {registered.RouteFromOrigin?.Count ?? 0} 回 → 向かった結果 {(manualOk ? "OK" : "NG")}");
         }
         else
