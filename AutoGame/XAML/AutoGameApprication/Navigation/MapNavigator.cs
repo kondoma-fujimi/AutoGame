@@ -228,6 +228,7 @@ namespace AutoGameApprication.Navigation
             int pulses = 0;
 
             Frame current = Frame.Capture(_io, cancellationToken);
+            Point2d cornerView = default;
             try
             {
                 _view = new Point2d();
@@ -239,6 +240,7 @@ namespace AutoGameApprication.Navigation
                     still = Math.Abs(moved.X) < Math.Min(stepX, stepY) * EdgeRatio && Math.Abs(moved.Y) < Math.Min(stepX, stepY) * EdgeRatio ? still + 1 : 0;
                 }
 
+                cornerView = _view;
                 _log("左上に着きました。右・下へ順に動かしてアイコンを記録します。");
                 Record(current, icons, mosaic);
                 int direction = 1;
@@ -301,7 +303,9 @@ namespace AutoGameApprication.Navigation
                     Width = width,
                     Height = height,
                     Scale = Math.Max(1, _options.AtlasScale),
-                    OverviewPng = overview.ImEncode(".png")
+                    OverviewPng = overview.ImEncode(".png"),
+                    CornerViewX = Math.Round(cornerView.X - origin.X, 1),
+                    CornerViewY = Math.Round(cornerView.Y - origin.Y, 1)
                 };
 
                 int id = 1;
@@ -493,6 +497,193 @@ namespace AutoGameApprication.Navigation
                 current.Dispose();
                 _overview?.Dispose();
                 _overview = null;
+            }
+        }
+
+        // ------------------------------------------------------------------
+        // 左上を原点にした地図（MapAtlas）と札の名前
+        // ------------------------------------------------------------------
+
+        /// <summary>マップを左上の端まで動かして、View を地図の原点合わせの値にする。</summary>
+        private void GoToOrigin(MapAtlas atlas, ref Frame current, CancellationToken cancellationToken)
+        {
+            Rect area = ShiftArea;
+            double step = Math.Min(area.Width, area.Height) * 0.3;
+            _log("マップを左上の端まで動かして、原点を合わせます。");
+            int still = 0;
+            for (int i = 0; i < 80 && still < 2; i++)
+            {
+                Point2d moved = Pulse(ref current, -1, -1, step, cancellationToken);
+                still = Math.Abs(moved.X) < step * EdgeRatio && Math.Abs(moved.Y) < step * EdgeRatio ? still + 1 : 0;
+            }
+
+            _view = new Point2d(atlas.CornerViewX ?? 0, atlas.CornerViewY ?? 0);
+        }
+
+        /// <summary>今の画面が地図のどこかを、地図の縮小画像で探す。分からなければ左上で原点を合わせる。</summary>
+        private void LocateOnAtlas(MapAtlas atlas, ref Frame current, CancellationToken cancellationToken)
+        {
+            _overview?.Dispose();
+            _overview = DecodeOverview(atlas);
+            _overviewScale = Math.Max(1, atlas.Scale);
+            if (!_overview.Empty())
+            {
+                (Point2d view, double score) = MapVision.Localize(_overview, current.Gray, ShiftArea, CursorExclude, atlas.Scale);
+                if (score >= _options.LocalizeThreshold + 0.1)
+                {
+                    _view = view;
+                    _log($"今のカーソルは地図の ({Cursor.X + view.X:F0}, {Cursor.Y + view.Y:F0}) です（一致度 {score:F2}）。");
+                    return;
+                }
+
+                _log($"今の画面が地図のどこかはっきりしません（一致度 {score:F2}）。");
+            }
+
+            if (atlas.CornerViewX is null)
+            {
+                throw new NavigationException("この地図には原点（左上）の情報がありません。「▶ 地図を作る」で作り直してください。");
+            }
+
+            GoToOrigin(atlas, ref current, cancellationToken);
+        }
+
+        /// <summary>地図座標 position のアイコンへカーソルを動かし、輪の中に入るよう寄せる。着いたら true。</summary>
+        private bool MoveToAtlasIcon(Point2d position, ref Frame current, CancellationToken cancellationToken)
+        {
+            bool moved = MoveCursorTo(position, ref current, cancellationToken, allowRetarget: false);
+            bool snapped = SnapToNearbyIcon(ref current, position - _view, cancellationToken);
+            return moved || snapped;
+        }
+
+        /// <summary>
+        /// 地図のアイコンに順にカーソルを合わせ、札の名前を読んで地図に書き込む（地図作成の仕上げ）。
+        /// マップは開いて縮尺をそろえた状態で呼ぶ。読めた数を返す。
+        /// </summary>
+        public int NameAtlasIcons(MapAtlas atlas, CancellationToken cancellationToken, bool onlyMissing = false)
+        {
+            RequireIcons();
+            if (_labels is null)
+            {
+                throw new NavigationException("札の文字を読めません（Windows の日本語の文字認識が入っているか確かめてください）。");
+            }
+
+            Frame current = Frame.Capture(_io, cancellationToken);
+            try
+            {
+                LocateOnAtlas(atlas, ref current, cancellationToken);
+                // 行ごとに左右へ往復する順で回る（移動が短くなる）。
+                double band = ShiftArea.Height * 0.5;
+                List<MapIcon> order = atlas.Icons
+                    .Where(icon => !onlyMissing || string.IsNullOrWhiteSpace(icon.Name))
+                    .GroupBy(icon => (int)(icon.Y / band))
+                    .OrderBy(group => group.Key)
+                    .SelectMany(group => group.Key % 2 == 0 ? group.OrderBy(icon => icon.X) : group.OrderByDescending(icon => icon.X))
+                    .ToList();
+                int named = 0;
+                int misses = 0;
+                foreach (MapIcon icon in order)
+                {
+                    var position = new Point2d(icon.X, icon.Y);
+                    string? name = MoveToAtlasIcon(position, ref current, cancellationToken) ? ReadPopup(ref current, cancellationToken) : null;
+                    if (name is null)
+                    {
+                        _log($"{icon}: 札を読めませんでした。");
+                        if (++misses >= 3)
+                        {
+                            // 続けて読めないのは位置がずれているから。原点を合わせ直す。
+                            LocateOnAtlas(atlas, ref current, cancellationToken);
+                            misses = 0;
+                        }
+
+                        continue;
+                    }
+
+                    misses = 0;
+                    // 札は輪の中のアイコンのもの。アイコンの位置で地図の位置ずれも直しておく。
+                    _view = position - Cursor;
+                    icon.Name = name;
+                    named++;
+                    _log($"{icon}: 札は「{name}」。");
+                }
+
+                _log($"札の名前を {named}/{order.Count} 個読みました。");
+                return named;
+            }
+            finally
+            {
+                current.Dispose();
+                _overview?.Dispose();
+                _overview = null;
+            }
+        }
+
+        /// <summary>
+        /// 札の名前を読んだ地図（MapAtlas）を使って、名前が destinationName のアイコンへカーソルを合わせる。
+        /// 地図の縮小画像（分からなければ左上の原点合わせ）で今の位置を決め、目的地の座標へ動かして札で確かめる。
+        /// 違う名前の札なら、その名前の地図の座標で位置を直してやり直す。
+        /// </summary>
+        public double AlignByAtlasName(MapAtlas atlas, string destinationName, CancellationToken cancellationToken)
+        {
+            RequireIcons();
+            MapIcon target = atlas.FindNamed(destinationName)
+                ?? throw new NavigationException($"地図に「{destinationName}」という名前のアイコンがありません。");
+            Frame current = Frame.Capture(_io, cancellationToken);
+            try
+            {
+                CalibrateCursor(current);
+                LocateOnAtlas(atlas, ref current, cancellationToken);
+                var position = new Point2d(target.X, target.Y);
+                Point2d? lookup(string name) => atlas.FindNamed(name) is { } known ? new Point2d(known.X, known.Y) : null;
+                _log($"「{destinationName}」（{target}）へカーソルを動かします。");
+                bool originTried = false;
+                for (int attempt = 0; attempt < 5; attempt++)
+                {
+                    MoveToAtlasIcon(position, ref current, cancellationToken);
+                    if (_labels is null)
+                    {
+                        _log("札を読めないので、地図の座標で合わせたまま決定します。");
+                        return 1.0;
+                    }
+
+                    string? name = ReadPopup(ref current, cancellationToken);
+                    if (name is not null && MapReference.NamesMatch(name, destinationName))
+                    {
+                        _log($"札は「{name}」です。目的地に合いました。");
+                        return 1.0;
+                    }
+
+                    if (name is not null && lookup(name) is Point2d known)
+                    {
+                        _view = known - Cursor;
+                        _log($"札は「{name}」でした。地図の ({known.X:F0}, {known.Y:F0}) にいたので、そこから向かい直します。");
+                        continue;
+                    }
+
+                    if (name is null && RelocalizeByNearbyName(ref current, lookup, cancellationToken))
+                    {
+                        continue;
+                    }
+
+                    if (originTried)
+                    {
+                        break;
+                    }
+
+                    originTried = true;
+                    if (atlas.CornerViewX is not null)
+                    {
+                        GoToOrigin(atlas, ref current, cancellationToken);
+                    }
+                }
+
+                throw new NavigationException($"「{destinationName}」のアイコンにカーソルを合わせられませんでした（札で確かめられませんでした）。");
+            }
+            finally
+            {
+                current.Dispose();
+                _overview?.Dispose();
+                _overview = null;
+                _learning?.Save();
             }
         }
 
@@ -1214,6 +1405,41 @@ namespace AutoGameApprication.Navigation
             throw new NavigationException($"スティックを {_options.ReferenceTravelMaxPulses} 回倒しても目的地の近くに着きませんでした。");
         }
 
+        /// <summary>
+        /// カーソルの近くのそらをとぶアイコンに合わせて札を読み、lookup（名前 → 地図座標）で分かる名前なら、
+        /// カーソルがそのアイコンの上にあるとして位置（View）を直す。直せたら true。
+        /// </summary>
+        private bool RelocalizeByNearbyName(ref Frame current, Func<string, Point2d?> lookup, CancellationToken cancellationToken)
+        {
+            if (_labels is null)
+            {
+                return false;
+            }
+
+            ReplaceWithStill(ref current, cancellationToken);
+            string? name = ReadPopup(ref current, cancellationToken);
+            if (name is null && SnapToNearbyIcon(ref current, null, cancellationToken))
+            {
+                name = ReadPopup(ref current, cancellationToken);
+            }
+
+            if (name is null)
+            {
+                _log("カーソルの近くにそらをとぶアイコンが無く、札で位置を確かめられませんでした。");
+                return false;
+            }
+
+            if (lookup(name) is not Point2d known)
+            {
+                _log($"札は「{name}」でしたが、地図データにない名前なので位置は直せませんでした。");
+                return false;
+            }
+
+            _view = known - Cursor;
+            _log($"札は「{name}」でした。地図データのこの地点の座標 ({known.X:F0}, {known.Y:F0}) で位置を直しました。");
+            return true;
+        }
+
         /// <summary>今のカーソルの地図画像での位置（見積もり）。</summary>
         private Point2d CursorOnReference => (Cursor + _view) * (1 / _referenceScale);
 
@@ -1243,21 +1469,11 @@ namespace AutoGameApprication.Navigation
             }
 
             Point2d estimate = CursorOnReference;
-            if (_cursorTemplate is not null)
+            // カーソルの近くのアイコンに合わせて札を読み、前に名前を確かめた地点なら、その位置で戻す。
+            if (_learning is not null &&
+                RelocalizeByNearbyName(ref current, name => _learning.TryGetPlace(name, out Point2d place) ? place * _referenceScale : null, cancellationToken))
             {
-                // 一番縮小した全体図でカーソルの位置を見れば、どこにいても位置を取り戻せる。
-                _log($"位置が怪しくなりました（見積もり 地図画像の {estimate.X:F0}, {estimate.Y:F0}）。全体図でカーソルの位置を確かめます。");
-                if (FindPlayerOnOverview(ref current, cancellationToken, findCursor: true) is Point2d onOverview)
-                {
-                    // 全体図での位置は数 px ずれるので、その周りで模様と合わせて細かく直す。
-                    _view = onOverview * _referenceScale - Cursor;
-                    if (!RelocalizeOnReference(current, 30, out _))
-                    {
-                        _view = onOverview * _referenceScale - Cursor;
-                    }
-
-                    return PlanRoute(targetOnReference);
-                }
+                return PlanRoute(targetOnReference);
             }
 
             Point2d land;
@@ -1361,14 +1577,9 @@ namespace AutoGameApprication.Navigation
         /// マップを一番縮小して（全体図）プレイヤーのアイコンを探し、地図画像での現在地を返す。終わったら元の縮尺に戻す。
         /// 見つからなければ null（元の縮尺には戻す）。
         /// </summary>
-        private Point2d? FindPlayerOnOverview(ref Frame current, CancellationToken cancellationToken, bool findCursor = false)
+        private Point2d? FindPlayerOnOverview(ref Frame current, CancellationToken cancellationToken)
         {
-            if (findCursor && (_cursorTemplate is null || _reference is null))
-            {
-                return null;
-            }
-
-            if (!findCursor && _reference?.PlayerIcon is null)
+            if (_reference?.PlayerIcon is null)
             {
                 _log("プレイヤーのアイコン（MapIcons/player.png）が無いので、全体図での現在地探しは飛ばします。");
                 return null;
@@ -1388,26 +1599,6 @@ namespace AutoGameApprication.Navigation
                 // 左の縦のボタン列にもプレイヤーの顔があるので、島が映っている所だけで探す。
                 var island = new Rect((int)offset.X - 10, (int)offset.Y - 10,
                     (int)(_reference.Width * scale) + 20, (int)(_reference.Height * scale) + 20).Intersect(mapArea);
-                if (findCursor)
-                {
-                    // 全体図ではカーソルが島の上に小さく（色の弧なしで）出る。その位置がカーソルの指している所。
-                    var cursorFound = scale > 0 && score >= 0.4 ? _cursorTemplate!.Find(
-                        overview.Bgr, new Rect(island.X - 60, island.Y - 60, island.Width + 120, island.Height + 120).Intersect(mapArea),
-                        _options.CursorMatchThreshold, innerOnly: true) : null;
-                    if (cursorFound is { } c)
-                    {
-                        found = (c.Center - offset) * (1 / scale);
-                        _log($"全体図でカーソルの位置を確かめました: 地図画像の ({found.Value.X:F0}, {found.Value.Y:F0})・" +
-                             $"{_reference.AreaAt(found.Value.X, found.Value.Y) ?? "エリア外"}（一致度 {c.Score:F2}）。");
-                    }
-                    else
-                    {
-                        _log($"全体図でカーソルが見つかりませんでした（島の一致度 {score:F2}）。");
-                    }
-
-                    return found;
-                }
-
                 var player = scale > 0 ? _reference.FindPlayer(overview.Bgr, island) : null;
                 if (score < 0.4 || player is null || player.Value.Score < _options.PlayerMatchThreshold)
                 {

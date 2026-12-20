@@ -131,7 +131,7 @@ internal static class MapReferenceCheck
         return player.Score >= options.PlayerMatchThreshold ? 0 : 3;
     }
 
-    public static int Simulate(string samplesDirectory, string templatesDirectory, int seed, double scale, double finalScale = 4.4)
+    public static int Simulate(string samplesDirectory, string templatesDirectory, int seed, double scale, double finalScale = 4.4, bool atlasMode = false)
     {
         using MapReference reference = MapReference.Load(templatesDirectory);
         var options = new MapNavigationOptions { ReferenceScale = scale, ReferenceFinalScale = finalScale };
@@ -183,6 +183,11 @@ internal static class MapReferenceCheck
         }
 
         Console.WriteLine($"シミュレーション: 地図画像を {scale:F2} 倍にしたマップ（仕上げ {finalScale:F2} 倍）, アイコン {reference.Icons.Count} 個, seed={seed}");
+
+        if (atlasMode)
+        {
+            return SimulateAtlas(reference, sim, options, icons, labels, learning, cursorTemplate, seed, scale);
+        }
 
         var random = new Random(seed);
         var order = reference.Icons.Select((icon, index) => index).OrderBy(_ => random.Next()).ToList();
@@ -251,6 +256,60 @@ internal static class MapReferenceCheck
         return ok == trials ? 0 : 3;
     }
 
+    /// <summary>
+    /// 地図作成（左上で原点合わせ → なぞってアイコン記録 → 札の名前を読む）と、その地図の名前で向かう流れを試す。
+    /// </summary>
+    private static int SimulateAtlas(
+        MapReference reference, MapSimulation sim, MapNavigationOptions options, List<MapIconTemplate> icons,
+        SimulatedLabelReader labels, MapLearning learning, MapCursorTemplate? cursorTemplate, int seed, double scale)
+    {
+        Action<string> log = message => Console.WriteLine(Environment.GetEnvironmentVariable("SIM_TRUTH") == "1"
+            ? $"    {message} [本当: {sim.CursorWorld.X / sim.CurrentScale:F0},{sim.CursorWorld.Y / sim.CurrentScale:F0}]"
+            : $"    {message}");
+        var random = new Random(seed);
+        sim.CursorWorld = new Point2d(500 * scale, 600 * scale);
+        long start = sim.VirtualMilliseconds;
+        var navigator = new MapNavigator(sim, options, icons, log, labels, learning, cursorTemplate);
+        MapAtlas atlas = navigator.Scan("sim", CancellationToken.None);
+        Console.WriteLine($"地図作り: {atlas}, {(sim.VirtualMilliseconds - start) / 1000.0:F0} 秒（仮想時間）, 原点 ({atlas.CornerViewX}, {atlas.CornerViewY})");
+        start = sim.VirtualMilliseconds;
+        navigator.NameAtlasIcons(atlas, CancellationToken.None);
+        Console.WriteLine($"札読み: {atlas.NamedCount}/{atlas.Icons.Count} 個, {(sim.VirtualMilliseconds - start) / 1000.0:F0} 秒（仮想時間）");
+        // 読んだ名前が本当にそのアイコンの名前か（地図の座標は走査の左上からなので、名前どうしの並びで確かめる）。
+        int distinct = atlas.Icons.Where(icon => icon.Name is not null).Select(icon => icon.Name).Distinct().Count();
+        Console.WriteLine($"  名前の重なり: {atlas.NamedCount - distinct} 個（0 が良い）");
+
+        var named = atlas.Icons.Where(icon => icon.Name is not null).OrderBy(_ => random.Next()).Take(8).ToList();
+        int ok = 0;
+        for (int trial = 0; trial < named.Count; trial++)
+        {
+            MapIcon target = named[trial];
+            // どこか陸の上から始める。
+            (Point2d startRef, _) = reference.Icons[random.Next(reference.Icons.Count)];
+            sim.CursorWorld = (startRef + new Point2d(13, -9)) * scale;
+            start = sim.VirtualMilliseconds;
+            string result;
+            try
+            {
+                new MapNavigator(sim, options, icons, log, labels, learning, cursorTemplate).AlignByAtlasName(atlas, target.Name!, CancellationToken.None);
+                Point2d cursorRef = sim.CursorWorld * (1 / sim.CurrentScale);
+                (Point2d nearest, _) = reference.Icons.OrderBy(icon => MapVision.Distance(icon.Center, cursorRef)).First();
+                bool good = SimulatedLabelReader.IconName(nearest) == target.Name && MapVision.Distance(nearest * scale, sim.CursorWorld) <= options.CursorRingRadius;
+                ok += good ? 1 : 0;
+                result = good ? "OK" : $"NG（別の場所 {SimulatedLabelReader.IconName(nearest)}）";
+            }
+            catch (NavigationException exception)
+            {
+                result = $"NG（{exception.Message}）";
+            }
+
+            Console.WriteLine($"  {trial + 1}. → {target.Name}: {result}, {(sim.VirtualMilliseconds - start) / 1000.0:F1} 秒（仮想時間）");
+        }
+
+        Console.WriteLine(ok == named.Count ? $"結果: OK（{ok}/{named.Count}）" : $"結果: NG（{ok}/{named.Count}）");
+        return ok == named.Count ? 0 : 3;
+    }
+
     private static void PrintSummary(MapReference reference)
     {
         Console.WriteLine($"地図画像 {reference.Width}x{reference.Height}, エリア {reference.Definition.Areas.Count} 個, " +
@@ -273,7 +332,7 @@ internal static class MapReferenceCheck
     /// シミュレーション用の文字の読み取り。左から 2 番目の縮尺（倍率 3 未満）のときだけ、画面に見えている各エリアの名前を
     /// そのエリアの真ん中に一番近い画面の場所に出す（本当のカーソル位置から計算するので、いつも正しい）。
     /// </summary>
-    private sealed class SimulatedLabelReader : IMapLabelReader
+    internal sealed class SimulatedLabelReader : IMapLabelReader
     {
         private readonly MapReference _reference;
         private readonly MapSimulation _sim;

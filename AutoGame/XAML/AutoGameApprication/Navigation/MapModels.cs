@@ -305,6 +305,21 @@ namespace AutoGameApprication.Navigation
 
         public List<MapIcon> Icons { get; set; } = new();
 
+        /// <summary>
+        /// マップを左上の端まで動かしたときの View（地図座標 = 画面座標 + View）。原点合わせに使う。
+        /// 古い地図には無い（null）。
+        /// </summary>
+        public double? CornerViewX { get; set; }
+        public double? CornerViewY { get; set; }
+
+        /// <summary>札の名前を読んだアイコンの数。</summary>
+        public int NamedCount => Icons.Count(icon => !string.IsNullOrWhiteSpace(icon.Name));
+
+        /// <summary>名前が name と同じ（札の読み違いを少し許す）アイコン。無ければ null。</summary>
+        public MapIcon? FindNamed(string name) =>
+            Icons.FirstOrDefault(icon => icon.Name is { Length: > 0 } iconName && MapReference.NormalizeLabel(iconName) == MapReference.NormalizeLabel(name))
+            ?? Icons.FirstOrDefault(icon => icon.Name is { Length: > 0 } iconName && MapReference.NamesMatch(iconName, name));
+
         /// <summary>地図を九等分したブロック番号（1〜9、左上が 1、右下が 9）。</summary>
         public int BlockOf(double x, double y)
         {
@@ -323,7 +338,7 @@ namespace AutoGameApprication.Navigation
             string.Join(" ", Enumerable.Range(1, 9).Select(block => $"{block}:{Icons.Count(icon => icon.Block == block)}"));
 
         public override string ToString() =>
-            $"アイコン {Icons.Count} 個, {Width}x{Height}, {CreatedAt:yyyy/MM/dd HH:mm}";
+            $"アイコン {Icons.Count} 個（名前あり {NamedCount} 個）, {Width}x{Height}, {CreatedAt:yyyy/MM/dd HH:mm}";
     }
 
     /// <summary>地図上のそらをとぶアイコン 1 つ。</summary>
@@ -342,8 +357,11 @@ namespace AutoGameApprication.Navigation
         /// <summary>走査中に何回見えたか。</summary>
         public int Seen { get; set; }
 
+        /// <summary>カーソルを合わせたときの札（名前の吹き出し）の文字。読んでいなければ null。手で直してもよい。</summary>
+        public string? Name { get; set; }
+
         public double DistanceTo(double x, double y) => Math.Sqrt((X - x) * (X - x) + (Y - y) * (Y - y));
 
-        public override string ToString() => $"#{Id} ({X:F0}, {Y:F0}) ブロック{Block} {Kind}";
+        public override string ToString() => $"#{Id} ({X:F0}, {Y:F0}) ブロック{Block} {Kind}{(string.IsNullOrWhiteSpace(Name) ? "" : $" 「{Name}」")}";
     }
 }

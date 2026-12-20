@@ -68,6 +68,16 @@ namespace AutoGameApprication.Navigation
 
         public void FlyTo(MapDestination destination, CancellationToken cancellationToken)
         {
+            if (UsableAtlas() is { } namedAtlas && namedAtlas.FindNamed(destination.Name) is { } namedIcon)
+            {
+                // 地図作成で札の名前を読んだ地図があれば、それを使う（左上を原点にした座標で向かい、札で確かめる）。
+                _log($"「{destination.Name}」へ向かいます（地図の {namedIcon}）。");
+                OpenMapAndZoom(cancellationToken);
+                CreateNavigator().AlignByAtlasName(namedAtlas, destination.Name, cancellationToken);
+                ConfirmFly(destination.Name, cancellationToken);
+                return;
+            }
+
             if (!destination.HasReferencePosition &&
                 MapReference.GetShared(out _) is { } guessReference &&
                 guessReference.GuessPosition(destination.Name) is { } guess)
@@ -116,6 +126,12 @@ namespace AutoGameApprication.Navigation
                 CreateNavigator().AlignToDestination(destination, template, atlas, cancellationToken);
             }
 
+            ConfirmFly(destination.Name, cancellationToken);
+        }
+
+        /// <summary>カーソルを合わせた後、そらをとぶを決定して着くのを待つ。</summary>
+        private void ConfirmFly(string destinationName, CancellationToken cancellationToken)
+        {
             _log("カーソルを合わせました。そらをとぶを決定します。");
             foreach (TimedButton button in Map.ConfirmSequence)
             {
@@ -129,7 +145,7 @@ namespace AutoGameApprication.Navigation
             }
 
             Sleep(Map.ArrivalWaitMilliseconds, cancellationToken);
-            _log($"「{destination.Name}」に着きました。");
+            _log($"「{destinationName}」に着きました。");
         }
 
         /// <summary>
@@ -140,9 +156,36 @@ namespace AutoGameApprication.Navigation
         {
             _log("地図を作ります（マップ全体を動かして、そらをとぶアイコンを記録します）。");
             OpenMapAndZoom(cancellationToken);
-            MapAtlas atlas = CreateNavigator().Scan(zoomSequence, cancellationToken);
+            MapNavigator navigator = CreateNavigator();
+            MapAtlas atlas = navigator.Scan(zoomSequence, cancellationToken);
+            if (WindowsOcrLabelReader.Shared.IsAvailable)
+            {
+                _log("続けて、地図のアイコンに順にカーソルを合わせて札の名前を読みます。");
+                try
+                {
+                    navigator.NameAtlasIcons(atlas, cancellationToken);
+                }
+                catch (NavigationException exception)
+                {
+                    _log($"札の名前を読む途中で止まりました: {exception.Message}（「札の名前を読む」でやり直せます）");
+                }
+            }
+            else
+            {
+                _log("文字認識が使えないので、札の名前は読みません。");
+            }
+
             Press(SwitchButton.B, 100, 800, cancellationToken);
             return atlas;
+        }
+
+        /// <summary>今の地図のアイコンに順にカーソルを合わせ、札の名前を読み直す（名前の無いものだけにもできる）。</summary>
+        public int NameAtlas(MapAtlas atlas, bool onlyMissing, CancellationToken cancellationToken)
+        {
+            OpenMapAndZoom(cancellationToken);
+            int named = CreateNavigator().NameAtlasIcons(atlas, cancellationToken, onlyMissing);
+            Press(SwitchButton.B, 100, 800, cancellationToken);
+            return named;
         }
 
         /// <summary>縮尺そろえが地図を作ったときと同じなら地図を返す。違えば使わない。</summary>
