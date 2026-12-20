@@ -276,49 +276,94 @@ internal sealed class MapSimulation : IMapController, IDisposable
 
     // ---- IMapController ----
 
+    /// <summary>スティックを倒してからマップが動き始めるまでの遅れ（ms、コントローラー → ゲーム → キャプチャ）。</summary>
+    public int InputLagMilliseconds { get; set; }
+
+    /// <summary>スティックを離した後、マップが滑り続ける時間（ms、だんだん遅くなる）。</summary>
+    public int SlideMilliseconds { get; set; }
+
+    /// <summary>1 枚取るのにかかる時間（ms、キャプチャの 1 コマ）。</summary>
+    public int CaptureMilliseconds { get; set; }
+
+    // 入力の履歴（遅れを作るため）。
+    private readonly List<(long Time, byte X, byte Y)> _inputs = new() { (0, 0x80, 0x80) };
+    private byte _effectiveX = 0x80;
+    private byte _effectiveY = 0x80;
+    private Point2d _lastVelocity;
+    private double _slideElapsed = double.MaxValue;
+
     public void SetLeftStick(byte x, byte y)
     {
-        if (x != _stickX || y != _stickY)
-        {
-            _heldMilliseconds = 0;
-        }
-
         _stickX = x;
         _stickY = y;
+        _inputs.Add((VirtualMilliseconds, x, y));
     }
 
-    public void Release()
-    {
-        _stickX = 0x80;
-        _stickY = 0x80;
-        _heldMilliseconds = 0;
-    }
+    public void Release() => SetLeftStick(0x80, 0x80);
+
+    public long NowMilliseconds => VirtualMilliseconds;
 
     public void Wait(int milliseconds, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        VirtualMilliseconds += milliseconds;
-        double vx = (_stickX - 128) / 127.0;
-        double vy = (_stickY - 128) / 127.0;
-        if (vx == 0 && vy == 0)
-        {
-            return;
-        }
+        Advance(milliseconds);
+    }
 
+    private void Advance(int milliseconds)
+    {
         for (int t = 0; t < milliseconds; t += 5)
         {
-            // 倒し始めは少し遅く、だんだん速くなる。速さは毎回少しぶれる。
-            double ramp = Math.Min(1.0, 0.5 + _heldMilliseconds / 600.0);
-            double jitter = 1 + (_random.NextDouble() - 0.5) * 0.06;
-            double step = _speed * ramp * jitter * 5;
-            double x = Math.Clamp(CursorWorld.X + vx * step, 0, _world.Width - 1);
-            double y = Math.Clamp(CursorWorld.Y + vy * step, 0, _world.Height - 1);
+            VirtualMilliseconds += Math.Min(5, milliseconds - t);
+            // 遅れの分だけ前の入力が今効いている。
+            long effectiveTime = VirtualMilliseconds - InputLagMilliseconds;
+            (long _, byte ex, byte ey) = _inputs.LastOrDefault(input => input.Time <= effectiveTime, (0, _effectiveX, _effectiveY));
+            if (ex != _effectiveX || ey != _effectiveY)
+            {
+                _heldMilliseconds = 0;
+                _effectiveX = ex;
+                _effectiveY = ey;
+            }
+
+            double vx = (_effectiveX - 128) / 127.0;
+            double vy = (_effectiveY - 128) / 127.0;
+            Point2d velocity;
+            if (vx != 0 || vy != 0)
+            {
+                // 倒し始めは少し遅く、だんだん速くなる。速さは毎回少しぶれる。
+                double ramp = Math.Min(1.0, 0.5 + _heldMilliseconds / 600.0);
+                double jitter = 1 + (_random.NextDouble() - 0.5) * 0.06;
+                velocity = new Point2d(vx, vy) * (_speed * ramp * jitter);
+                _lastVelocity = velocity;
+                _slideElapsed = 0;
+                _heldMilliseconds += 5;
+            }
+            else if (_slideElapsed < SlideMilliseconds)
+            {
+                // 離した後も少し滑る。
+                velocity = _lastVelocity * (1 - _slideElapsed / SlideMilliseconds);
+                _slideElapsed += 5;
+            }
+            else
+            {
+                continue;
+            }
+
+            double x = Math.Clamp(CursorWorld.X + velocity.X * 5, 0, _world.Width - 1);
+            double y = Math.Clamp(CursorWorld.Y + velocity.Y * 5, 0, _world.Height - 1);
             CursorWorld = new Point2d(x, y);
-            _heldMilliseconds += 5;
+        }
+
+        if (_inputs.Count > 64)
+        {
+            _inputs.RemoveRange(0, _inputs.Count - 32);
         }
     }
 
-    public Mat CaptureFrame(CancellationToken cancellationToken) => Render();
+    public Mat CaptureFrame(CancellationToken cancellationToken)
+    {
+        Advance(CaptureMilliseconds);
+        return Render();
+    }
 
     public void Press(SwitchButton button, int pressMilliseconds, int waitAfterMilliseconds, CancellationToken cancellationToken)
     {

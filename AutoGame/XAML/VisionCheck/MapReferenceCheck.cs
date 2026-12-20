@@ -152,7 +152,13 @@ internal static class MapReferenceCheck
             sim.PlayerIcon = new Mat();
             Cv2.Resize(playerIcon, sim.PlayerIcon, new Size(), 1.25, 1.25);
         }
+        // 実機に近づける: 入力から画面に出るまで 150ms 遅れ、離した後 120ms 滑り、1 枚取るのに 33ms（30fps）。
+        sim.InputLagMilliseconds = 150;
+        sim.SlideMilliseconds = 120;
+        sim.CaptureMilliseconds = 33;
         var labels = new SimulatedLabelReader(reference, sim, options);
+        // 試しの間で覚えたことを使い回す（ファイルには保存しない）。
+        var learning = new MapLearning();
         Console.WriteLine($"シミュレーション: 地図画像を {scale:F2} 倍にしたマップ（仕上げ {finalScale:F2} 倍）, アイコン {reference.Icons.Count} 個, seed={seed}");
 
         var random = new Random(seed);
@@ -168,11 +174,14 @@ internal static class MapReferenceCheck
             (Point2d targetRef, _) = reference.Icons[order[trial < landTrials ? trial * 2 : trial - landTrials]];
             Point2d startRef = trial < landTrials ? reference.Icons[order[trial * 2 + 1]].Center : seaStarts[trial - landTrials];
             string? targetArea = reference.AreaAt(targetRef.X, targetRef.Y);
+            // 地図画像で選んだ位置は少しずれていることがある（近くの別のアイコンと迷う）ので、わざとずらす。
+            double angle = random.NextDouble() * Math.PI * 2;
+            Point2d picked = targetRef + new Point2d(Math.Cos(angle), Math.Sin(angle)) * 9;
             var destination = new MapDestination
             {
-                Name = $"{targetArea}({targetRef.X:F0},{targetRef.Y:F0})",
-                ReferenceX = targetRef.X,
-                ReferenceY = targetRef.Y,
+                Name = SimulatedLabelReader.IconName(targetRef),
+                ReferenceX = picked.X,
+                ReferenceY = picked.Y,
                 Area = targetArea
             };
 
@@ -188,7 +197,7 @@ internal static class MapReferenceCheck
             string result;
             try
             {
-                var navigator = new MapNavigator(sim, options, icons, message => Console.WriteLine($"    {message}"), labels);
+                var navigator = new MapNavigator(sim, options, icons, message => Console.WriteLine(Environment.GetEnvironmentVariable("SIM_TRUTH") == "1" ? $"    {message} [本当: {sim.CursorWorld.X / sim.CurrentScale:F0},{sim.CursorWorld.Y / sim.CurrentScale:F0}]" : $"    {message}"), labels, learning);
                 navigator.AlignToReference(reference, destination, null, CancellationToken.None);
                 double error = MapVision.Distance(sim.CursorWorld, targetRef * sim.CurrentScale);
                 bool good = error <= options.Tolerance + 4;
@@ -197,7 +206,8 @@ internal static class MapReferenceCheck
             }
             catch (NavigationException exception)
             {
-                result = $"NG（{exception.Message}）";
+                Point2d truth = sim.CursorWorld * (1 / sim.CurrentScale);
+                result = $"NG（{exception.Message}）本当のカーソル: 地図画像の ({truth.X:F0}, {truth.Y:F0})";
             }
 
             string startName = reference.IsWater(startRef.X, startRef.Y) ? $"海({startRef.X:F0},{startRef.Y:F0})" : reference.AreaAt(startRef.X, startRef.Y) ?? "?";
@@ -205,6 +215,12 @@ internal static class MapReferenceCheck
                               $"{(sim.VirtualMilliseconds - start) / 1000.0:F1} 秒（仮想時間）");
         }
 
+        foreach ((string key, LearnedMotion motion) in learning.Motion)
+        {
+            Console.WriteLine($"覚えたこと（縮尺 {key}）: 倍率 {motion.Scale:F2}, 速さ {motion.FullMsPerPixel:F2}ms/px, 止まるまで {motion.SettleMilliseconds:F0}ms, {motion.Runs} 回");
+        }
+
+        Console.WriteLine($"札で確かめた地点: {learning.Places.Count} か所");
         Console.WriteLine(ok == trials ? $"結果: OK（{ok}/{trials}）" : $"結果: NG（{ok}/{trials}）");
         return ok == trials ? 0 : 3;
     }
@@ -246,9 +262,29 @@ internal static class MapReferenceCheck
 
         public bool IsAvailable => true;
 
+        /// <summary>シミュレーションでのアイコンの名前（札に出る文字）。</summary>
+        public static string IconName(Point2d onReference) => $"地点{onReference.X:F0}-{onReference.Y:F0}";
+
         public IReadOnlyList<MapLabel> Read(Mat baseBgr, Rect area)
         {
             double scale = _sim.CurrentScale;
+            var cursor0 = new Point2d(_options.CursorX, _options.CursorY);
+            if (area.Bottom <= _options.CursorY && area.Height < 150)
+            {
+                // 札: カーソルがアイコンの上にあれば、その名前がカーソルの上に出る。
+                foreach ((Point2d position, string _) in _sim.Icons)
+                {
+                    if (MapVision.Distance(position, _sim.CursorWorld) <= 10)
+                    {
+                        Point2d onReference = position * (1 / scale);
+                        var reference = _reference.Icons.OrderBy(icon => MapVision.Distance(icon.Center, onReference)).First().Center;
+                        return new[] { new MapLabel(IconName(reference), new Rect((int)cursor0.X - 80, (int)cursor0.Y - 110, 160, 34)) };
+                    }
+                }
+
+                return Array.Empty<MapLabel>();
+            }
+
             if (scale >= 3)
             {
                 return Array.Empty<MapLabel>();

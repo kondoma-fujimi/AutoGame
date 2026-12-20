@@ -82,6 +82,30 @@ namespace AutoGameApprication.Navigation
         /// <summary>スティックを倒した後、マップの動きが止まるまで待つ時間。</summary>
         public int SettleMilliseconds { get; set; } = 250;
 
+        /// <summary>
+        /// true なら、スティックを離した後、決まった時間（SettleMilliseconds）ではなく画面の動きが止まるまで待ってから位置を測る。
+        /// 入力・映像の遅れやマップの滑り込みで、動いている途中の画面を測らないようにする。
+        /// </summary>
+        public bool WaitUntilStill { get; set; } = true;
+
+        /// <summary>続けて取った 2 枚の画面の違い（ぼかした明るさの平均差）がこれ未満なら「止まった」とみなす。</summary>
+        public double StillThreshold { get; set; } = 0.8;
+
+        /// <summary>画面が止まるのを待つ最長の時間。</summary>
+        public int StillMaxMilliseconds { get; set; } = 1500;
+
+        /// <summary>目的地の近くで、札（アイコンの上に出る名前の吹き出し）の名前を確かめるアイコンの数の上限。0 なら確かめない。</summary>
+        public int NameCheckCandidates { get; set; } = 5;
+
+        /// <summary>カーソルをアイコンに合わせてから、札が出るのを待つ時間。</summary>
+        public int PopupWaitMilliseconds { get; set; } = 350;
+
+        /// <summary>札を読む範囲（カーソルからの位置、1280x720 基準）。SV では札はカーソルの上 100px ほどに出る。</summary>
+        public int PopupOffsetX { get; set; } = -260;
+        public int PopupOffsetY { get; set; } = -140;
+        public int PopupWidth { get; set; } = 520;
+        public int PopupHeight { get; set; } = 90;
+
         /// <summary>1 つの候補アイコンへカーソルを合わせる動きを何回まで繰り返すか。</summary>
         public int MaxIterations { get; set; } = 60;
 

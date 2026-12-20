@@ -13,6 +13,9 @@ namespace AutoGameApprication.Navigation
 
         void Wait(int milliseconds, CancellationToken cancellationToken);
 
+        /// <summary>今の時刻（ms、待ち時間を測るためだけに使う。確認ツールでは仮想時間）。</summary>
+        long NowMilliseconds { get; }
+
         /// <summary>新しい画面を 1 枚取る（呼び出し側で Dispose する）。</summary>
         Mat CaptureFrame(CancellationToken cancellationToken);
 
@@ -63,10 +66,20 @@ namespace AutoGameApprication.Navigation
         private readonly IMapLabelReader? _labels;
         private readonly HashSet<string> _confirmedLabels = new();
 
+        // 覚えたこと（確かめた地点・スティックの速さ・画面が止まるまでの時間・倍率）。無ければ覚えない。
+        private readonly MapLearning? _learning;
+
+        // スティックを離してから画面が止まるまでの時間（ms）。測るたびになじませる。0 はまだ測っていない。
+        private double _settleMilliseconds;
+        private int _settleSamples;
+        private bool _stillWarned;
+
         public MapNavigator(
-            IMapController io, MapNavigationOptions options, IReadOnlyList<MapIconTemplate> icons, Action<string> log, IMapLabelReader? labels = null)
+            IMapController io, MapNavigationOptions options, IReadOnlyList<MapIconTemplate> icons, Action<string> log,
+            IMapLabelReader? labels = null, MapLearning? learning = null)
         {
             _labels = labels is { IsAvailable: true } ? labels : null;
+            _learning = learning;
             _io = io;
             _options = options;
             _icons = icons;
@@ -443,7 +456,7 @@ namespace AutoGameApprication.Navigation
         /// 地図座標 target のアイコンへカーソルを合わせる。アイコンが見えている間はその位置を正として追いかけ、
         /// カーソルの下に隠れたら動いた量から位置を見積もる。合えば true、予定の場所にアイコンが無ければ false。
         /// </summary>
-        private bool MoveCursorTo(Point2d target, ref Frame current, CancellationToken cancellationToken)
+        private bool MoveCursorTo(Point2d target, ref Frame current, CancellationToken cancellationToken, bool allowRetarget = true)
         {
             double bestDistance = double.MaxValue;
             int sinceImproved = 0;
@@ -492,6 +505,12 @@ namespace AutoGameApprication.Navigation
 
                 Point2d delta = actual - Cursor;
                 double distance = Math.Sqrt(delta.X * delta.X + delta.Y * delta.Y);
+                if (distance <= _options.Tolerance && seen is null && !allowRetarget)
+                {
+                    // 見積もりの場所に着いた。アイコンがカーソルに隠れていることもあるので、札で確かめてもらう。
+                    return true;
+                }
+
                 if (distance <= _options.Tolerance && seen is null && !IconUnderCursor(current))
                 {
                     // 動いた量からの見積もりでは着いたが、カーソルの下にアイコンが無い（地図の位置がずれている）。
@@ -587,9 +606,16 @@ namespace AutoGameApprication.Navigation
             double best = 0;
             for (int i = 0; i < 3; i++)
             {
-                _io.Wait(i == 0 ? _options.SettleMilliseconds : 150, cancellationToken);
-                current.Dispose();
-                current = Frame.Capture(_io, cancellationToken);
+                if (i == 0)
+                {
+                    ReplaceWithStill(ref current, cancellationToken);
+                }
+                else
+                {
+                    _io.Wait(150, cancellationToken);
+                    current.Dispose();
+                    current = Frame.Capture(_io, cancellationToken);
+                }
                 (Point2d center, double score) = NavigationImages.FindTemplate(current.Gray, template, _options.CursorHoleSize, _options.LabelMaskHeight, area);
                 if (MapVision.Distance(center, Cursor) > _options.Tolerance + 12)
                 {
@@ -628,18 +654,45 @@ namespace AutoGameApprication.Navigation
             }
 
             var targetOnReference = new Point2d(destination.ReferenceX!.Value, destination.ReferenceY!.Value);
+            if (_learning is not null && _learning.TryGetPlace(destination.Name, out Point2d learnedPlace) &&
+                MapVision.Distance(learnedPlace, targetOnReference) <= 80)
+            {
+                _log($"「{destination.Name}」は前に札の名前で確かめた位置 ({learnedPlace.X:F0}, {learnedPlace.Y:F0}) を使います。");
+                targetOnReference = learnedPlace;
+            }
+
             string? targetArea = destination.Area ?? reference.AreaAt(targetOnReference.X, targetOnReference.Y);
             Frame current = Frame.Capture(_io, cancellationToken);
+            double configuredScale = _options.ReferenceScale > 0 ? _options.ReferenceScale : 4.4;
+            LearnedMotion? learnedMotion = _learning?.FindMotion(configuredScale);
             try
             {
                 _reference = reference;
-                _referenceScale = _options.ReferenceScale > 0 ? _options.ReferenceScale : 4.4;
+                _referenceScale = learnedMotion?.Scale > 0 ? learnedMotion.Scale : configuredScale;
+                if (learnedMotion is not null)
+                {
+                    if (learnedMotion.FullMsPerPixel > 0)
+                    {
+                        _fullMsPerPixel = learnedMotion.FullMsPerPixel;
+                        _fullCalibrated = true;
+                    }
+
+                    if (learnedMotion.HalfMsPerPixel > 0)
+                    {
+                        _halfMsPerPixel = learnedMotion.HalfMsPerPixel;
+                        _halfCalibrated = true;
+                    }
+
+                    _settleMilliseconds = learnedMotion.SettleMilliseconds;
+                    _log($"前回までに覚えたことを使います: 倍率 {_referenceScale:F2}, スティックの速さ {_fullMsPerPixel:F2}ms/px, " +
+                         $"画面が止まるまで 約 {_settleMilliseconds:F0}ms（{learnedMotion.Runs} 回分）。");
+                }
                 _confirmedLabels.Clear();
                 MapReferenceMatch match = default;
                 if (_options.ReferenceFindPlayer && FindPlayerOnOverview(ref current, cancellationToken) is Point2d player)
                 {
                     // 全体図で見つけた現在地の周りだけで、今の画面を地図画像から探す（似た場所との取り違えが無い）。
-                    match = reference.Locate(current.Bgr, _options, player, 60);
+                    match = reference.Locate(current.Bgr, _options, player, 60, baseScaleOverride: _referenceScale);
                     if (match.Score < _options.ReferenceLocateThreshold)
                     {
                         // 海の近くなど模様の少ない所。全体図のアイコンの位置をそのまま使う（地図画像で数 px のずれ）。
@@ -651,7 +704,7 @@ namespace AutoGameApprication.Navigation
                 bool searchedWhole = false;
                 if (match.Score <= 0)
                 {
-                    match = reference.Locate(current.Bgr, _options);
+                    match = reference.Locate(current.Bgr, _options, baseScaleOverride: _referenceScale);
                     searchedWhole = true;
                 }
 
@@ -676,6 +729,7 @@ namespace AutoGameApprication.Navigation
                 }
 
                 _referenceScale = match.Scale;
+                double travelScale = match.Score >= 0.75 && (!searchedWhole || match.Margin >= _options.ReferenceMarginThreshold * 2) ? match.Scale : 0;
                 _view = match.Cursor * match.Scale - Cursor;
                 string? here = reference.AreaAt(match.Cursor.X, match.Cursor.Y);
                 Point2d toTarget = targetOnReference - match.Cursor;
@@ -708,7 +762,26 @@ namespace AutoGameApprication.Navigation
                     TravelNear(target, targetArea, targetArea, ref current, cancellationToken);
                 }
 
+                RememberMotion(configuredScale, travelScale);
                 _log("目的地が画面に入りました。そらをとぶアイコンにカーソルを合わせます。");
+                bool? named = ConfirmByName(destination.Name, targetOnReference, ref current, cancellationToken);
+                if (named == false)
+                {
+                    throw new NavigationException(
+                        $"目的地の周りのアイコンの札を順に読みましたが、「{destination.Name}」がありませんでした。" +
+                        "目的地の名前がゲームの札の文字と同じか、地図画像で選んだ場所が合っているか確かめてください。");
+                }
+
+                if (named == true)
+                {
+                    if (template is not null && !template.Empty())
+                    {
+                        _log("札の名前で確かめたので、登録した画像との照合はしません。");
+                    }
+
+                    return 1.0;
+                }
+
                 if (!MoveCursorTo(target, ref current, cancellationToken))
                 {
                     throw new NavigationException(
@@ -736,7 +809,196 @@ namespace AutoGameApprication.Navigation
             {
                 current.Dispose();
                 _reference = null;
+                _learning?.Save();
             }
+        }
+
+        /// <summary>倍率を覚える。設定値から 8% より離れた値にはしない。</summary>
+        private static double LearnScale(double previous, double observed, double configured) =>
+            Math.Clamp(MapLearning.Blend(previous, observed, 0.2), configured * 0.92, configured * 1.08);
+
+        /// <summary>この縮尺で分かった倍率・スティックの速さ・画面が止まるまでの時間を覚える。</summary>
+        private void RememberMotion(double configuredScale, double travelScale)
+        {
+            if (_learning is null)
+            {
+                return;
+            }
+
+            LearnedMotion motion = _learning.GetMotion(configuredScale);
+            if (travelScale > 0)
+            {
+                motion.Scale = LearnScale(motion.Scale, travelScale, configuredScale);
+            }
+            if (_fullCalibrated)
+            {
+                motion.FullMsPerPixel = MapLearning.Blend(motion.FullMsPerPixel, _fullMsPerPixel);
+            }
+
+            if (_halfCalibrated)
+            {
+                motion.HalfMsPerPixel = MapLearning.Blend(motion.HalfMsPerPixel, _halfMsPerPixel);
+            }
+
+            if (_settleSamples > 0)
+            {
+                motion.SettleMilliseconds = MapLearning.Blend(motion.SettleMilliseconds, _settleMilliseconds);
+            }
+
+            motion.Runs++;
+        }
+
+        /// <summary>
+        /// 目的地の周りに見えるアイコンへ、目的地に近い順にカーソルを合わせ、上に出る札（名前の吹き出し）を読んで、
+        /// 目的地の名前と同じアイコンを探す。読んだ名前と位置は覚えておき、次から使う。
+        /// 戻り値: true = 名前が一致するアイコンに合わせた、false = どれも違った、null = 札を読めない（文字認識が無いなど）。
+        /// </summary>
+        private bool? ConfirmByName(string destinationName, Point2d targetOnReference, ref Frame current, CancellationToken cancellationToken)
+        {
+            if (_labels is null || _reference is null || _options.NameCheckCandidates <= 0)
+            {
+                return null;
+            }
+
+            ReplaceWithStill(ref current, cancellationToken);
+            Point2d target = targetOnReference * _referenceScale;
+            Rect area = ShiftArea;
+            double reach = Math.Min(area.Width, area.Height) * 0.5;
+            // カーソルの近くのアイコンも候補にする（いつもの Detect はカーソルの絵との取り違えを避けて外している）。
+            List<Point2d> candidates = MapVision.DetectIcons(current.Bgr, _icons, ShiftArea, _options.IconMatchThreshold, _options.IconScales)
+                .Select(icon => icon.Center + _view)
+                .Where(onMap => MapVision.Distance(onMap, target) <= reach)
+                .OrderBy(onMap => MapVision.Distance(onMap, target))
+                .Take(_options.NameCheckCandidates)
+                .ToList();
+            if (!candidates.Any(onMap => MapVision.Distance(onMap, target) <= SnapRadius))
+            {
+                // 目的地の場所のアイコンが見えない（カーソルに隠れているなど）ときは、目的地の場所から確かめる。
+                candidates.Insert(0, target);
+            }
+
+            // 地図画像のアイコンの位置も候補にする（画面で見つけにくいアイコンもある）。
+            foreach ((Point2d center, string _) in _reference.Icons)
+            {
+                Point2d onMap = center * _referenceScale;
+                if (MapVision.Distance(onMap, target) <= reach && !candidates.Any(known => MapVision.Distance(known, onMap) <= SnapRadius))
+                {
+                    candidates.Add(onMap);
+                }
+            }
+
+            candidates = candidates.OrderBy(onMap => MapVision.Distance(onMap, target)).Take(_options.NameCheckCandidates).ToList();
+            _log($"目的地の周りのアイコン {candidates.Count} 個に近い順でカーソルを合わせ、札の名前を確かめます。");
+            int tried = 0;
+            int unread = 0;
+            var seen = new List<Point2d>();
+            // 今カーソルがアイコンの上にあれば（アイコンがカーソルに隠れていても）札が出ているので、まずそれを読む。
+            candidates.Insert(0, Cursor + _view);
+            for (int index = 0; index < candidates.Count; index++)
+            {
+                Point2d candidate = candidates[index];
+                if (seen.Any(done => MapVision.Distance(done, candidate) <= SnapRadius))
+                {
+                    continue;
+                }
+
+                if (index > 0 && !MoveCursorTo(candidate, ref current, cancellationToken, allowRetarget: false))
+                {
+                    continue;
+                }
+
+                Point2d onMap = Cursor + _view;
+                Point2d onReference = onMap * (1 / _referenceScale);
+                string? name = ReadPopup(ref current, cancellationToken);
+                if (index > 0 || name is not null)
+                {
+                    seen.Add(onMap);
+                    seen.Add(candidate);
+                }
+
+                // カーソルが動いたので、さっきまでカーソルに隠れていたアイコンが見えることがある。候補に足す。
+                foreach (DetectedIcon icon in MapVision.DetectIcons(current.Bgr, _icons, ShiftArea, _options.IconMatchThreshold, _options.IconScales))
+                {
+                    Point2d found = icon.Center + _view;
+                    if (MapVision.Distance(found, target) <= reach &&
+                        !candidates.Any(known => MapVision.Distance(known, found) <= SnapRadius) &&
+                        !seen.Any(done => MapVision.Distance(done, found) <= SnapRadius) &&
+                        candidates.Count < _options.NameCheckCandidates + 4)
+                    {
+                        // 目的地に近い順を保つ。
+                        int insertAt = candidates.FindIndex(index + 1, known => MapVision.Distance(known, target) > MapVision.Distance(found, target));
+                        candidates.Insert(insertAt < 0 ? candidates.Count : insertAt, found);
+                    }
+                }
+
+                if (name is null)
+                {
+                    if (index > 0)
+                    {
+                        tried++;
+                        unread++;
+                        _log("札が出ていないか、文字を読めませんでした。");
+                    }
+
+                    continue;
+                }
+
+                tried++;
+
+                _learning?.RememberPlace(name, onReference);
+                if (MapReference.NamesMatch(name, destinationName))
+                {
+                    _log($"札は「{name}」です。目的地「{destinationName}」に合いました（地図画像の {onReference.X:F0}, {onReference.Y:F0}）。");
+                    _learning?.RememberPlace(destinationName, onReference);
+                    return true;
+                }
+
+                _log($"札は「{name}」でした。次のアイコンを確かめます。");
+            }
+
+            if (tried == 0 || unread == tried)
+            {
+                _log("札の名前を確かめられなかったので、地図画像の位置で合わせます。");
+                return null;
+            }
+
+            return false;
+        }
+
+        /// <summary>カーソルの上に出る札を読む。少し待ってから読み、読めなければ null。</summary>
+        private string? ReadPopup(ref Frame current, CancellationToken cancellationToken)
+        {
+            var popup = new Rect(_options.CursorX + _options.PopupOffsetX, _options.CursorY + _options.PopupOffsetY, _options.PopupWidth, _options.PopupHeight)
+                .Intersect(new Rect(0, 0, NavigationImages.BaseWidth, NavigationImages.BaseHeight));
+            var expectedCenter = new Point2d(_options.CursorX, _options.CursorY + _options.PopupOffsetY + _options.PopupHeight / 2.0);
+            for (int attempt = 0; attempt < 2; attempt++)
+            {
+                _io.Wait(attempt == 0 ? _options.PopupWaitMilliseconds : 250, cancellationToken);
+                current.Dispose();
+                current = Frame.Capture(_io, cancellationToken);
+                IReadOnlyList<MapLabel> labels;
+                try
+                {
+                    labels = _labels!.Read(current.Bgr, popup);
+                }
+                catch (Exception exception) when (exception is not OperationCanceledException)
+                {
+                    _log($"札を読めませんでした: {exception.Message}");
+                    return null;
+                }
+
+                MapLabel? best = labels
+                    .Where(label => MapReference.NormalizeLabel(label.Text).Length >= 2)
+                    .OrderBy(label => MapVision.Distance(label.Center, expectedCenter))
+                    .Cast<MapLabel?>()
+                    .FirstOrDefault();
+                if (best is MapLabel found)
+                {
+                    return found.Text.Trim();
+                }
+            }
+
+            return null;
         }
 
         /// <summary>
@@ -783,7 +1045,8 @@ namespace AutoGameApprication.Navigation
                 }
                 else if (++sinceImproved >= 6)
                 {
-                    if (lost > 0 || _reference!.IsWater(CursorOnReference.X, CursorOnReference.Y))
+                    // 近づかない: 海の上・位置の見積もりのずれなど。位置を確かめ直してルートを作り直す（3 回まで）。
+                    if (recoveries < 3)
                     {
                         route = RecoverToLand(lastGood, targetOnReference, ref recoveries, ref current, cancellationToken);
                         lost = 0;
@@ -866,13 +1129,24 @@ namespace AutoGameApprication.Navigation
         {
             if (++recoveries > 3)
             {
-                throw new NavigationException("海の上で位置が分からなくなり、陸へ 3 回戻っても位置を確かめられませんでした。");
+                throw new NavigationException("位置が分からなくなり、3 回確かめ直しても目的地へ近づけませんでした（海の上・マップの端など）。");
             }
 
             Point2d estimate = CursorOnReference;
-            Point2d land = lastGood ?? _reference!.NearestLand(estimate);
-            _log($"海の上などで位置が分からなくなりました（見積もり 地図画像の {estimate.X:F0}, {estimate.Y:F0}）。" +
-                 $"陸の ({land.X:F0}, {land.Y:F0}) へ戻ります。");
+            Point2d land;
+            if (!_reference!.IsWater(estimate.X, estimate.Y))
+            {
+                // 見積もりでは陸の上: その場で位置を確かめ直す。
+                land = estimate;
+                _log($"位置が怪しくなりました（見積もり 地図画像の {estimate.X:F0}, {estimate.Y:F0}）。その場で位置を確かめ直します。");
+            }
+            else
+            {
+                land = lastGood ?? _reference.NearestLand(estimate);
+                _log($"海の上で位置が分からなくなりました（見積もり 地図画像の {estimate.X:F0}, {estimate.Y:F0}）。" +
+                     $"陸の ({land.X:F0}, {land.Y:F0}) へ戻ります。");
+            }
+
             bool found = false;
             for (int i = 0; i < 10 && !found; i++)
             {
@@ -921,7 +1195,7 @@ namespace AutoGameApprication.Navigation
         {
             List<DetectedIcon> visible = MapVision.DetectIcons(current.Bgr, _icons, ShiftArea, _options.IconMatchThreshold, _options.IconScales);
             return _reference!.LocateByIcons(
-                visible, Cursor, _referenceScale, near is null ? _options.ReferenceScaleTolerance : 0.02, near, radius, near is null ? 3 : 2);
+                visible, Cursor, _referenceScale, near is null ? _options.ReferenceScaleTolerance : 0.02, near, radius, 3);
         }
 
         /// <summary>
@@ -972,8 +1246,7 @@ namespace AutoGameApprication.Navigation
                     _io.Press(button.Button, button.PressMilliseconds, button.WaitAfterMilliseconds, cancellationToken);
                 }
 
-                current.Dispose();
-                current = Frame.Capture(_io, cancellationToken);
+                ReplaceWithStill(ref current, cancellationToken);
             }
 
             return found;
@@ -992,10 +1265,31 @@ namespace AutoGameApprication.Navigation
                 _io.Press(button.Button, button.PressMilliseconds, button.WaitAfterMilliseconds, cancellationToken);
             }
 
-            current.Dispose();
-            current = Frame.Capture(_io, cancellationToken);
+            ReplaceWithStill(ref current, cancellationToken);
+            double finalScale = _learning?.FindMotion(_options.ReferenceFinalScale)?.Scale is > 0 and var learnedFinal
+                ? learnedFinal
+                : _options.ReferenceFinalScale;
             MapReferenceMatch match = _reference!.Locate(
-                current.Bgr, _options, cursorOnReference, 60, baseScaleOverride: _options.ReferenceFinalScale);
+                current.Bgr, _options, cursorOnReference, 60, baseScaleOverride: finalScale);
+            if (match.Score < _options.ReferenceLocateThreshold)
+            {
+                // 模様で合わなければ、もう少し広く探し、それでも駄目ならアイコンの並びで探す。
+                MapReferenceMatch wider = _reference.Locate(current.Bgr, _options, cursorOnReference, 120, baseScaleOverride: finalScale);
+                if (wider.Score >= _options.ReferenceLocateThreshold)
+                {
+                    match = wider;
+                }
+                else
+                {
+                    _referenceScale = finalScale;
+                    if (LocateByVisibleIcons(current, cursorOnReference, 120) is { } byIcons)
+                    {
+                        _log($"拡大後は画面のアイコンの並びで位置が分かりました（重なった割合 {byIcons.Score:F2}）。");
+                        match = byIcons with { Score = Math.Max(byIcons.Score, _options.ReferenceLocateThreshold) };
+                    }
+                }
+            }
+
             if (match.Score < _options.ReferenceLocateThreshold)
             {
                 throw new NavigationException(
@@ -1003,6 +1297,13 @@ namespace AutoGameApprication.Navigation
             }
 
             _referenceScale = match.Scale;
+            if (_learning is not null && match.Score >= 0.8)
+            {
+                // はっきり合ったときだけ倍率を覚える（あいまいな結果で覚えた倍率がずれていかないように）。
+                LearnedMotion final = _learning.GetMotion(_options.ReferenceFinalScale);
+                final.Scale = LearnScale(final.Scale, match.Scale, _options.ReferenceFinalScale);
+            }
+
             _view = match.Cursor * match.Scale - Cursor;
             _log($"拡大しました。カーソルは地図画像の ({match.Cursor.X:F0}, {match.Cursor.Y:F0}) です（一致度 {match.Score:F2}, 倍率 {match.Scale:F2}）。");
         }
@@ -1050,15 +1351,30 @@ namespace AutoGameApprication.Navigation
                     continue;
                 }
 
+                Point2d estimate = CursorOnReference;
+                if (RelocalizeOnReference(current, 40, out _))
+                {
+                    // 模様（またはアイコンの並び）では今の見積もりの近くで合うので、文字の場所の見積もりのほうを疑う。
+                    continue;
+                }
+
                 _log($"画面の「{MapReference.NormalizeLabel(label.Text)}」（{area}）の文字の場所が、今の位置から見積もった場所と合いません。" +
                      $"{area} の周りで地図画像と合わせ直します。");
-                if (LocateByLabels(current, area) is { } fixedMatch)
+                MapReferenceMatch? relabeled = LocateByLabels(current, area);
+                if (relabeled is { } far && MapVision.Distance(far.Cursor, estimate) > 150)
+                {
+                    _log($"合わせ直した場所 ({far.Cursor.X:F0}, {far.Cursor.Y:F0}) が今の見積もりから離れすぎているので使いません。");
+                    relabeled = null;
+                }
+
+                if (relabeled is { } fixedMatch)
                 {
                     _view = fixedMatch.Cursor * _referenceScale - Cursor;
                     _log($"位置を直しました: 地図画像の ({fixedMatch.Cursor.X:F0}, {fixedMatch.Cursor.Y:F0})・{_reference.AreaAt(fixedMatch.Cursor.X, fixedMatch.Cursor.Y) ?? "エリア不明"}（一致度 {fixedMatch.Score:F2}）。");
                 }
                 else
                 {
+                    _view = estimate * _referenceScale - Cursor;
                     _log("合わせ直せなかったので、今の見積もりのまま進みます。");
                 }
 
@@ -1370,9 +1686,8 @@ namespace AutoGameApprication.Navigation
                 _io.Release();
             }
 
-            _io.Wait(_options.SettleMilliseconds, cancellationToken);
             double expected = duration / msPerPixel;
-            Frame next = Frame.Capture(_io, cancellationToken);
+            Frame next = CaptureWhenStill(current, true, cancellationToken);
             Point2d moved = MeasureViewChange(current, next, direction * expected, calibrated);
             current.Dispose();
             current = next;
@@ -1401,6 +1716,82 @@ namespace AutoGameApprication.Navigation
             }
 
             return moved;
+        }
+
+        /// <summary>
+        /// スティックやボタンの後、画面の動きが止まってから 1 枚取る。
+        /// コントローラーの入力から画面（キャプチャ）に出るまでには遅れがあり、マップは離した後も少し滑るので、
+        /// 決まった時間だけ待つと動いている途中の画面で位置を測ってしまう（判定のブレ）。
+        /// expectMotion: 動いたはずのとき true。まだ動き始めていなければ、遅れの分だけ待つ。
+        /// </summary>
+        private Frame CaptureWhenStill(Frame before, bool expectMotion, CancellationToken cancellationToken)
+        {
+            if (!_options.WaitUntilStill)
+            {
+                _io.Wait(_options.SettleMilliseconds, cancellationToken);
+                return Frame.Capture(_io, cancellationToken);
+            }
+
+            Rect area = ShiftArea;
+            Rect exclude = CursorExclude;
+            long start = _io.NowMilliseconds;
+            int max = Math.Max(200, _options.StillMaxMilliseconds);
+            // まだ動き始めない（入力の遅れ）とき、ここまでは待つ。測った止まるまでの時間があればそれを目安にする。
+            double lagLimit = _settleMilliseconds > 0 ? Math.Min(max, _settleMilliseconds * 1.2 + 60) : Math.Min(max, 450);
+            _io.Wait(Math.Min(_options.SettleMilliseconds, 60), cancellationToken);
+            Frame previous = Frame.Capture(_io, cancellationToken);
+            bool moved = !expectMotion || MeanDifference(before.Gray, previous.Gray, area, exclude) >= _options.StillThreshold;
+            int still = 0;
+            long elapsed = _io.NowMilliseconds - start;
+            while (elapsed < max)
+            {
+                _io.Wait(30, cancellationToken);
+                Frame next = Frame.Capture(_io, cancellationToken);
+                double change = MeanDifference(previous.Gray, next.Gray, area, exclude);
+                if (!moved && MeanDifference(before.Gray, next.Gray, area, exclude) >= _options.StillThreshold)
+                {
+                    moved = true;
+                }
+
+                previous.Dispose();
+                previous = next;
+                elapsed = _io.NowMilliseconds - start;
+                if (change < _options.StillThreshold && (moved || elapsed >= lagLimit))
+                {
+                    if (++still >= 2)
+                    {
+                        break;
+                    }
+                }
+                else
+                {
+                    still = 0;
+                }
+            }
+
+            if (elapsed >= max && !_stillWarned)
+            {
+                _stillWarned = true;
+                _log($"画面が {max}ms たっても止まりませんでした。StillThreshold（今は {_options.StillThreshold:F1}）を少し上げると早く進みます。");
+            }
+            else if (expectMotion && moved)
+            {
+                _settleMilliseconds = MapLearning.Blend(_settleMilliseconds, elapsed, _settleSamples < 3 ? 0.5 : 0.2);
+                if (++_settleSamples == 3)
+                {
+                    _log($"スティックを離してから画面が止まるまで 約 {_settleMilliseconds:F0}ms です（入力・映像の遅れとマップの滑り込み）。");
+                }
+            }
+
+            return previous;
+        }
+
+        /// <summary>今の画面を、動きが止まった後の画面に取り替える（ボタンを押した後など）。</summary>
+        private void ReplaceWithStill(ref Frame current, CancellationToken cancellationToken)
+        {
+            Frame next = CaptureWhenStill(current, false, cancellationToken);
+            current.Dispose();
+            current = next;
         }
 
         /// <summary>

@@ -164,10 +164,13 @@ namespace AutoGameApprication.Navigation
             return atlas;
         }
 
+        private MapLearning? _learning;
+
         private MapNavigator CreateNavigator()
         {
             _iconTemplates ??= MapIconTemplate.LoadDefault();
-            return new MapNavigator(new ControllerAdapter(this), Map, _iconTemplates, _log, WindowsOcrLabelReader.Shared);
+            _learning ??= MapLearning.Load(MapLearning.DefaultPath);
+            return new MapNavigator(new ControllerAdapter(this), Map, _iconTemplates, _log, WindowsOcrLabelReader.Shared, _learning);
         }
 
         private void OpenMapAndZoom(CancellationToken cancellationToken)
@@ -194,6 +197,8 @@ namespace AutoGameApprication.Navigation
             public void Release() => _runner._controller.ReleaseAutomaticInputs();
 
             public void Wait(int milliseconds, CancellationToken cancellationToken) => Sleep(milliseconds, cancellationToken);
+
+            public long NowMilliseconds => Environment.TickCount64;
 
             public Mat CaptureFrame(CancellationToken cancellationToken) => _runner.WaitFrame(cancellationToken);
 
