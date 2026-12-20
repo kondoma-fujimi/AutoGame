@@ -169,6 +169,19 @@ internal static class MapReferenceCheck
         // 試しの間で覚えたことを使い回す（ファイルには保存しない）。
         var learning = new MapLearning();
         using MapCursorTemplate? cursorTemplate = MapCursorTemplate.LoadFrom(Path.Combine(templatesDirectory, MapIconTemplate.DirectoryName));
+        if (cursorTemplate is not null)
+        {
+            // 実機のカーソル（1.3 倍くらい）を描く。全体図では外側の色の弧なし。
+            sim.CursorIcon = new Mat();
+            sim.CursorMask = new Mat();
+            sim.CursorInnerMask = new Mat();
+            Cv2.Resize(cursorTemplate.Image, sim.CursorIcon, new Size(), 1.3, 1.3, InterpolationFlags.Linear);
+            Cv2.Resize(cursorTemplate.Mask, sim.CursorMask, new Size(), 1.3, 1.3, InterpolationFlags.Nearest);
+            using var keep = new Mat(sim.CursorMask.Size(), MatType.CV_8UC1, Scalar.All(0));
+            Cv2.Circle(keep, new Point(sim.CursorMask.Width / 2, (int)(sim.CursorMask.Height * 0.52)), sim.CursorMask.Width / 3, Scalar.All(255), -1);
+            Cv2.BitwiseAnd(sim.CursorMask, keep, sim.CursorInnerMask);
+        }
+
         Console.WriteLine($"シミュレーション: 地図画像を {scale:F2} 倍にしたマップ（仕上げ {finalScale:F2} 倍）, アイコン {reference.Icons.Count} 個, seed={seed}");
 
         var random = new Random(seed);

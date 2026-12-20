@@ -107,11 +107,25 @@ namespace AutoGameApprication.Navigation
         private readonly Mat _image;
         private readonly Mat _mask;
 
+        // 輪と顔だけの見本（外側の色の弧を除く）。全体図ではカーソルに色の弧が無い。
+        private readonly Mat _innerMask;
+
         private MapCursorTemplate(Mat image, Mat mask)
         {
             _image = image;
             _mask = mask;
+            _innerMask = mask.Clone();
+            // 輪の中心（見本の幅の半分、高さの 52%）から見本の幅の 1/3 より外を除く。
+            var center = new Point(image.Width / 2, (int)(image.Height * 0.52));
+            int radius = image.Width / 3;
+            using var keep = new Mat(mask.Size(), MatType.CV_8UC1, Scalar.All(0));
+            Cv2.Circle(keep, center, radius, Scalar.All(255), -1);
+            Cv2.BitwiseAnd(_innerMask, keep, _innerMask);
         }
+
+        /// <summary>見本の画像（確認ツールでカーソルを描くのに使う）。</summary>
+        public Mat Image => _image;
+        public Mat Mask => _mask;
 
         /// <summary>見本を何倍にして探すか。cursol.png は 1280x720 より小さい画面から切り出したので 1.3 倍くらいで合う。</summary>
         public double[] Scales { get; set; } = { 1.0, 1.1, 1.2, 1.25, 1.3, 1.35, 1.4, 1.5 };
@@ -189,7 +203,7 @@ namespace AutoGameApprication.Navigation
         /// <summary>
         /// baseBgr（1280x720）の area の中でカーソルを探す。見つからなければ null。
         /// </summary>
-        public (Point2d Center, double Score)? Find(Mat baseBgr, Rect area, double threshold = 0.6)
+        public (Point2d Center, double Score)? Find(Mat baseBgr, Rect area, double threshold = 0.6, bool innerOnly = false)
         {
             area = area.Intersect(new Rect(0, 0, baseBgr.Width, baseBgr.Height));
             IEnumerable<double> scales = BestScale is double known
@@ -198,11 +212,12 @@ namespace AutoGameApprication.Navigation
             (Point2d Center, double Score, double Scale) best = (default, 0, 0);
             using var region = new Mat(baseBgr, area);
             foreach (double scale in scales)
+            foreach (Mat baseMask in innerOnly ? new[] { _innerMask } : new[] { _mask, _innerMask })
             {
                 using var image = new Mat();
                 using var mask = new Mat();
                 Cv2.Resize(_image, image, new Size(), scale, scale, InterpolationFlags.Linear);
-                Cv2.Resize(_mask, mask, new Size(), scale, scale, InterpolationFlags.Nearest);
+                Cv2.Resize(baseMask, mask, new Size(), scale, scale, InterpolationFlags.Nearest);
                 if (image.Width >= region.Width || image.Height >= region.Height)
                 {
                     continue;
@@ -231,6 +246,7 @@ namespace AutoGameApprication.Navigation
         {
             _image.Dispose();
             _mask.Dispose();
+            _innerMask.Dispose();
         }
     }
 

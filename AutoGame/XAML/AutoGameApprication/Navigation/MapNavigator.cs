@@ -66,6 +66,9 @@ namespace AutoGameApprication.Navigation
         private readonly IMapLabelReader? _labels;
         private readonly HashSet<string> _confirmedLabels = new();
 
+        // 仕上げの縮尺（ReferenceFinalZoom の後）にいるか。
+        private bool _atFinalZoom;
+
         // カーソルの見本（MapIcons/cursol.png）。あれば画面でカーソルの本当の位置を探す。
         private readonly MapCursorTemplate? _cursorTemplate;
 
@@ -163,6 +166,11 @@ namespace AutoGameApprication.Navigation
 
                 Point2d aim = prefer is Point2d wanted ? wanted : cursor;
                 DetectedIcon icon = near.OrderBy(found => MapVision.Distance(found.Center, aim)).First();
+                if (prefer is not null && MapVision.Distance(icon.Center, aim) > SnapRadius + 8)
+                {
+                    // 狙った場所のアイコンは見えない（カーソルに隠れているなど）。別のアイコンへは動かさない。
+                    return false;
+                }
                 Point2d delta = icon.Center - cursor;
                 double distance = Math.Sqrt(delta.X * delta.X + delta.Y * delta.Y);
                 // ゲームではアイコンがカーソルの輪の中に入れば選べる。輪の中心近くまで寄せる。
@@ -753,6 +761,7 @@ namespace AutoGameApprication.Navigation
 
             string? targetArea = destination.Area ?? reference.AreaAt(targetOnReference.X, targetOnReference.Y);
             Frame current = Frame.Capture(_io, cancellationToken);
+            _atFinalZoom = false;
             CalibrateCursor(current);
             double configuredScale = _options.ReferenceScale > 0 ? _options.ReferenceScale : 4.4;
             LearnedMotion? learnedMotion = _learning?.FindMotion(configuredScale);
@@ -1211,8 +1220,11 @@ namespace AutoGameApprication.Navigation
         /// <summary>今の位置から目的地までの、なるべく陸を通るルートを作り、通るエリアと最初の方角をログに出す。</summary>
         private List<Point2d> PlanRoute(Point2d targetOnReference)
         {
-            Point2d from = CursorOnReference;
-            List<Point2d> route = _reference!.PlanRoute(from, targetOnReference);
+            // 地図の外（海の外側）にいるときは、地図の端からのルートにする。
+            Point2d from = new(
+                Math.Clamp(CursorOnReference.X, 0, _reference!.Width - 1),
+                Math.Clamp(CursorOnReference.Y, 0, _reference.Height - 1));
+            List<Point2d> route = _reference.PlanRoute(from, targetOnReference);
             List<string> areas = _reference.AreasAlong(from, route);
             _log($"ルート: {string.Join(" → ", areas)}（曲がり角 {route.Count - 1} か所）。最初は{DescribeDirection(route[0] - from)}へ進みます。");
             return route;
@@ -1231,6 +1243,23 @@ namespace AutoGameApprication.Navigation
             }
 
             Point2d estimate = CursorOnReference;
+            if (_cursorTemplate is not null)
+            {
+                // 一番縮小した全体図でカーソルの位置を見れば、どこにいても位置を取り戻せる。
+                _log($"位置が怪しくなりました（見積もり 地図画像の {estimate.X:F0}, {estimate.Y:F0}）。全体図でカーソルの位置を確かめます。");
+                if (FindPlayerOnOverview(ref current, cancellationToken, findCursor: true) is Point2d onOverview)
+                {
+                    // 全体図での位置は数 px ずれるので、その周りで模様と合わせて細かく直す。
+                    _view = onOverview * _referenceScale - Cursor;
+                    if (!RelocalizeOnReference(current, 30, out _))
+                    {
+                        _view = onOverview * _referenceScale - Cursor;
+                    }
+
+                    return PlanRoute(targetOnReference);
+                }
+            }
+
             Point2d land;
             if (!_reference!.IsWater(estimate.X, estimate.Y))
             {
@@ -1332,9 +1361,14 @@ namespace AutoGameApprication.Navigation
         /// マップを一番縮小して（全体図）プレイヤーのアイコンを探し、地図画像での現在地を返す。終わったら元の縮尺に戻す。
         /// 見つからなければ null（元の縮尺には戻す）。
         /// </summary>
-        private Point2d? FindPlayerOnOverview(ref Frame current, CancellationToken cancellationToken)
+        private Point2d? FindPlayerOnOverview(ref Frame current, CancellationToken cancellationToken, bool findCursor = false)
         {
-            if (_reference?.PlayerIcon is null)
+            if (findCursor && (_cursorTemplate is null || _reference is null))
+            {
+                return null;
+            }
+
+            if (!findCursor && _reference?.PlayerIcon is null)
             {
                 _log("プレイヤーのアイコン（MapIcons/player.png）が無いので、全体図での現在地探しは飛ばします。");
                 return null;
@@ -1354,6 +1388,26 @@ namespace AutoGameApprication.Navigation
                 // 左の縦のボタン列にもプレイヤーの顔があるので、島が映っている所だけで探す。
                 var island = new Rect((int)offset.X - 10, (int)offset.Y - 10,
                     (int)(_reference.Width * scale) + 20, (int)(_reference.Height * scale) + 20).Intersect(mapArea);
+                if (findCursor)
+                {
+                    // 全体図ではカーソルが島の上に小さく（色の弧なしで）出る。その位置がカーソルの指している所。
+                    var cursorFound = scale > 0 && score >= 0.4 ? _cursorTemplate!.Find(
+                        overview.Bgr, new Rect(island.X - 60, island.Y - 60, island.Width + 120, island.Height + 120).Intersect(mapArea),
+                        _options.CursorMatchThreshold, innerOnly: true) : null;
+                    if (cursorFound is { } c)
+                    {
+                        found = (c.Center - offset) * (1 / scale);
+                        _log($"全体図でカーソルの位置を確かめました: 地図画像の ({found.Value.X:F0}, {found.Value.Y:F0})・" +
+                             $"{_reference.AreaAt(found.Value.X, found.Value.Y) ?? "エリア外"}（一致度 {c.Score:F2}）。");
+                    }
+                    else
+                    {
+                        _log($"全体図でカーソルが見つかりませんでした（島の一致度 {score:F2}）。");
+                    }
+
+                    return found;
+                }
+
                 var player = scale > 0 ? _reference.FindPlayer(overview.Bgr, island) : null;
                 if (score < 0.4 || player is null || player.Value.Score < _options.PlayerMatchThreshold)
                 {
@@ -1376,6 +1430,15 @@ namespace AutoGameApprication.Navigation
                     _io.Press(button.Button, button.PressMilliseconds, button.WaitAfterMilliseconds, cancellationToken);
                 }
 
+                if (_atFinalZoom)
+                {
+                    // 仕上げの縮尺から全体図にしたときは、仕上げの縮尺まで戻す。
+                    foreach (TimedButton button in _options.ReferenceFinalZoom)
+                    {
+                        _io.Press(button.Button, button.PressMilliseconds, button.WaitAfterMilliseconds, cancellationToken);
+                    }
+                }
+
                 ReplaceWithStill(ref current, cancellationToken);
             }
 
@@ -1388,6 +1451,7 @@ namespace AutoGameApprication.Navigation
         /// </summary>
         private void ZoomForFinish(ref Frame current, CancellationToken cancellationToken)
         {
+            _atFinalZoom = true;
             Point2d cursorOnReference = (Cursor + _view) * (1 / _referenceScale);
             _log($"目的地の近くに着いたので、1 段拡大して位置を合わせ直します（{MapNavigationOptions.FormatButtonSequence(_options.ReferenceFinalZoom)}）。");
             foreach (TimedButton button in _options.ReferenceFinalZoom)

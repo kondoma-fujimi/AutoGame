@@ -106,6 +106,11 @@ internal sealed class MapSimulation : IMapController, IDisposable
     public Mat? PlayerIcon { get; set; }
     public Point2d? PlayerPosition { get; set; }
 
+    /// <summary>カーソルの絵（cursol.png を 1.3 倍）と、描く所の形。あれば丸の代わりに描き、全体図にも（色の弧なしで）描く。</summary>
+    public Mat? CursorIcon { get; set; }
+    public Mat? CursorMask { get; set; }
+    public Mat? CursorInnerMask { get; set; }
+
     /// <summary>今の縮尺の倍率（SetZoomLevels で縮尺を作ったときだけ意味がある）。</summary>
     public double CurrentScale => _levels is null ? 1 : _levels[_level].Scale;
 
@@ -244,6 +249,11 @@ internal sealed class MapSimulation : IMapController, IDisposable
                 Paste(frame, PlayerIcon, at);
             }
 
+            if (CursorIcon is not null && CursorInnerMask is not null)
+            {
+                PasteMasked(frame, CursorIcon, CursorInnerMask, new Point2d(MapLeft - worldX + CursorWorld.X, MapTop - worldY + CursorWorld.Y));
+            }
+
             using var overviewNoise = new Mat(frame.Size(), MatType.CV_8UC3);
             Cv2.Randn(overviewNoise, Scalar.All(0), Scalar.All(2));
             Cv2.Add(frame, overviewNoise, frame);
@@ -251,9 +261,16 @@ internal sealed class MapSimulation : IMapController, IDisposable
         }
 
         // カーソル。
-        Cv2.Circle(frame, new Point(_cursorX, _cursorY), 30, new Scalar(80, 60, 170), 6);
-        Cv2.Circle(frame, new Point(_cursorX - 9, _cursorY - 38), 7, new Scalar(230, 200, 60), 3);
-        Cv2.Circle(frame, new Point(_cursorX + 9, _cursorY - 38), 7, new Scalar(230, 200, 60), 3);
+        if (CursorIcon is not null && CursorMask is not null)
+        {
+            PasteMasked(frame, CursorIcon, CursorMask, new Point2d(_cursorX, _cursorY - 2));
+        }
+        else
+        {
+            Cv2.Circle(frame, new Point(_cursorX, _cursorY), 30, new Scalar(80, 60, 170), 6);
+            Cv2.Circle(frame, new Point(_cursorX - 9, _cursorY - 38), 7, new Scalar(230, 200, 60), 3);
+            Cv2.Circle(frame, new Point(_cursorX + 9, _cursorY - 38), 7, new Scalar(230, 200, 60), 3);
+        }
         int near = Icons.FindIndex(icon => MapVision.Distance(icon.Position, CursorWorld) <= 12);
         if (near >= 0)
         {
@@ -272,6 +289,22 @@ internal sealed class MapSimulation : IMapController, IDisposable
         Cv2.Randn(noise, Scalar.All(0), Scalar.All(2));
         Cv2.Add(frame, noise, frame);
         return frame;
+    }
+
+    private static void PasteMasked(Mat frame, Mat image, Mat mask, Point2d center)
+    {
+        var rect = new Rect((int)Math.Round(center.X - image.Width / 2.0), (int)Math.Round(center.Y - image.Height / 2.0), image.Width, image.Height);
+        Rect clipped = rect.Intersect(new Rect(0, 0, frame.Width, frame.Height));
+        if (clipped.Width <= 0 || clipped.Height <= 0)
+        {
+            return;
+        }
+
+        var local = new Rect(clipped.X - rect.X, clipped.Y - rect.Y, clipped.Width, clipped.Height);
+        using var target = new Mat(frame, clipped);
+        using var source = new Mat(image, local);
+        using var sourceMask = new Mat(mask, local);
+        source.CopyTo(target, sourceMask);
     }
 
     // ---- IMapController ----
