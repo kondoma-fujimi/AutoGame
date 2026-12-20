@@ -614,6 +614,29 @@ namespace AutoGameApprication.Navigation
         /// <summary>手動の地図作成での座標（座標リセットした所 = 0, 0。通常の 1 回の移動 = 1 マス）。</summary>
         public Point2d ManualGrid { get; private set; }
 
+        /// <summary>手動の操作の履歴（取り消し用）: 足した道順の数、座標の変化、地図の画素の変化。</summary>
+        private readonly Stack<(int Steps, Point2d Grid, Point2d View)> _manualHistory = new();
+
+        /// <summary>
+        /// 直前の操作の記録（座標と道順）を取り消す。カーソルが実際には動かなかったとき（アイコンに吸い付いたなど）用。
+        /// カーソルは動かさない。取り消せたら true。
+        /// </summary>
+        public bool ManualUndo()
+        {
+            if (!_manualHistory.TryPop(out var last))
+            {
+                _log("取り消せる操作がありません。");
+                return false;
+            }
+
+            int remove = Math.Min(last.Steps, ManualSteps.Count);
+            ManualSteps.RemoveRange(ManualSteps.Count - remove, remove);
+            ManualGrid = RoundGrid(ManualGrid - last.Grid);
+            _view -= last.View;
+            _log($"直前の操作の記録を取り消しました。座標 ({ManualGrid.X:0.#}, {ManualGrid.Y:0.#})。");
+            return true;
+        }
+
         /// <summary>
         /// 今の場所を座標 (0, 0) にする（左上の端に合わせてから押す）。ここからの操作が、登録する地点の道順になる。
         /// 地図の画素の座標もここを (0, 0) にそろえる。
@@ -626,6 +649,7 @@ namespace AutoGameApprication.Navigation
             atlas.CornerViewX = _view.X;
             atlas.CornerViewY = _view.Y;
             ManualSteps.Clear();
+            _manualHistory.Clear();
             ManualGrid = new Point2d();
             ManualOriginKnown = true;
             _log("座標をリセットしました。ここが (0, 0) です。");
@@ -645,6 +669,7 @@ namespace AutoGameApprication.Navigation
             byte y = (byte)Math.Clamp(Math.Round(128 + dy / length * 127), 0, 255);
             Point2d before = ManualPosition;
             Point2d? cursorBefore = FindCursor(current)?.Center;
+            bool iconBefore = IconUnderCursor(current);
             Point2d moved = RawStep(x, y, milliseconds, ref current, cancellationToken);
             Point2d? cursorAfter = FindCursor(current)?.Center;
             _manualFrame = current;
@@ -658,14 +683,34 @@ namespace AutoGameApprication.Navigation
             }
 
             string pixels = $"動いた量 ({delta.X:+0;-0;0}, {delta.Y:+0;-0;0})px";
+            bool straight = dx == 0 || dy == 0;
+            var nominal = new Point2d(dx, dy) * (milliseconds / (double)unitMilliseconds * (straight ? 1 : 1 / Math.Sqrt(2)));
+            Point2d grid;
+            Point2d viewChange = ManualPosition - before;
             if (Math.Abs(delta.X) < 3 && Math.Abs(delta.Y) < 3)
             {
-                _log($"{pixels}: 動きませんでした（アイコンに吸い付いたか、地図の端です）。座標はそのままです。動かないときは「長め」で動かしてください。");
+                if (iconBefore && IconUnderCursor(current))
+                {
+                    // アイコンに吸い付いたまま動かなかった。道順には残す（同じ操作を流しても同じになる）が、座標は変えない。
+                    _manualHistory.Push((1, new Point2d(), new Point2d()));
+                    _log($"{pixels}: アイコンに吸い付いて動かなかったようです。座標はそのままです。「長め」で動かしてください。");
+                    return ManualGrid;
+                }
+
+                // 海の上など、地図の模様が無くて動いた量を測れなかった。倒した時間の分だけ動いたものとして数える。
+                grid = nominal;
+                Point2d estimate = atlas?.GridPixelsX is double gx && atlas.GridPixelsY is double gy
+                    ? new Point2d(grid.X * gx, grid.Y * gy)
+                    : new Point2d();
+                _view += estimate;
+                viewChange += estimate;
+                ManualGrid = RoundGrid(ManualGrid + grid);
+                _manualHistory.Push((1, grid, viewChange));
+                _log($"地図の動きを測れませんでした（海の上など）。倒した時間の分だけ動いたものとして数えます → 座標 ({ManualGrid.X:0.#}, {ManualGrid.Y:0.#})。" +
+                     "カーソルが実際には動いていなかったら「直前の移動を取り消す」を押してください。");
                 return ManualGrid;
             }
 
-            bool straight = dx == 0 || dy == 0;
-            Point2d grid;
             if (straight && milliseconds == unitMilliseconds)
             {
                 grid = new Point2d(dx, dy);
@@ -676,10 +721,11 @@ namespace AutoGameApprication.Navigation
             }
             else
             {
-                grid = ToGrid(atlas, delta) ?? new Point2d(dx, dy) * (milliseconds / (double)unitMilliseconds * (straight ? 1 : 1 / Math.Sqrt(2)));
+                grid = ToGrid(atlas, delta) ?? nominal;
             }
 
             ManualGrid = RoundGrid(ManualGrid + grid);
+            _manualHistory.Push((1, grid, viewChange));
             _log($"{pixels} → 座標 ({ManualGrid.X:0.#}, {ManualGrid.Y:0.#})。");
             return ManualGrid;
         }
@@ -729,11 +775,10 @@ namespace AutoGameApprication.Navigation
                 _manualFrame = current;
                 ManualSteps.AddRange(recording);
                 Point2d delta = ManualPosition - before;
-                if (ToGrid(atlas, delta) is Point2d grid)
-                {
-                    ManualGrid = RoundGrid(ManualGrid + grid);
-                }
-                else if (recording.Count > 0)
+                Point2d snapGrid = ToGrid(atlas, delta) ?? new Point2d();
+                ManualGrid = RoundGrid(ManualGrid + snapGrid);
+                _manualHistory.Push((recording.Count, snapGrid, delta));
+                if (ToGrid(atlas, delta) is null && recording.Count > 0)
                 {
                     _log("1 マスの量をまだ覚えていないので、寄せた分は座標に入れていません（通常の上下左右を 1 回動かすと覚えます）。");
                 }
@@ -805,6 +850,7 @@ namespace AutoGameApprication.Navigation
             _manualFrame?.Dispose();
             _manualFrame = Frame.Capture(_io, cancellationToken);
             ManualSteps.Clear();
+            _manualHistory.Clear();
             if (icon.GridX is double gx && icon.GridY is double gy && icon.RouteFromOrigin is { Count: > 0 } route)
             {
                 ManualSteps.AddRange(route);

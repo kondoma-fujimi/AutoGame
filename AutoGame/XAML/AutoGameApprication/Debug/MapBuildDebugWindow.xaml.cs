@@ -199,6 +199,17 @@ namespace AutoGameApprication
             }
         }
 
+        private void UndoButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (IsRunning || _navigator is null)
+            {
+                return;
+            }
+
+            _navigator.ManualUndo();
+            UpdatePosition();
+        }
+
         private void StopButton_Click(object sender, RoutedEventArgs e) => _cancellation?.Cancel();
 
         private void SaveButton_Click(object sender, RoutedEventArgs e)
