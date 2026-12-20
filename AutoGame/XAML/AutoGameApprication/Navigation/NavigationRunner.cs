@@ -207,6 +207,12 @@ namespace AutoGameApprication.Navigation
             return atlas;
         }
 
+        /// <summary>Debug の手動地図作成用: マップを開いて縮尺をそろえる。</summary>
+        public void PrepareMap(CancellationToken cancellationToken) => OpenMapAndZoom(cancellationToken);
+
+        /// <summary>Debug の手動地図作成用: 操作を続けて使う MapNavigator を作る。</summary>
+        public MapNavigator CreateNavigatorForDebug() => CreateNavigator();
+
         private MapLearning? _learning;
         private MapCursorTemplate? _cursorTemplate;
 

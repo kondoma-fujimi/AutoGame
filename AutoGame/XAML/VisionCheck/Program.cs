@@ -38,7 +38,7 @@ try
 }
 catch (Exception exception)
 {
-    Console.Error.WriteLine($"エラー: {exception.Message}");
+    Console.Error.WriteLine($"エラー: {exception.Message}"); if (Environment.GetEnvironmentVariable("SIM_TRUTH") == "1") Console.Error.WriteLine(exception);
     return 2;
 }
 

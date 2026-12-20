@@ -342,6 +342,16 @@ namespace AutoGameApprication.Navigation
     }
 
     /// <summary>地図上のそらをとぶアイコン 1 つ。</summary>
+    /// <summary>スティックを 1 回倒す操作（倒す向き 0〜255、0x80 が中央。倒す時間 ms）。</summary>
+    public sealed class MapStep
+    {
+        public byte X { get; set; } = 0x80;
+        public byte Y { get; set; } = 0x80;
+        public int Milliseconds { get; set; }
+
+        public override string ToString() => $"({X},{Y})×{Milliseconds}ms";
+    }
+
     public sealed class MapIcon
     {
         public int Id { get; set; }
@@ -359,6 +369,12 @@ namespace AutoGameApprication.Navigation
 
         /// <summary>カーソルを合わせたときの札（名前の吹き出し）の文字。読んでいなければ null。手で直してもよい。</summary>
         public string? Name { get; set; }
+
+        /// <summary>
+        /// 左上の原点からこのアイコンまでの操作手順（覚えた道順）。そらをとぶでここへ着いたとき・手動で登録したときに覚え、
+        /// 次からは原点合わせの後にこの手順をそのまま流して向かう。無ければ null。
+        /// </summary>
+        public List<MapStep>? RouteFromOrigin { get; set; }
 
         public double DistanceTo(double x, double y) => Math.Sqrt((X - x) * (X - x) + (Y - y) * (Y - y));
 

@@ -280,10 +280,16 @@ internal static class MapReferenceCheck
         Console.WriteLine($"  名前の重なり: {atlas.NamedCount - distinct} 個（0 が良い）");
 
         var named = atlas.Icons.Where(icon => icon.Name is not null).OrderBy(_ => random.Next()).Take(8).ToList();
+        // 1 周目は座標で向かって道順を覚え、2 周目は覚えた道順で向かう。
+        named = named.Concat(named).ToList();
         int ok = 0;
         for (int trial = 0; trial < named.Count; trial++)
         {
             MapIcon target = named[trial];
+            if (trial == named.Count / 2)
+            {
+                Console.WriteLine($"  （ここから 2 周目: 覚えた道順 {atlas.Icons.Count(icon => icon.RouteFromOrigin is not null)} か所）");
+            }
             // どこか陸の上から始める。
             (Point2d startRef, _) = reference.Icons[random.Next(reference.Icons.Count)];
             sim.CursorWorld = (startRef + new Point2d(13, -9)) * scale;
@@ -306,8 +312,45 @@ internal static class MapReferenceCheck
             Console.WriteLine($"  {trial + 1}. → {target.Name}: {result}, {(sim.VirtualMilliseconds - start) / 1000.0:F1} 秒（仮想時間）");
         }
 
-        Console.WriteLine(ok == named.Count ? $"結果: OK（{ok}/{named.Count}）" : $"結果: NG（{ok}/{named.Count}）");
-        return ok == named.Count ? 0 : 3;
+        // 手動の登録: 原点合わせ → 1 回ずつ動かす → アイコンに寄せて札を読む → 登録 → その名前へ向かう。
+        var manualAtlas = new MapAtlas { CornerViewX = -options.CursorX, CornerViewY = -options.CursorY };
+        var manual = new MapNavigator(sim, options, icons, log, labels, learning, cursorTemplate);
+        manual.ManualStart(null, CancellationToken.None);
+        manual.ManualOrigin(manualAtlas, CancellationToken.None);
+        (Point2d goalRef, _) = reference.Icons.OrderBy(_ => random.Next()).First();
+        string? manualName = null;
+        for (int step = 0; step < 200; step++)
+        {
+            Point2d delta = goalRef * scale - sim.CursorWorld;
+            if (Math.Abs(delta.X) < 40 && Math.Abs(delta.Y) < 40)
+            {
+                manual.ManualSnap(CancellationToken.None);
+                manualName = manual.ManualReadName(CancellationToken.None);
+                break;
+            }
+
+            // 人が画面を見ながら押すつもりで、本当の位置への向きに 1 回ずつ倒す。
+            manual.ManualStep(Math.Sign(Math.Round(delta.X / 60)), Math.Sign(Math.Round(delta.Y / 60)), 120, CancellationToken.None);
+        }
+
+        bool manualOk = false;
+        if (manualName is not null)
+        {
+            MapIcon registered = manual.ManualRegister(manualAtlas, manualName);
+            sim.CursorWorld = new Point2d(300 * scale, 500 * scale);
+            new MapNavigator(sim, options, icons, log, labels, learning, cursorTemplate).AlignByAtlasName(manualAtlas, manualName, CancellationToken.None);
+            Point2d cursorRef = sim.CursorWorld * (1 / sim.CurrentScale);
+            manualOk = MapVision.Distance(cursorRef, goalRef) * scale <= options.CursorRingRadius;
+            Console.WriteLine($"  手動登録: {registered}, 道順 {registered.RouteFromOrigin?.Count ?? 0} 回 → 向かった結果 {(manualOk ? "OK" : "NG")}");
+        }
+        else
+        {
+            Console.WriteLine("  手動登録: 札を読めませんでした NG");
+        }
+
+        bool all = ok == named.Count && manualOk;
+        Console.WriteLine(all ? $"結果: OK（{ok}/{named.Count}、手動登録 OK）" : $"結果: NG（{ok}/{named.Count}、手動登録 {(manualOk ? "OK" : "NG")}）");
+        return all ? 0 : 3;
     }
 
     private static void PrintSummary(MapReference reference)

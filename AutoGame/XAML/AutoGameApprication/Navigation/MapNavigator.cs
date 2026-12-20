@@ -66,6 +66,12 @@ namespace AutoGameApprication.Navigation
         private readonly IMapLabelReader? _labels;
         private readonly HashSet<string> _confirmedLabels = new();
 
+        // 原点合わせの後の操作の記録（覚えた道順にする）。記録しないときは null。
+        private List<MapStep>? _recording;
+
+        // 手動の地図作成（Debug）で使う、今の画面。
+        private Frame? _manualFrame;
+
         // 仕上げの縮尺（ReferenceFinalZoom の後）にいるか。
         private bool _atFinalZoom;
 
@@ -510,6 +516,8 @@ namespace AutoGameApprication.Navigation
             Rect area = ShiftArea;
             double step = Math.Min(area.Width, area.Height) * 0.3;
             _log("マップを左上の端まで動かして、原点を合わせます。");
+            List<MapStep>? recording = _recording;
+            _recording = null;
             int still = 0;
             for (int i = 0; i < 80 && still < 2; i++)
             {
@@ -518,6 +526,175 @@ namespace AutoGameApprication.Navigation
             }
 
             _view = new Point2d(atlas.CornerViewX ?? 0, atlas.CornerViewY ?? 0);
+            _recording = recording;
+        }
+
+        /// <summary>覚えた操作を順に流す。1 回ごとに画面が止まるのを待ち、動いた量で位置（View）を進める。</summary>
+        private void ReplaySteps(IReadOnlyList<MapStep> steps, ref Frame current, CancellationToken cancellationToken)
+        {
+            foreach (MapStep step in steps)
+            {
+                RawStep(step.X, step.Y, step.Milliseconds, ref current, cancellationToken);
+            }
+        }
+
+        /// <summary>スティックを (x, y) に milliseconds だけ倒して離し、画面が止まってから動いた量を測って View を進める。</summary>
+        private Point2d RawStep(byte x, byte y, int milliseconds, ref Frame current, CancellationToken cancellationToken)
+        {
+            var direction = new Point2d((x - 128) / 127.0, (y - 128) / 127.0);
+            double length = Math.Sqrt(direction.X * direction.X + direction.Y * direction.Y);
+            bool full = length > 0.75;
+            double msPerPixel = full ? _fullMsPerPixel : _halfMsPerPixel;
+            _io.SetLeftStick(x, y);
+            try
+            {
+                _io.Wait(milliseconds, cancellationToken);
+            }
+            finally
+            {
+                _io.Release();
+            }
+
+            _recording?.Add(new MapStep { X = x, Y = y, Milliseconds = milliseconds });
+            Frame next = CaptureWhenStill(current, true, cancellationToken);
+            Point2d unit = length > 0 ? direction * (1 / length) : new Point2d();
+            Point2d moved = MeasureViewChange(current, next, unit * (milliseconds / msPerPixel), full ? _fullCalibrated : _halfCalibrated);
+            current.Dispose();
+            current = next;
+            _view += moved;
+            return moved;
+        }
+
+        // ------------------------------------------------------------------
+        // 手動の地図作成（Debug メニュー）。1 回ずつ操作して、画面が止まってから位置を測る。
+        // ------------------------------------------------------------------
+
+        /// <summary>今のカーソルの地図座標（原点合わせの後なら左上からの座標）。</summary>
+        public Point2d ManualPosition => Cursor + _view;
+
+        /// <summary>原点合わせの後の操作（登録すると、その地点の道順になる）。</summary>
+        public List<MapStep> ManualSteps { get; } = new();
+
+        /// <summary>原点合わせをしたか（していなければ座標は仮）。</summary>
+        public bool ManualOriginKnown { get; private set; }
+
+        /// <summary>手動の操作を始める（今の画面を取る）。地図があれば縮小画像で今の位置を探す。</summary>
+        public void ManualStart(MapAtlas? atlas, CancellationToken cancellationToken)
+        {
+            _manualFrame?.Dispose();
+            _manualFrame = Frame.Capture(_io, cancellationToken);
+            ManualSteps.Clear();
+            ManualOriginKnown = false;
+            CalibrateCursor(_manualFrame);
+            if (atlas is not null && atlas.OverviewPng.Length > 0)
+            {
+                using Mat overview = DecodeOverview(atlas);
+                (Point2d view, double score) = MapVision.Localize(overview, _manualFrame.Gray, ShiftArea, CursorExclude, atlas.Scale);
+                if (score >= _options.LocalizeThreshold + 0.1)
+                {
+                    _view = view;
+                    _log($"今のカーソルは地図の ({ManualPosition.X:F0}, {ManualPosition.Y:F0}) です（地図の画像との一致度 {score:F2}。道順を覚えるには原点合わせから始めてください）。");
+                }
+            }
+        }
+
+        /// <summary>左上の端まで動かして原点を合わせる。地図が無ければ、ここを新しい地図の原点 (0, 0) の基準にする。</summary>
+        public Point2d ManualOrigin(MapAtlas? atlas, CancellationToken cancellationToken)
+        {
+            Frame current = _manualFrame ?? Frame.Capture(_io, cancellationToken);
+            GoToOrigin(atlas ?? new MapAtlas { CornerViewX = -Cursor.X, CornerViewY = -Cursor.Y }, ref current, cancellationToken);
+            _manualFrame = current;
+            ManualSteps.Clear();
+            ManualOriginKnown = true;
+            _log($"原点を合わせました。カーソルは地図の ({ManualPosition.X:F0}, {ManualPosition.Y:F0}) です。");
+            return ManualPosition;
+        }
+
+        /// <summary>(dx, dy)（-1, 0, 1）の向きにスティックを全部倒して milliseconds だけ動かし、画面が止まってから位置を測る。</summary>
+        public Point2d ManualStep(int dx, int dy, int milliseconds, CancellationToken cancellationToken)
+        {
+            Frame current = _manualFrame ?? Frame.Capture(_io, cancellationToken);
+            double length = Math.Sqrt(dx * dx + dy * dy);
+            byte x = (byte)Math.Clamp(Math.Round(128 + dx / length * 127), 0, 255);
+            byte y = (byte)Math.Clamp(Math.Round(128 + dy / length * 127), 0, 255);
+            Point2d moved = RawStep(x, y, Math.Max(1, milliseconds), ref current, cancellationToken);
+            _manualFrame = current;
+            ManualSteps.Add(new MapStep { X = x, Y = y, Milliseconds = Math.Max(1, milliseconds) });
+            _log($"動いた量 ({moved.X:+0;-0;0}, {moved.Y:+0;-0;0})px → カーソルは地図の ({ManualPosition.X:F0}, {ManualPosition.Y:F0})。");
+            return ManualPosition;
+        }
+
+        /// <summary>カーソルの近くのそらをとぶアイコンに寄せる（寄せた操作も道順に入る）。</summary>
+        public bool ManualSnap(CancellationToken cancellationToken)
+        {
+            Frame current = _manualFrame ?? Frame.Capture(_io, cancellationToken);
+            var recording = new List<MapStep>();
+            _recording = recording;
+            try
+            {
+                bool snapped = SnapToNearbyIcon(ref current, null, cancellationToken);
+                _manualFrame = current;
+                ManualSteps.AddRange(recording);
+                _log(snapped ? $"アイコンに合わせました。カーソルは地図の ({ManualPosition.X:F0}, {ManualPosition.Y:F0})。" : "カーソルの近くにそらをとぶアイコンが見つかりませんでした。");
+                return snapped;
+            }
+            finally
+            {
+                _recording = null;
+            }
+        }
+
+        /// <summary>今のカーソルの上に出ている札を読む。</summary>
+        public string? ManualReadName(CancellationToken cancellationToken)
+        {
+            if (_labels is null)
+            {
+                _log("文字認識が使えないので札は読めません。名前を手で入れてください。");
+                return null;
+            }
+
+            Frame current = _manualFrame ?? Frame.Capture(_io, cancellationToken);
+            string? name = ReadPopup(ref current, cancellationToken);
+            _manualFrame = current;
+            _log(name is null ? "札が出ていないか、読めませんでした。" : $"札は「{name}」です。");
+            return name;
+        }
+
+        /// <summary>
+        /// 今のカーソルの位置を、名前 name の地点として地図に登録する（近くのアイコンがあればそれを直し、無ければ足す）。
+        /// 原点合わせの後なら、ここまでの操作を道順として覚える。登録したアイコンを返す。
+        /// </summary>
+        public MapIcon ManualRegister(MapAtlas atlas, string name)
+        {
+            Point2d here = ManualPosition;
+            MapIcon? icon = atlas.Icons.Where(existing => existing.DistanceTo(here.X, here.Y) <= 30).MinBy(existing => existing.DistanceTo(here.X, here.Y));
+            if (icon is null)
+            {
+                icon = new MapIcon { Id = atlas.Icons.Count == 0 ? 1 : atlas.Icons.Max(existing => existing.Id) + 1, Kind = "manual", Seen = 1 };
+                atlas.Icons.Add(icon);
+            }
+
+            // 同じ名前の別のアイコンがあれば、名前を外す（名前は 1 か所だけ）。
+            foreach (MapIcon other in atlas.Icons.Where(other => other != icon && other.Name is not null && MapReference.NormalizeLabel(other.Name) == MapReference.NormalizeLabel(name)))
+            {
+                other.Name = null;
+                other.RouteFromOrigin = null;
+            }
+
+            icon.X = Math.Round(here.X, 1);
+            icon.Y = Math.Round(here.Y, 1);
+            icon.Block = atlas.BlockOf(here.X, here.Y);
+            icon.Name = name.Trim();
+            icon.RouteFromOrigin = ManualOriginKnown && ManualSteps.Count > 0 ? new List<MapStep>(ManualSteps) : icon.RouteFromOrigin;
+            _log($"登録しました: {icon}" + (ManualOriginKnown ? $"（原点からの道順 {ManualSteps.Count} 回の操作）" : "（原点合わせの前なので道順は覚えていません）"));
+            return icon;
+        }
+
+        /// <summary>手動の操作を終える。</summary>
+        public void ManualEnd()
+        {
+            _manualFrame?.Dispose();
+            _manualFrame = null;
         }
 
         /// <summary>今の画面が地図のどこかを、地図の縮小画像で探す。分からなければ左上で原点を合わせる。</summary>
@@ -631,8 +808,41 @@ namespace AutoGameApprication.Navigation
             try
             {
                 CalibrateCursor(current);
-                LocateOnAtlas(atlas, ref current, cancellationToken);
                 var position = new Point2d(target.X, target.Y);
+                if (target.RouteFromOrigin is { Count: > 0 } route && atlas.CornerViewX is not null && _labels is not null)
+                {
+                    // 覚えた道順: 原点合わせの後、前に着いたときと同じ操作を流す。
+                    GoToOrigin(atlas, ref current, cancellationToken);
+                    _log($"「{destinationName}」は覚えた道順（{route.Count} 回の操作）で向かいます。");
+                    ReplaySteps(route, ref current, cancellationToken);
+                    SnapToNearbyIcon(ref current, position - _view, cancellationToken);
+                    string? arrived = ReadPopup(ref current, cancellationToken);
+                    if (arrived is not null && MapReference.NamesMatch(arrived, destinationName))
+                    {
+                        _log($"札は「{arrived}」です。覚えた道順で目的地に着きました。");
+                        return 1.0;
+                    }
+
+                    _log($"覚えた道順では目的地の札になりませんでした（札: {arrived ?? "なし"}）。座標で合わせ直し、道順を覚え直します。");
+                    if (arrived is not null && atlas.FindNamed(arrived) is { } there)
+                    {
+                        _view = new Point2d(there.X, there.Y) - Cursor;
+                    }
+                }
+
+                bool fromOrigin = false;
+                if (atlas.CornerViewX is not null)
+                {
+                    // 左上の原点から向かい、操作を記録して道順として覚える。
+                    GoToOrigin(atlas, ref current, cancellationToken);
+                    _recording = new List<MapStep>();
+                    fromOrigin = true;
+                }
+                else
+                {
+                    LocateOnAtlas(atlas, ref current, cancellationToken);
+                }
+
                 Point2d? lookup(string name) => atlas.FindNamed(name) is { } known ? new Point2d(known.X, known.Y) : null;
                 _log($"「{destinationName}」（{target}）へカーソルを動かします。");
                 bool originTried = false;
@@ -649,6 +859,12 @@ namespace AutoGameApprication.Navigation
                     if (name is not null && MapReference.NamesMatch(name, destinationName))
                     {
                         _log($"札は「{name}」です。目的地に合いました。");
+                        if (fromOrigin && _recording is { Count: > 0 })
+                        {
+                            target.RouteFromOrigin = _recording;
+                            _log($"原点からの道順（{_recording.Count} 回の操作）を覚えました。次からはこの道順で向かいます（「プロジェクトに保存」で残ります）。");
+                        }
+
                         return 1.0;
                     }
 
@@ -672,7 +888,10 @@ namespace AutoGameApprication.Navigation
                     originTried = true;
                     if (atlas.CornerViewX is not null)
                     {
+                        _recording = null;
                         GoToOrigin(atlas, ref current, cancellationToken);
+                        _recording = new List<MapStep>();
+                        fromOrigin = true;
                     }
                 }
 
@@ -680,6 +899,7 @@ namespace AutoGameApprication.Navigation
             }
             finally
             {
+                _recording = null;
                 current.Dispose();
                 _overview?.Dispose();
                 _overview = null;
@@ -2071,6 +2291,7 @@ namespace AutoGameApprication.Navigation
                 _io.Release();
             }
 
+            _recording?.Add(new MapStep { X = x, Y = y, Milliseconds = duration });
             double expected = duration / msPerPixel;
             Frame next = CaptureWhenStill(current, true, cancellationToken);
             Point2d moved = MeasureViewChange(current, next, direction * expected, calibrated);

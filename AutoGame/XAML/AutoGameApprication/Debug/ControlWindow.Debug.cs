@@ -11,6 +11,7 @@ namespace AutoGameApprication
         private LogWindow? _logWindow;
         private VisionDebugWindow? _visionDebugWindow;
         private HatchStepDebugWindow? _hatchStepDebugWindow;
+        private MapBuildDebugWindow? _mapBuildDebugWindow;
 
         partial void InitializeDebugFeatures()
         {
@@ -24,6 +25,7 @@ namespace AutoGameApprication
             debugMenu.Items.Add(new Separator());
             debugMenu.Items.Add(CreateMenuItem("AI解析デバッグ...", ShowVisionDebugWindow));
             debugMenu.Items.Add(CreateMenuItem("孵化ステップ実行...", ShowHatchStepDebugWindow));
+            debugMenu.Items.Add(CreateMenuItem("地図作成（手動・8 方向に 1 回ずつ）...", ShowMapBuildDebugWindow));
             MainMenu.Items.Add(debugMenu);
             Title += "  [DEBUG]";
 
@@ -33,6 +35,7 @@ namespace AutoGameApprication
         partial void CloseDebugWindows()
         {
             _hatchStepDebugWindow?.Close();
+            _mapBuildDebugWindow?.Close();
             _visionDebugWindow?.Close();
         }
 
@@ -61,6 +64,14 @@ namespace AutoGameApprication
                 new HatchStepDebugWindow(_mainWindow, () => ManualController, () => IsAutomationRunning),
                 () => _hatchStepDebugWindow = null);
             ShowOrActivate(_hatchStepDebugWindow);
+        }
+
+        private void ShowMapBuildDebugWindow()
+        {
+            _mapBuildDebugWindow ??= CreateOwnedWindow(
+                new MapBuildDebugWindow(_mainWindow, () => ManualController, () => IsAutomationRunning),
+                () => _mapBuildDebugWindow = null);
+            ShowOrActivate(_mapBuildDebugWindow);
         }
 
         private T CreateOwnedWindow<T>(T window, Action onClosed)

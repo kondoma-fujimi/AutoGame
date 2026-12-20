@@ -1,0 +1,306 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using AutoGameApprication.Automation;
+using AutoGameApprication.Automation.Vision;
+using AutoGameApprication.Controller;
+using AutoGameApprication.Navigation;
+using AutoGameApprication.Projects;
+using Window = System.Windows.Window;
+
+namespace AutoGameApprication
+{
+    /// <summary>
+    /// Debug ビルド専用。マップを 1 回ずつ（8 方向）動かして、そらをとぶ・ポケセンの地点を手で地図に登録する。
+    /// 1 回動かすたびに画面が止まるのを待ってから、動いた量で左上の原点からの座標を測る。
+    /// 原点合わせの後の操作は、登録した地点の道順として覚え、そらをとぶでは次からその道順で向かう。
+    /// </summary>
+    public partial class MapBuildDebugWindow : Window
+    {
+        private readonly MainWindow _mainWindow;
+        private readonly Func<SwitchController?> _controllerAccessor;
+        private readonly Func<bool> _isAutomationRunning;
+        private NavigationRunner? _runner;
+        private MapNavigator? _navigator;
+        private SwitchController? _controller;
+        private CancellationTokenSource? _cancellation;
+        private IVisionAnalyzer? _analyzer;
+        private bool _analyzerLoaded;
+
+        public MapBuildDebugWindow(MainWindow mainWindow, Func<SwitchController?> controllerAccessor, Func<bool> isAutomationRunning)
+        {
+            _mainWindow = mainWindow;
+            _controllerAccessor = controllerAccessor;
+            _isAutomationRunning = isAutomationRunning;
+            InitializeComponent();
+            RefreshPlaces();
+            Closed += (_, _) =>
+            {
+                _cancellation?.Cancel();
+                _navigator?.ManualEnd();
+            };
+        }
+
+        private NavigationSettings Settings => _mainWindow.Settings.Navigation ??= new NavigationSettings();
+
+        private bool IsRunning => _cancellation is not null;
+
+        /// <summary>地図（無ければ、手で登録するための空の地図を作る。原点は左上の端でのカーソルの位置 = (0, 0)）。</summary>
+        private MapAtlas EnsureAtlas()
+        {
+            if (Settings.Atlas is null)
+            {
+                Settings.Atlas = new MapAtlas
+                {
+                    ZoomSequence = MapNavigationOptions.FormatButtonSequence(Settings.Map.ZoomSequence),
+                    CornerViewX = -Settings.Map.CursorX,
+                    CornerViewY = -Settings.Map.CursorY
+                };
+                AddLog("地図がまだ無いので、手で登録する用の空の地図を作りました（左上の端でのカーソルの位置が (0, 0)）。");
+            }
+
+            return Settings.Atlas;
+        }
+
+        private void StartButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (_controllerAccessor() is not SwitchController controller)
+            {
+                AddLog("コントローラーが未接続です。ゲーム操作画面の「Manual」で接続してください。");
+                return;
+            }
+
+            if (!_mainWindow.IsCapturing)
+            {
+                AddLog("映像がありません。ゲーム操作画面の「接続」でキャプチャボードに接続してください。");
+                return;
+            }
+
+            if (_isAutomationRunning())
+            {
+                AddLog("AUTO の実行中です。止めてから使ってください。");
+                return;
+            }
+
+            EnsureAnalyzer();
+            _navigator?.ManualEnd();
+            _controller = controller;
+            _runner = new NavigationRunner(
+                controller,
+                _mainWindow.TryCopyLatestFrame,
+                _analyzer,
+                Settings,
+                _mainWindow.ControllerProfile,
+                message => Dispatcher.BeginInvoke(() => AddLog(message)));
+            _navigator = _runner.CreateNavigatorForDebug();
+            MapAtlas? atlas = Settings.Atlas;
+            Run("開始", token =>
+            {
+                _runner.PrepareMap(token);
+                _navigator.ManualStart(atlas, token);
+            });
+        }
+
+        private void OriginButton_Click(object sender, RoutedEventArgs e)
+        {
+            MapAtlas atlas = EnsureAtlas();
+            Run("原点合わせ", token => _navigator!.ManualOrigin(atlas, token));
+        }
+
+        private void ArrowButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is not Button { Tag: string tag } || tag.Split(',') is not [string xText, string yText])
+            {
+                return;
+            }
+
+            if (!int.TryParse(StepMillisecondsTextBox.Text, out int milliseconds) || milliseconds is < 1 or > 3000)
+            {
+                AddLog("1 回に倒す時間は 1〜3000ms で入れてください。");
+                return;
+            }
+
+            int dx = int.Parse(xText);
+            int dy = int.Parse(yText);
+            Run(null, token => _navigator!.ManualStep(dx, dy, milliseconds, token));
+        }
+
+        private void SnapButton_Click(object sender, RoutedEventArgs e) =>
+            Run("アイコンに合わせる", token => _navigator!.ManualSnap(token));
+
+        private void ReadNameButton_Click(object sender, RoutedEventArgs e) =>
+            Run("札を読む", token =>
+            {
+                string? name = _navigator!.ManualReadName(token);
+                if (name is not null)
+                {
+                    Dispatcher.Invoke(() => NameTextBox.Text = name);
+                }
+            });
+
+        private void RegisterButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (_navigator is null)
+            {
+                AddLog("先に「開始」を押してください。");
+                return;
+            }
+
+            string name = NameTextBox.Text.Trim();
+            if (name.Length == 0)
+            {
+                AddLog("名前を入れてください（「札を読む」で入ります）。");
+                return;
+            }
+
+            _navigator.ManualRegister(EnsureAtlas(), name);
+            RefreshPlaces();
+            UpdatePosition();
+        }
+
+        private void GoButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (PlaceList.SelectedItem is not MapIcon { Name: string name })
+            {
+                AddLog("一覧から地点を選んでください。");
+                return;
+            }
+
+            MapAtlas atlas = EnsureAtlas();
+            Run($"「{name}」へ移動", token =>
+            {
+                // 道順で向かう処理は自分で画面を取り直すので、手動の画面はいったん手放す。
+                _navigator!.ManualEnd();
+                _navigator.AlignByAtlasName(atlas, name, token);
+                _navigator.ManualStart(null, token);
+            });
+        }
+
+        private void RemoveButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (PlaceList.SelectedItem is MapIcon icon)
+            {
+                AddLog($"名前を外しました: {icon}");
+                icon.Name = null;
+                icon.RouteFromOrigin = null;
+                RefreshPlaces();
+            }
+        }
+
+        private void StopButton_Click(object sender, RoutedEventArgs e) => _cancellation?.Cancel();
+
+        private void SaveButton_Click(object sender, RoutedEventArgs e)
+        {
+            GameSettings settings = _mainWindow.Settings;
+            string filePath = string.IsNullOrWhiteSpace(_mainWindow.ProjectFilePath)
+                ? ProjectStore.CreateDefaultFilePath(string.IsNullOrWhiteSpace(settings.ProjectName) ? settings.GameTitle : settings.ProjectName)
+                : _mainWindow.ProjectFilePath;
+            try
+            {
+                ProjectStore.Save(settings, filePath);
+                _mainWindow.ProjectFilePath = filePath;
+                ProjectStore.AddRecentProject(filePath, settings);
+                AddLog($"プロジェクトに保存しました: {Path.GetFileName(filePath)}");
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                AddLog($"保存できませんでした: {exception.Message}");
+            }
+        }
+
+        /// <summary>操作を 1 つ別のスレッドで行う（コントローラーは自動操作にしてから送る）。title が null ならログに始まり・終わりを出さない。</summary>
+        private void Run(string? title, Action<CancellationToken> action)
+        {
+            if (IsRunning)
+            {
+                AddLog("前の操作が終わるまで待ってください。");
+                return;
+            }
+
+            if (_navigator is null || _controller is null)
+            {
+                AddLog("先に「開始」を押してください。");
+                return;
+            }
+
+            SwitchController controller = _controller;
+            var cancellation = new CancellationTokenSource();
+            _cancellation = cancellation;
+            StopButton.IsEnabled = true;
+            if (title is not null)
+            {
+                AddLog($"{title} …");
+            }
+
+            Task.Run(() => NavigationRunner.RunWithAutomaticMode(controller, () => action(cancellation.Token)))
+                .ContinueWith(task =>
+                {
+                    _cancellation = null;
+                    cancellation.Dispose();
+                    if (!IsLoaded)
+                    {
+                        return;
+                    }
+
+                    StopButton.IsEnabled = false;
+                    switch (task.Exception?.GetBaseException())
+                    {
+                        case null:
+                            break;
+                        case OperationCanceledException:
+                            AddLog("停止しました。");
+                            break;
+                        case Exception error:
+                            AddLog($"止めました: {error.Message}");
+                            break;
+                    }
+
+                    UpdatePosition();
+                    RefreshPlaces();
+                }, TaskScheduler.FromCurrentSynchronizationContext());
+        }
+
+        private void UpdatePosition()
+        {
+            if (_navigator is null)
+            {
+                return;
+            }
+
+            var position = _navigator.ManualPosition;
+            PositionText.Text = $"カーソル: 地図の ({position.X:F0}, {position.Y:F0})" +
+                                (_navigator.ManualOriginKnown ? $"  原点からの操作 {_navigator.ManualSteps.Count} 回" : "  （原点合わせの前）");
+        }
+
+        private void RefreshPlaces()
+        {
+            object? selected = PlaceList.SelectedItem;
+            PlaceList.ItemsSource = Settings.Atlas?.Icons
+                .Where(icon => !string.IsNullOrWhiteSpace(icon.Name))
+                .OrderBy(icon => icon.Name, StringComparer.Ordinal)
+                .ToList();
+            PlaceList.SelectedItem = selected;
+        }
+
+        private void EnsureAnalyzer()
+        {
+            if (_analyzerLoaded)
+            {
+                return;
+            }
+
+            _analyzerLoaded = true;
+            _analyzer = TemplateVisionAnalyzer.TryLoadDefault(out string? error);
+            if (_analyzer is null)
+            {
+                AddLog($"画面判定テンプレートを読み込めませんでした（{error}）。画面の確認をせずに動きます。");
+            }
+        }
+
+        private void AddLog(string message)
+        {
+            LogTextBox.AppendText($"{DateTime.Now:HH:mm:ss} {message}{Environment.NewLine}");
+            LogTextBox.ScrollToEnd();
+        }
+    }
+}

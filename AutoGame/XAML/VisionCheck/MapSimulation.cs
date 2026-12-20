@@ -392,9 +392,18 @@ internal sealed class MapSimulation : IMapController, IDisposable
         }
     }
 
+    private int _captures;
+
     public Mat CaptureFrame(CancellationToken cancellationToken)
     {
         Advance(CaptureMilliseconds);
+        // 部分行列（frame[rect]）の後始末はファイナライザー頼みなので、ときどき GC を回して画素のメモリを返す。
+        if (++_captures % 64 == 0)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+        }
+
         return Render();
     }
 
