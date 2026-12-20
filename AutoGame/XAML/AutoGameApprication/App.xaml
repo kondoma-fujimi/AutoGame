@@ -4,6 +4,11 @@
              xmlns:local="clr-namespace:AutoGameApprication"
              StartupUri="MenuWindow.xaml">
     <Application.Resources>
-         
+        <!-- 見た目（赤い図鑑風）は Themes/DexTheme.xaml にまとめてある -->
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Themes/DexTheme.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
     </Application.Resources>
 </Application>

@@ -2,13 +2,14 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="ログ出力"
-        Width="760"
-        Height="332"
-        MinWidth="620"
-        MinHeight="280"
+        Width="800"
+        Height="400"
+        MinWidth="660"
+        MinHeight="350"
         WindowStartupLocation="CenterOwner"
         ResizeMode="CanResize"
-        Background="White">
+        Style="{StaticResource DexWindowStyle}"
+        Tag="LOG">
     <Grid Margin="4">
         <Grid.RowDefinitions>
             <RowDefinition Height="30" />
@@ -21,8 +22,7 @@
                    FontSize="14" />
         <ListBox x:Name="LogListBox"
                  Grid.Row="1"
-                 BorderBrush="Black"
-                 BorderThickness="1"
+                 Style="{StaticResource DexLogListBoxStyle}"
                  FontFamily="Consolas"
                  FontSize="12"
                  ScrollViewer.HorizontalScrollBarVisibility="Auto"

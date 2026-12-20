@@ -17,7 +17,8 @@ namespace AutoGameApprication
             var debugMenu = new MenuItem
             {
                 Header = "Debug",
-                Foreground = new SolidColorBrush(Color.FromRgb(0xC0, 0x39, 0x2B)),
+                // 黒い画面の上でも読めるように、テーマのピンク寄りの赤（Themes/DexTheme.xaml）を使う
+                Foreground = (Brush)FindResource("DexErrorOnScreenBrush"),
                 ToolTip = "Debugビルドのときだけ表示されるメニューです"
             };
             debugMenu.Items.Add(CreateMenuItem("ログ出力...", ShowLogWindow));

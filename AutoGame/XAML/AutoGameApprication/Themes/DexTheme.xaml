@@ -1,0 +1,431 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!--
+        アプリ全体の見た目（赤い図鑑風）。App.xaml で読み込むので、どの画面からでも使える。
+        色はメニュー画面（MenuWindow.xaml）で使っている色をそのまま使う。
+
+          赤い本体   … ウィンドウの外側（DexWindowStyle）
+          黒い画面   … 中身を入れる場所（DexWindowStyle の中）
+          白い面     … 一覧・入力欄・結果など（DexCardStyle、ListBox、TextBox）
+          ボタン     … 濃いグレー（大事なボタン）と グレー
+          ランプ     … 水色＝動作中、黄色＝待機・注意
+
+        使い方：
+          ・ウィンドウに Style="{StaticResource DexWindowStyle}" と書くと、赤い本体と黒い画面の額縁に入る。
+            Tag="CONTROL" のように英語を書くと、タイトルの下に小さく出る（書かなくてもよい）。
+          ・Button / ToggleButton / TextBox / ListBox / ListView / GroupBox / Menu は
+            下の「名前なしスタイル」で全画面まとめて図鑑風になる（画面ごとに書かなくてよい）。
+          ・白い面にしたい Border は Style="{StaticResource DexCardStyle}"。
+          ・色を変えたいときは、このファイルの「色」だけ直せば全画面に反映される。
+    -->
+
+    <!-- ===================== 色 ===================== -->
+    <Color x:Key="DexShellLightColor">#FF7180</Color>
+    <Color x:Key="DexShellColor">#E63D55</Color>
+    <Color x:Key="DexShellDarkColor">#A71938</Color>
+    <Color x:Key="DexShellBorderColor">#741C2C</Color>
+    <Color x:Key="DexScreenColor">#202832</Color>
+    <Color x:Key="DexScreenBorderColor">#11171E</Color>
+    <Color x:Key="DexScreenPanelColor">#2B3540</Color>
+    <Color x:Key="DexScreenPanelBorderColor">#4A5864</Color>
+    <Color x:Key="DexSurfaceColor">#F1F4F5</Color>
+    <Color x:Key="DexSurfaceHoverColor">#DDE4E8</Color>
+    <Color x:Key="DexSurfaceBorderColor">#74828C</Color>
+    <Color x:Key="DexButtonMainColor">#252D35</Color>
+    <Color x:Key="DexButtonMainBorderColor">#0C1116</Color>
+    <Color x:Key="DexButtonColor">#52616B</Color>
+    <Color x:Key="DexButtonBorderColor">#26323A</Color>
+    <Color x:Key="DexLampCyanColor">#64E6FF</Color>
+    <Color x:Key="DexLampCyanStrokeColor">#173D52</Color>
+    <Color x:Key="DexLampYellowColor">#FFD45C</Color>
+    <Color x:Key="DexLampYellowStrokeColor">#663A23</Color>
+    <Color x:Key="DexLampBlueColor">#48B8F2</Color>
+    <Color x:Key="DexLabelColor">#8DEBFF</Color>
+    <Color x:Key="DexSubTextColor">#FFE6E8</Color>
+    <Color x:Key="DexInkColor">#1E252C</Color>
+    <Color x:Key="DexInkSubColor">#5E6B74</Color>
+    <Color x:Key="DexScreenTextColor">#E8EEF0</Color>
+    <Color x:Key="DexScreenSubTextColor">#93A4AE</Color>
+    <Color x:Key="DexLogTextColor">#AFC3CC</Color>
+    <!-- 状態の色（白い面の上で使う） -->
+    <Color x:Key="DexOkColor">#1FA971</Color>
+    <Color x:Key="DexErrorColor">#D7263D</Color>
+    <Color x:Key="DexWarnColor">#B7791F</Color>
+    <!-- 黒い画面の上のエラー文字（真っ赤だと本体の赤とまぎれるので、ピンク寄り） -->
+    <Color x:Key="DexErrorOnScreenColor">#FF8A95</Color>
+
+    <SolidColorBrush x:Key="DexShellBorderBrush" Color="{StaticResource DexShellBorderColor}" />
+    <SolidColorBrush x:Key="DexScreenBrush" Color="{StaticResource DexScreenColor}" />
+    <SolidColorBrush x:Key="DexScreenBorderBrush" Color="{StaticResource DexScreenBorderColor}" />
+    <SolidColorBrush x:Key="DexScreenPanelBrush" Color="{StaticResource DexScreenPanelColor}" />
+    <SolidColorBrush x:Key="DexScreenPanelBorderBrush" Color="{StaticResource DexScreenPanelBorderColor}" />
+    <SolidColorBrush x:Key="DexSurfaceBrush" Color="{StaticResource DexSurfaceColor}" />
+    <SolidColorBrush x:Key="DexSurfaceHoverBrush" Color="{StaticResource DexSurfaceHoverColor}" />
+    <SolidColorBrush x:Key="DexSurfaceBorderBrush" Color="{StaticResource DexSurfaceBorderColor}" />
+    <SolidColorBrush x:Key="DexButtonMainBrush" Color="{StaticResource DexButtonMainColor}" />
+    <SolidColorBrush x:Key="DexButtonMainBorderBrush" Color="{StaticResource DexButtonMainBorderColor}" />
+    <SolidColorBrush x:Key="DexButtonBrush" Color="{StaticResource DexButtonColor}" />
+    <SolidColorBrush x:Key="DexButtonBorderBrush" Color="{StaticResource DexButtonBorderColor}" />
+    <SolidColorBrush x:Key="DexLampCyanBrush" Color="{StaticResource DexLampCyanColor}" />
+    <SolidColorBrush x:Key="DexLampCyanStrokeBrush" Color="{StaticResource DexLampCyanStrokeColor}" />
+    <SolidColorBrush x:Key="DexLampYellowBrush" Color="{StaticResource DexLampYellowColor}" />
+    <SolidColorBrush x:Key="DexLampYellowStrokeBrush" Color="{StaticResource DexLampYellowStrokeColor}" />
+    <SolidColorBrush x:Key="DexLampBlueBrush" Color="{StaticResource DexLampBlueColor}" />
+    <SolidColorBrush x:Key="DexLabelBrush" Color="{StaticResource DexLabelColor}" />
+    <SolidColorBrush x:Key="DexSubTextBrush" Color="{StaticResource DexSubTextColor}" />
+    <SolidColorBrush x:Key="DexInkBrush" Color="{StaticResource DexInkColor}" />
+    <SolidColorBrush x:Key="DexInkSubBrush" Color="{StaticResource DexInkSubColor}" />
+    <SolidColorBrush x:Key="DexScreenTextBrush" Color="{StaticResource DexScreenTextColor}" />
+    <SolidColorBrush x:Key="DexScreenSubTextBrush" Color="{StaticResource DexScreenSubTextColor}" />
+    <SolidColorBrush x:Key="DexLogTextBrush" Color="{StaticResource DexLogTextColor}" />
+    <SolidColorBrush x:Key="DexOkBrush" Color="{StaticResource DexOkColor}" />
+    <SolidColorBrush x:Key="DexErrorBrush" Color="{StaticResource DexErrorColor}" />
+    <SolidColorBrush x:Key="DexWarnBrush" Color="{StaticResource DexWarnColor}" />
+    <SolidColorBrush x:Key="DexErrorOnScreenBrush" Color="{StaticResource DexErrorOnScreenColor}" />
+
+    <!-- 赤い本体（メニュー画面と同じ、左上が明るく右下が濃いグラデーション） -->
+    <LinearGradientBrush x:Key="DexShellBrush" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Offset="0" Color="{StaticResource DexShellLightColor}" />
+        <GradientStop Offset="0.32" Color="{StaticResource DexShellColor}" />
+        <GradientStop Offset="1" Color="{StaticResource DexShellDarkColor}" />
+    </LinearGradientBrush>
+
+    <!-- ===================== ランプ ===================== -->
+    <Style x:Key="DexLampCyanStyle" TargetType="Ellipse">
+        <Setter Property="Width" Value="14" />
+        <Setter Property="Height" Value="14" />
+        <Setter Property="Fill" Value="{StaticResource DexLampCyanBrush}" />
+        <Setter Property="Stroke" Value="{StaticResource DexLampCyanStrokeBrush}" />
+        <Setter Property="StrokeThickness" Value="3" />
+    </Style>
+    <Style x:Key="DexLampYellowStyle" TargetType="Ellipse" BasedOn="{StaticResource DexLampCyanStyle}">
+        <Setter Property="Fill" Value="{StaticResource DexLampYellowBrush}" />
+        <Setter Property="Stroke" Value="{StaticResource DexLampYellowStrokeBrush}" />
+    </Style>
+
+    <!-- ===================== ウィンドウの額縁 =====================
+         Template（テンプレート）＝部品の「見た目の絵」を描き直す仕組み。
+         ウィンドウの中身（今までのレイアウト）は ContentPresenter の場所にそのまま入る。
+         上の帯：左に水色ランプ、まん中にタイトル（Title）と英語の小見出し（Tag）、右に黄色ランプ。
+         Windows のタイトルバー（×ボタンなど）はそのまま残す。 -->
+    <Style x:Key="DexWindowStyle" TargetType="Window">
+        <Setter Property="Background" Value="{StaticResource DexShellBrush}" />
+        <Setter Property="Foreground" Value="{StaticResource DexScreenTextBrush}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Window">
+                    <Border Background="{TemplateBinding Background}"
+                            BorderBrush="{StaticResource DexShellBorderBrush}"
+                            BorderThickness="3">
+                        <AdornerDecorator>
+                            <DockPanel Margin="10,0,10,10">
+                                <Grid DockPanel.Dock="Top" Height="38">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <Ellipse Grid.Column="0" Margin="4,0,0,0" Style="{StaticResource DexLampCyanStyle}" />
+                                    <StackPanel Grid.Column="1"
+                                                HorizontalAlignment="Center"
+                                                VerticalAlignment="Center">
+                                        <TextBlock HorizontalAlignment="Center"
+                                                   Foreground="White"
+                                                   FontSize="15"
+                                                   FontWeight="Bold"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   Text="{TemplateBinding Title}" />
+                                        <TextBlock x:Name="SubTitle"
+                                                   HorizontalAlignment="Center"
+                                                   Foreground="{StaticResource DexSubTextBrush}"
+                                                   FontSize="10"
+                                                   FontWeight="SemiBold"
+                                                   Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" />
+                                    </StackPanel>
+                                    <Ellipse Grid.Column="2" Margin="0,0,4,0" Style="{StaticResource DexLampYellowStyle}" />
+                                </Grid>
+                                <Border Background="{StaticResource DexScreenBrush}"
+                                        BorderBrush="{StaticResource DexScreenBorderBrush}"
+                                        BorderThickness="5"
+                                        CornerRadius="16"
+                                        Padding="6"
+                                        TextElement.Foreground="{TemplateBinding Foreground}">
+                                    <ContentPresenter />
+                                </Border>
+                            </DockPanel>
+                        </AdornerDecorator>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="Tag" Value="{x:Null}">
+                            <Setter TargetName="SubTitle" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ===================== 面（Border に使う） ===================== -->
+    <!-- 白い面：一覧・結果・設定のまとまりを置く場所。中の文字は濃い色になる -->
+    <Style x:Key="DexCardStyle" TargetType="Border">
+        <Setter Property="Background" Value="{StaticResource DexSurfaceBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource DexSurfaceBorderBrush}" />
+        <Setter Property="BorderThickness" Value="2" />
+        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="Padding" Value="8" />
+        <Setter Property="TextElement.Foreground" Value="{StaticResource DexInkBrush}" />
+    </Style>
+
+    <!-- 黒い画面の中の、少し明るい帯：お知らせ・説明文を置く場所 -->
+    <Style x:Key="DexNoticeStyle" TargetType="Border">
+        <Setter Property="Background" Value="{StaticResource DexScreenPanelBrush}" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Padding" Value="10,4" />
+        <Setter Property="TextElement.Foreground" Value="{StaticResource DexScreenTextBrush}" />
+    </Style>
+
+    <!-- 液晶っぽい表示：次に送る操作などを水色の文字で見せる -->
+    <Style x:Key="DexLcdStyle" TargetType="Border">
+        <Setter Property="Background" Value="#0E141A" />
+        <Setter Property="BorderBrush" Value="{StaticResource DexScreenPanelBorderBrush}" />
+        <Setter Property="BorderThickness" Value="2" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Padding" Value="8,6" />
+        <Setter Property="TextElement.Foreground" Value="{StaticResource DexLampCyanBrush}" />
+    </Style>
+
+    <!-- 見出し（黒い画面の上の水色の小さい文字。メニュー画面の SELECT MODE と同じ） -->
+    <Style x:Key="DexLabelStyle" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{StaticResource DexLabelBrush}" />
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="Margin" Value="2,0,0,4" />
+    </Style>
+
+    <!-- ===================== ボタン（グレー） =====================
+         WPF標準のボタンはマウスを乗せると水色になるので、それを止めて
+         「白をうっすら重ねる」「押したら黒をうっすら重ねる」に置きかえている。 -->
+    <Style x:Key="DexButtonStyle" TargetType="ButtonBase">
+        <Setter Property="Foreground" Value="White" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="Background" Value="{StaticResource DexButtonBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource DexButtonBorderBrush}" />
+        <Setter Property="BorderThickness" Value="2" />
+        <Setter Property="Padding" Value="10,3" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ButtonBase">
+                    <Grid>
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="4" />
+                        <Border x:Name="Shine"
+                                Background="White"
+                                CornerRadius="4"
+                                Opacity="0" />
+                        <ContentPresenter Margin="{TemplateBinding Padding}"
+                                          HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                          RecognizesAccessKey="True" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Shine" Property="Opacity" Value="0.12" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Shine" Property="Background" Value="Black" />
+                            <Setter TargetName="Shine" Property="Opacity" Value="0.25" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.4" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 濃いグレー＝大事なボタン（メニューの「Game」と同じ色） -->
+    <Style x:Key="DexMainButtonStyle" TargetType="Button" BasedOn="{StaticResource DexButtonStyle}">
+        <Setter Property="Background" Value="{StaticResource DexButtonMainBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource DexButtonMainBorderBrush}" />
+    </Style>
+
+    <!-- 名前なし＝全部のボタンに効く -->
+    <Style TargetType="Button" BasedOn="{StaticResource DexButtonStyle}" />
+
+    <!-- オン/オフするボタン：オンの間は濃いグレー＋水色のふち -->
+    <Style TargetType="ToggleButton" BasedOn="{StaticResource DexButtonStyle}">
+        <Style.Triggers>
+            <Trigger Property="IsChecked" Value="True">
+                <Setter Property="Background" Value="{StaticResource DexButtonMainBrush}" />
+                <Setter Property="BorderBrush" Value="{StaticResource DexLampCyanBrush}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- ===================== 入力欄・選択欄 ===================== -->
+    <Style TargetType="TextBox">
+        <Setter Property="Background" Value="White" />
+        <Setter Property="BorderBrush" Value="{StaticResource DexSurfaceBorderBrush}" />
+        <Setter Property="Foreground" Value="{StaticResource DexInkBrush}" />
+        <Setter Property="Padding" Value="3,1" />
+    </Style>
+
+    <!-- ComboBox は Windows 標準の形のまま、文字とふちの色だけそろえる -->
+    <Style TargetType="ComboBox">
+        <Setter Property="Foreground" Value="{StaticResource DexInkBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource DexSurfaceBorderBrush}" />
+    </Style>
+
+    <!-- ===================== 一覧 ===================== -->
+    <Style TargetType="ListBox">
+        <Setter Property="Background" Value="{StaticResource DexSurfaceBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource DexSurfaceBorderBrush}" />
+        <Setter Property="BorderThickness" Value="2" />
+        <Setter Property="Foreground" Value="{StaticResource DexInkBrush}" />
+        <Setter Property="Padding" Value="2" />
+    </Style>
+
+    <!-- 一覧の1行（選んだ行を濃いグレーにする） -->
+    <Style TargetType="ListBoxItem">
+        <Setter Property="Padding" Value="6,3" />
+        <Setter Property="Margin" Value="0,1" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBoxItem">
+                    <Border x:Name="Bd"
+                            Background="Transparent"
+                            CornerRadius="6"
+                            Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource DexSurfaceHoverBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource DexButtonMainBrush}" />
+                            <Setter Property="Foreground" Value="White" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ログ用の一覧（黒地に薄い水色の文字）。Style="{StaticResource DexLogListBoxStyle}" で使う -->
+    <Style x:Key="DexLogListBoxStyle" TargetType="ListBox">
+        <Setter Property="Background" Value="{StaticResource DexScreenBorderBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource DexScreenPanelBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Foreground" Value="{StaticResource DexLogTextBrush}" />
+        <Setter Property="FontFamily" Value="Consolas" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Padding" Value="4" />
+        <Setter Property="ItemContainerStyle">
+            <Setter.Value>
+                <Style TargetType="ListBoxItem">
+                    <Setter Property="Padding" Value="4,0" />
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="ListBoxItem">
+                                <Border x:Name="Bd" Background="Transparent" Padding="{TemplateBinding Padding}">
+                                    <ContentPresenter />
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsSelected" Value="True">
+                                        <Setter TargetName="Bd" Property="Background" Value="{StaticResource DexScreenPanelBrush}" />
+                                        <Setter Property="Foreground" Value="White" />
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Style>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ログ用の入力欄（読み取り専用の TextBox を黒地に） -->
+    <Style x:Key="DexLogTextBoxStyle" TargetType="TextBox">
+        <Setter Property="Background" Value="{StaticResource DexScreenBorderBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource DexScreenPanelBorderBrush}" />
+        <Setter Property="Foreground" Value="{StaticResource DexLogTextBrush}" />
+        <Setter Property="FontFamily" Value="Consolas" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Padding" Value="4" />
+    </Style>
+
+    <Style TargetType="ListView">
+        <Setter Property="Background" Value="{StaticResource DexSurfaceBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource DexSurfaceBorderBrush}" />
+        <Setter Property="BorderThickness" Value="2" />
+        <Setter Property="Foreground" Value="{StaticResource DexInkBrush}" />
+    </Style>
+
+    <!-- ===================== まとまり（GroupBox） =====================
+         見出しは「黒いラベルに水色の文字」、中身は白い面。黒い画面の上でも白い面の上でも読める。 -->
+    <Style TargetType="GroupBox">
+        <Setter Property="Foreground" Value="{StaticResource DexInkBrush}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="GroupBox">
+                    <DockPanel>
+                        <Border DockPanel.Dock="Top"
+                                HorizontalAlignment="Left"
+                                Margin="0,0,0,4"
+                                Padding="8,2"
+                                CornerRadius="4"
+                                Background="{StaticResource DexScreenPanelBrush}">
+                            <ContentPresenter ContentSource="Header"
+                                              RecognizesAccessKey="True"
+                                              TextElement.Foreground="{StaticResource DexLabelBrush}"
+                                              TextElement.FontWeight="Bold"
+                                              TextElement.FontSize="11" />
+                        </Border>
+                        <Border Style="{StaticResource DexCardStyle}" Padding="6">
+                            <ContentPresenter />
+                        </Border>
+                    </DockPanel>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ===================== メニューバー ===================== -->
+    <!-- バーの文字は黒い画面の上なので明るく、開いた中身（白い箱）の文字は濃く -->
+    <Style TargetType="Menu">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{StaticResource DexScreenTextBrush}" />
+    </Style>
+    <Style TargetType="MenuItem">
+        <Setter Property="Foreground" Value="{StaticResource DexInkBrush}" />
+        <Style.Triggers>
+            <Trigger Property="Role" Value="TopLevelHeader">
+                <Setter Property="Foreground" Value="{StaticResource DexScreenTextBrush}" />
+            </Trigger>
+            <Trigger Property="Role" Value="TopLevelItem">
+                <Setter Property="Foreground" Value="{StaticResource DexScreenTextBrush}" />
+            </Trigger>
+            <MultiTrigger>
+                <MultiTrigger.Conditions>
+                    <Condition Property="Role" Value="TopLevelHeader" />
+                    <Condition Property="IsHighlighted" Value="True" />
+                </MultiTrigger.Conditions>
+                <Setter Property="Foreground" Value="{StaticResource DexInkBrush}" />
+            </MultiTrigger>
+            <MultiTrigger>
+                <MultiTrigger.Conditions>
+                    <Condition Property="Role" Value="TopLevelItem" />
+                    <Condition Property="IsHighlighted" Value="True" />
+                </MultiTrigger.Conditions>
+                <Setter Property="Foreground" Value="{StaticResource DexInkBrush}" />
+            </MultiTrigger>
+        </Style.Triggers>
+    </Style>
+</ResourceDictionary>
