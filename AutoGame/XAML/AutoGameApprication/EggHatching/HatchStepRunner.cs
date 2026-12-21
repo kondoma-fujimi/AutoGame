@@ -1149,6 +1149,95 @@ namespace AutoGameApprication.EggHatching
         }
 
         /// <summary>
+        /// ボックスを開き、R で 1 つずつ切りかえながらボックス名を読んで、ボックス1 から順の一覧にして返す。
+        /// 最初に読んだ名前にもう一度戻ったら 1 周したとみなす。
+        /// 開いたときのボックスが何番目かは、今の一覧（known）と同じ名前があればそれで合わせる。無ければ最初のボックスをボックス1 とみなす。
+        /// </summary>
+        public List<string> ReadAllBoxNames(IReadOnlyList<string> known, CancellationToken cancellationToken)
+        {
+            const int MaxBoxes = 40;
+            RequireOcr("ボックス名を読む");
+            OpenBox(cancellationToken);
+            MoveCursorForBoxName(cancellationToken);
+
+            var names = new List<string>();
+            for (int i = 0; i < MaxBoxes; i++)
+            {
+                string name = ReadStableBoxName(known, cancellationToken);
+                if (i > 0 && name.Length > 0 &&
+                    PokemonNameMatcher.Normalize(name) == PokemonNameMatcher.Normalize(names[0]))
+                {
+                    break;
+                }
+
+                _log($"  {i + 1} 個目: {PokemonNameMatcher.Display(name)}");
+                names.Add(name);
+                Press(SwitchButton.R, 700, "次のボックスへ", cancellationToken);
+                MoveCursorForBoxName(cancellationToken);
+            }
+
+            // 開いたときのボックスがボックス何番目だったかを、今の一覧と同じ名前から求めて並べ直す。
+            int offset = 0;
+            for (int i = 0; i < names.Count; i++)
+            {
+                int index = PokemonNameMatcher.FindBoxIndex(names[i], known);
+                if (index >= 0 && index < names.Count)
+                {
+                    offset = ((index - i) % names.Count + names.Count) % names.Count;
+                    _log($"「{names[i]}」が今の一覧の {index + 1} 番目と同じなので、それに合わせて並べます。");
+                    break;
+                }
+            }
+
+            var ordered = new string[names.Count];
+            for (int i = 0; i < names.Count; i++)
+            {
+                string name = names[i].Length > 0 ? names[i] : $"ボックス{(i + offset) % names.Count + 1}";
+                ordered[(i + offset) % names.Count] = name;
+            }
+
+            return ordered.ToList();
+        }
+
+        /// <summary>
+        /// 同じボックスを 3 回読み、一番多く読めた名前を返す（読めなければ空）。
+        /// 今の一覧の名前と同じ（濁点などの読み違いを含む）と分かる行は、一覧の名前に置きかえて数える。
+        /// </summary>
+        private string ReadStableBoxName(IReadOnlyList<string> known, CancellationToken cancellationToken)
+        {
+            var counts = new Dictionary<string, (string Text, int Count)>();
+            for (int attempt = 0; attempt < 3; attempt++)
+            {
+                using Mat frame = CaptureBase(cancellationToken);
+                foreach (MapLabel label in _ocr!.Read(frame, BoxScreenVision.BoxNameArea))
+                {
+                    string text = label.Text.Trim();
+                    int knownIndex = PokemonNameMatcher.FindBoxIndex(text, known);
+                    if (knownIndex >= 0)
+                    {
+                        text = known[knownIndex];
+                    }
+
+                    string key = PokemonNameMatcher.Normalize(text);
+                    if (key.Length == 0)
+                    {
+                        continue;
+                    }
+
+                    counts[key] = counts.TryGetValue(key, out var entry) ? (entry.Text, entry.Count + 1) : (text, 1);
+                }
+
+                Sleep(150, cancellationToken);
+            }
+
+            return counts.Values
+                .OrderByDescending(entry => entry.Count)
+                .ThenByDescending(entry => entry.Text.Length)
+                .Select(entry => entry.Text)
+                .FirstOrDefault() ?? string.Empty;
+        }
+
+        /// <summary>
         /// ボックス名を読み、一覧の何番目かを返す。文字認識は元の画像と明暗を反転した画像の両方で読むので、
         /// 読めた行を 1 つずつ一覧と比べる（つなげると「ボックス1 ホッワス1」のようになり一致しなくなる）。
         /// </summary>

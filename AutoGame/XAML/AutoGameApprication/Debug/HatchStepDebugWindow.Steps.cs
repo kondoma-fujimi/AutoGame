@@ -479,10 +479,12 @@ namespace AutoGameApprication
             AddRow(label, combo, toolTip);
         }
 
-        private void EditBoxNamesButton_Click(object sender, RoutedEventArgs e)
+        private void EditBoxNamesButton_Click(object sender, RoutedEventArgs e) => EditBoxNames(Egg.BoxNames);
+
+        private void EditBoxNames(IEnumerable<string> initialNames)
         {
             Keyboard.ClearFocus();
-            var editor = new BoxNameEditorWindow(Egg.BoxNames) { Owner = this };
+            var editor = new BoxNameEditorWindow(initialNames) { Owner = this };
             if (editor.ShowDialog() != true)
             {
                 return;
@@ -634,46 +636,10 @@ namespace AutoGameApprication
                 return;
             }
 
-            if (_loopTimer.IsEnabled && IsAutoMode)
-            {
-                ShowStepMessage("「状態遷移」タブの通常実行を止めてから使ってください。");
-                return;
-            }
-
-            if (!CanSendCommands(out string reason))
-            {
-                ShowStepMessage(reason);
-                return;
-            }
-
-            if (!_mainWindow.IsCapturing)
-            {
-                ShowStepMessage("映像がありません。ゲーム操作画面の「接続」でキャプチャボードに接続してください。");
-                return;
-            }
-
-            if (_controllerAccessor() is not SwitchController controller)
+            if (!TryCreateRunner(out HatchStepRunner? runner, out TemplateVisionAnalyzer? analyzer, out SwitchController? controller))
             {
                 return;
             }
-
-            Keyboard.ClearFocus();
-            Egg.Normalize();
-            TemplateVisionAnalyzer? analyzer = TemplateVisionAnalyzer.TryLoadDefault(out string? error);
-            if (analyzer is null)
-            {
-                AddLog($"画面判定テンプレートを読み込めませんでした（{error}）。画面の判定が要る工程は止まります。");
-            }
-
-            var runner = new HatchStepRunner(
-                controller,
-                _mainWindow.TryCopyLatestFrame,
-                analyzer,
-                WindowsOcrLabelReader.Shared,
-                Settings,
-                _mainWindow.ControllerProfile,
-                message => Dispatcher.BeginInvoke(() => AddLog(message)),
-                ConfirmOperation);
 
             var cancellation = new CancellationTokenSource();
             _runCancellation = cancellation;
@@ -716,19 +682,132 @@ namespace AutoGameApprication
                 {
                     null when task.Result == GameState.Completed => "完了しました。",
                     null => $"終わりました。次の工程は「{HatchStepRunner.DisplayName(task.Result)}」です。",
-                    OperationCanceledException => "停止しました。",
-                    ShinyFoundException => $"色違い候補で止めました: {failure.Message}",
-                    HatchStepException or NavigationException => $"止めました: {failure.Message}",
-                    _ => $"エラーで止めました: {failure.Message}"
+                    _ => DescribeFailure(failure)
                 };
-                RunStatusText.Text = message;
-                RunStatusText.Foreground = failure is null or OperationCanceledException ? Brushes.Black : InvalidBrush;
-                AddLog(message);
+                ShowRunResult(message, failure);
                 if (failure is null && task.Result != GameState.Completed)
                 {
                     SelectStep(task.Result);
                 }
             }, TaskScheduler.FromCurrentSynchronizationContext());
+        }
+
+        private static string DescribeFailure(Exception failure) => failure switch
+        {
+            OperationCanceledException => "停止しました。",
+            ShinyFoundException => $"色違い候補で止めました: {failure.Message}",
+            HatchStepException or NavigationException => $"止めました: {failure.Message}",
+            _ => $"エラーで止めました: {failure.Message}"
+        };
+
+        private void ShowRunResult(string message, Exception? failure)
+        {
+            RunStatusText.Text = message;
+            RunStatusText.Foreground = failure is null or OperationCanceledException ? Brushes.Black : InvalidBrush;
+            AddLog(message);
+        }
+
+        /// <summary>「ボックス名を画面から読む」: ボックスを開き、R で 1 つずつ切りかえながらボックス名を読んで一覧にする。</summary>
+        private void ReadBoxNamesButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (IsRunningSteps)
+            {
+                return;
+            }
+
+            if (!TryCreateRunner(out HatchStepRunner? runner, out TemplateVisionAnalyzer? analyzer, out SwitchController? controller))
+            {
+                return;
+            }
+
+            List<string> known = Egg.BoxNames.ToList();
+            var cancellation = new CancellationTokenSource();
+            _runCancellation = cancellation;
+            SetStepRunButtons(running: true);
+            RunStatusText.Text = "";
+            AddLog("ボックス名を画面から読み込みます。");
+            Task.Run(() =>
+            {
+                List<string> names = new();
+                NavigationRunner.RunWithAutomaticMode(controller, () => names = runner.ReadAllBoxNames(known, cancellation.Token));
+                return names;
+            }).ContinueWith(task =>
+            {
+                analyzer?.Dispose();
+                _runCancellation = null;
+                cancellation.Dispose();
+                ClearPendingOperation();
+                if (_closed)
+                {
+                    return;
+                }
+
+                SetStepRunButtons(running: false);
+                Exception? failure = task.Exception?.GetBaseException();
+                if (failure is not null)
+                {
+                    ShowRunResult(DescribeFailure(failure), failure);
+                    return;
+                }
+
+                ShowRunResult($"ボックス名を {task.Result.Count} 個読みました。読み違いがあれば直して OK を押してください。", null);
+                EditBoxNames(task.Result);
+            }, TaskScheduler.FromCurrentSynchronizationContext());
+        }
+
+        /// <summary>
+        /// 操作を送れるか確かめて、工程を実行するクラスを作る。送れないときはメッセージを出して false。
+        /// </summary>
+        private bool TryCreateRunner(
+            [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out HatchStepRunner? runner,
+            out TemplateVisionAnalyzer? analyzer,
+            [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out SwitchController? controller)
+        {
+            runner = null;
+            analyzer = null;
+            controller = null;
+            if (_loopTimer.IsEnabled && IsAutoMode)
+            {
+                ShowStepMessage("「状態遷移」タブの通常実行を止めてから使ってください。");
+                return false;
+            }
+
+            if (!CanSendCommands(out string reason))
+            {
+                ShowStepMessage(reason);
+                return false;
+            }
+
+            if (!_mainWindow.IsCapturing)
+            {
+                ShowStepMessage("映像がありません。ゲーム操作画面の「接続」でキャプチャボードに接続してください。");
+                return false;
+            }
+
+            if (_controllerAccessor() is not SwitchController connected)
+            {
+                return false;
+            }
+
+            controller = connected;
+            Keyboard.ClearFocus();
+            Egg.Normalize();
+            analyzer = TemplateVisionAnalyzer.TryLoadDefault(out string? error);
+            if (analyzer is null)
+            {
+                AddLog($"画面判定テンプレートを読み込めませんでした（{error}）。画面の判定が要る工程は止まります。");
+            }
+
+            runner = new HatchStepRunner(
+                connected,
+                _mainWindow.TryCopyLatestFrame,
+                analyzer,
+                WindowsOcrLabelReader.Shared,
+                Settings,
+                _mainWindow.ControllerProfile,
+                message => Dispatcher.BeginInvoke(() => AddLog(message)),
+                ConfirmOperation);
+            return true;
         }
 
         /// <summary>工程の実行スレッドから呼ばれる。「1操作ずつ確認」がオンなら、送る・送らないが押されるまで待つ。</summary>

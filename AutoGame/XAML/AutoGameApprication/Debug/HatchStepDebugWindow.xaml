@@ -53,6 +53,8 @@
                                         ToolTip="この画面の設定と孵化メニューの内容をプロジェクトファイルに保存します" />
                                 <Button Content="ボックス名を編集…" Click="EditBoxNamesButton_Click"
                                         ToolTip="ゲームのボックス名に合わせて、ボックス名の一覧を編集します（孵化メニューの「編集」と同じ一覧）" />
+                                <Button Content="画面から読み込む" Click="ReadBoxNamesButton_Click"
+                                        ToolTip="ボックスを開いて R で 1 つずつ切りかえ、ボックス名を文字認識で読んで一覧にします（最後に確認・修正できます）。コントローラーの接続が必要です" />
                                 <TextBlock x:Name="SettingsMessageText" VerticalAlignment="Center" Foreground="#C0392B" TextWrapping="Wrap" />
                             </StackPanel>
                             <ScrollViewer VerticalScrollBarVisibility="Auto">
