@@ -30,7 +30,7 @@ try
         "refmap-simulate" => MapReferenceCheck.Simulate("samples/SV/Map", DefaultTemplates,
             args.Length >= 2 ? int.Parse(args[1]) : 1, args.Length >= 3 ? double.Parse(args[2]) : 2.2,
             args.Length >= 4 ? double.Parse(args[3]) : 4.4),
-        "box" when args.Length >= 2 => BoxCheck(args[1]),
+        "box" when args.Length >= 2 => BoxCheck(args[1], args.Length >= 3 ? args[2] : null),
         "crop" when args.Length >= 7 => Crop(args[1], int.Parse(args[2]), int.Parse(args[3]), int.Parse(args[4]), int.Parse(args[5]), args[6]),
         _ => Usage()
     };
@@ -56,8 +56,8 @@ static void PrintUsage()
               ファイル名に「.cursor2」のように書くと、カーソル位置(0始まり)も確認します。
           classify <画像またはフォルダー> [テンプレートフォルダー]
               画像を判定して、各画面の一致度を表示します。
-          box <画像またはフォルダー>
-              ボックス画面のカーソル位置・ポケモンのいる欄・色違いマークの値を表示します。
+          box <画像またはフォルダー> [見本のアイコン.png]
+              ボックス画面のカーソル位置・ポケモンのいる欄・色違いマークの値を表示します（見本のアイコンを渡すと各マスの似ている度合いも表示）。
           crop <画像> <x> <y> <幅> <高さ> <出力.png>
               画像を 1280x720 に合わせてから指定範囲を切り出し、テンプレート画像(グレースケール)として保存します。
           simulate [seed] [速さ px/ms]
@@ -165,8 +165,15 @@ static int Crop(string imagePath, int x, int y, int width, int height, string ou
     return 0;
 }
 
-int BoxCheck(string path)
+int BoxCheck(string path, string? iconPath)
 {
+    using Mat? icon = iconPath is null ? null : Cv2.ImRead(iconPath, ImreadModes.Unchanged);
+    using IconFeature? reference = icon is null ? null : BoxScreenVision.ExtractIcon(icon);
+    if (iconPath is not null && reference is null)
+    {
+        Console.WriteLine("見本のアイコンから絵を取り出せませんでした。");
+    }
+
     string[] files = Directory.Exists(path)
         ? Directory.GetFiles(path).Where(file => imageExtensions.Contains(Path.GetExtension(file).ToLowerInvariant())).OrderBy(file => file).ToArray()
         : [path];
@@ -186,7 +193,9 @@ int BoxCheck(string path)
                 BoxPosition position = BoxPosition.Cell(row, column);
                 double occupancy = BoxScreenVision.OccupancyScore(baseBgr, position);
                 string mark = occupancy >= BoxScreenVision.OccupiedThreshold ? "■" : "□";
-                return $"{mark}{occupancy:F2}";
+                return reference is null || occupancy < BoxScreenVision.OccupiedThreshold
+                    ? $"{mark}{occupancy:F2}"
+                    : $"{mark}{BoxScreenVision.IconSimilarity(baseBgr, position, reference):F2}";
             });
             Console.WriteLine($"  {row + 1}段目: {string.Join(" ", cells)}");
         }

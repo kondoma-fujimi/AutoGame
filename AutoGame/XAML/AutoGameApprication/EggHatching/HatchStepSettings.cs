@@ -37,6 +37,15 @@ namespace AutoGameApprication.EggHatching
         /// <summary>親2を入れる手持ちの位置（1〜6）。</summary>
         public int Parent2PartySlot { get; set; } = 3;
 
+        /// <summary>
+        /// 親1の見本のアイコン（ゲーム画面のボックスのマスから切り出した PNG）。あれば似ているマスから先に名前を確かめる。
+        /// 無くても全部のマスを名前で確かめるので見つけられる。
+        /// </summary>
+        public byte[] Parent1IconPng { get; set; } = Array.Empty<byte>();
+
+        /// <summary>親2の見本のアイコン。</summary>
+        public byte[] Parent2IconPng { get; set; } = Array.Empty<byte>();
+
         /// <summary>指定したボックスに親がいなければ、ほかのボックスも順に探す。</summary>
         public bool SearchAllBoxes { get; set; }
 
@@ -137,6 +146,8 @@ namespace AutoGameApprication.EggHatching
             CircleStepMilliseconds = Math.Max(30, CircleStepMilliseconds);
             DialogCheckMilliseconds = Math.Max(300, DialogCheckMilliseconds);
             RestaurantDestination ??= string.Empty;
+            Parent1IconPng ??= Array.Empty<byte>();
+            Parent2IconPng ??= Array.Empty<byte>();
             BasketRoute ??= string.Empty;
         }
     }

@@ -97,8 +97,8 @@ namespace AutoGameApprication
             {
                 case GameState.GatherParents:
                     AddHeader("親（孵化メニューと同じ設定）");
-                    AddParent("親1", Egg.Parent1);
-                    AddParent("親2", Egg.Parent2);
+                    AddParent("親1", Egg.Parent1, () => s.Parent1IconPng, png => s.Parent1IconPng = png);
+                    AddParent("親2", Egg.Parent2, () => s.Parent2IconPng, png => s.Parent2IconPng = png);
                     AddHeader("手持ちに入れる位置");
                     AddInt("親1を入れる手持ち（1〜6）", () => s.Parent1PartySlot, v => s.Parent1PartySlot = v, 1, 6,
                         "そこにいたポケモンは、親1がいたボックスのマスへ入れかわります");
@@ -206,7 +206,7 @@ namespace AutoGameApprication
             AddInt("ボタンを押した後の待ち（ミリ秒）", () => s.ButtonWaitMilliseconds, v => s.ButtonWaitMilliseconds = v, 50, 5000);
         }
 
-        private void AddParent(string label, PokemonBoxSelection selection)
+        private void AddParent(string label, PokemonBoxSelection selection, Func<byte[]> getIcon, Action<byte[]> setIcon)
         {
             AddText($"{label}のポケモン名", () => selection.PokemonName, text =>
             {
@@ -225,6 +225,78 @@ namespace AutoGameApprication
                 selection.BoxName = index >= 0 && index < Egg.BoxNames.Count ? Egg.BoxNames[index] : string.Empty;
                 _eggSettingsChanged?.Invoke();
             }, "（未選択：全部のボックスを探す）");
+            AddIcon($"{label}の見本のアイコン（任意）", getIcon, setIcon);
+        }
+
+        /// <summary>見本のアイコン（ゲーム画面のボックスのマスを切り出した画像）を選ぶ欄。</summary>
+        private void AddIcon(string label, Func<byte[]> get, Action<byte[]> set)
+        {
+            var preview = new System.Windows.Controls.Image { Width = 40, Height = 40, Margin = new Thickness(0, 0, 6, 0), Stretch = Stretch.Uniform };
+            var status = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Foreground = Brushes.Gray, Margin = new Thickness(6, 0, 0, 0) };
+            void Refresh()
+            {
+                byte[] png = get();
+                preview.Source = null;
+                status.Text = png.Length == 0 ? "なし（名前だけで探します）" : "";
+                if (png.Length == 0)
+                {
+                    return;
+                }
+
+                try
+                {
+                    var bitmap = new System.Windows.Media.Imaging.BitmapImage();
+                    bitmap.BeginInit();
+                    bitmap.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+                    bitmap.StreamSource = new MemoryStream(png);
+                    bitmap.EndInit();
+                    bitmap.Freeze();
+                    preview.Source = bitmap;
+                }
+                catch (Exception exception) when (exception is NotSupportedException or IOException)
+                {
+                    status.Text = "画像を表示できません";
+                }
+            }
+
+            var load = new Button { Content = "画像ファイルから…" };
+            load.Click += (_, _) =>
+            {
+                var dialog = new Microsoft.Win32.OpenFileDialog { Filter = "画像|*.png;*.jpg;*.jpeg;*.bmp" };
+                if (dialog.ShowDialog(this) != true)
+                {
+                    return;
+                }
+
+                using Mat image = Cv2.ImRead(dialog.FileName, ImreadModes.Unchanged);
+                using IconFeature? feature = image.Empty() ? null : BoxScreenVision.ExtractIcon(image);
+                if (feature is null)
+                {
+                    SettingsMessageText.Text = "この画像からポケモンの絵を取り出せませんでした。ボックスのマス 1 つ分を切り出した画像を選んでください。";
+                    return;
+                }
+
+                set(image.ImEncode(".png"));
+                SettingsMessageText.Text = "";
+                AddLog($"{label}を {Path.GetFileName(dialog.FileName)} にしました。");
+                Refresh();
+            };
+            var clear = new Button { Content = "消す" };
+            clear.Click += (_, _) =>
+            {
+                set(Array.Empty<byte>());
+                Refresh();
+            };
+
+            var panel = new StackPanel { Orientation = Orientation.Horizontal };
+            panel.Children.Add(preview);
+            panel.Children.Add(load);
+            panel.Children.Add(clear);
+            panel.Children.Add(status);
+            Refresh();
+            AddRow(label, panel,
+                "ゲーム画面のボックスのマス 1 つ分を切り出した画像（カーソルの当たっていないマス）。" +
+                "あると、似ているマスから先に名前を確かめるので早く見つかります。無くても全部のマスを名前で確かめます");
         }
 
         private void SetHatchBox(int index)

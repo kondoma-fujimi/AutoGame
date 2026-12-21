@@ -212,6 +212,132 @@ public static class BoxScreenVision
         return Cv2.CountNonZero(white) / (double)(area.Width * area.Height);
     }
 
+    /// <summary>マスの中のアイコンを比べる範囲（縁の線を除く）。</summary>
+    public static Rect IconRect(BoxPosition position)
+    {
+        Rect sprite = SpriteRect(position);
+        return new Rect(sprite.X + 4, sprite.Y + 4, sprite.Width - 8, sprite.Height - 8);
+    }
+
+    /// <summary>
+    /// アイコンの特徴（背景を除いた部分の色の分布と形）。見本の画像（ゲーム画面から切り出したアイコン）と
+    /// ボックスのマスを比べて、似ている順に探すために使う。大きさが違っても比べられるよう、形は 32x32 にそろえる。
+    /// 背景が取れない（ほぼ空の）ときは null。
+    /// </summary>
+    public static IconFeature? ExtractIcon(Mat image)
+    {
+        if (image.Empty() || image.Width < 8 || image.Height < 8)
+        {
+            return null;
+        }
+
+        using var bgr = new Mat();
+        using var mask = new Mat();
+        bool hasAlpha = false;
+        if (image.Channels() == 4)
+        {
+            Cv2.CvtColor(image, bgr, ColorConversionCodes.BGRA2BGR);
+            Mat[] channels = Cv2.Split(image);
+            try
+            {
+                Cv2.MinMaxLoc(channels[3], out double minAlpha, out _);
+                if (minAlpha < 128)
+                {
+                    Cv2.Threshold(channels[3], mask, 128, 255, ThresholdTypes.Binary);
+                    hasAlpha = true;
+                }
+            }
+            finally
+            {
+                foreach (Mat channel in channels)
+                {
+                    channel.Dispose();
+                }
+            }
+        }
+        else if (image.Channels() == 1)
+        {
+            Cv2.CvtColor(image, bgr, ColorConversionCodes.GRAY2BGR);
+        }
+        else
+        {
+            image.CopyTo(bgr);
+        }
+
+        if (!hasAlpha)
+        {
+            using Mat foreground = ForegroundMask(bgr);
+            using Mat kernel = Cv2.GetStructuringElement(MorphShapes.Rect, new Size(2, 2));
+            Cv2.MorphologyEx(foreground, mask, MorphTypes.Open, kernel);
+        }
+
+        if (!hasAlpha)
+        {
+            // 切り出した範囲にマスの縁の線が入っていても絵と間違えないよう、外周の数画素は使わない。
+            int band = Math.Max(3, Math.Min(mask.Width, mask.Height) / 16);
+            mask.Rectangle(new Rect(0, 0, mask.Width, mask.Height), Scalar.All(0), band * 2);
+        }
+
+        if (Cv2.CountNonZero(mask) < 30)
+        {
+            return null;
+        }
+
+        Rect bounds = Cv2.BoundingRect(mask);
+        using var crop = new Mat(bgr, bounds);
+        using var cropMask = new Mat(mask, bounds);
+        using var hsv = new Mat();
+        Cv2.CvtColor(crop, hsv, ColorConversionCodes.BGR2HSV);
+        var histogram = new Mat();
+        Cv2.CalcHist(new[] { hsv }, new[] { 0, 1 }, cropMask, histogram, 2, new[] { 18, 8 }, new[] { new Rangef(0, 180), new Rangef(0, 256) });
+        Cv2.Normalize(histogram, histogram, 1, 0, NormTypes.L1);
+
+        using var gray = new Mat();
+        Cv2.CvtColor(crop, gray, ColorConversionCodes.BGR2GRAY);
+        using var graySmall = new Mat();
+        using var maskSmall = new Mat();
+        Cv2.Resize(gray, graySmall, new Size(32, 32), 0, 0, InterpolationFlags.Area);
+        Cv2.Resize(cropMask, maskSmall, new Size(32, 32), 0, 0, InterpolationFlags.Nearest);
+        var shape = new Mat(32, 32, MatType.CV_32FC1, Scalar.All(0));
+        using (var grayFloat = new Mat())
+        {
+            graySmall.ConvertTo(grayFloat, MatType.CV_32FC1);
+            grayFloat.CopyTo(shape, maskSmall);
+        }
+
+        return new IconFeature(histogram, shape, bounds.Width / (double)bounds.Height);
+    }
+
+    /// <summary>2 つのアイコンの似ている度合い（0〜1）。色の分布・形・縦横比を合わせた値。</summary>
+    public static double IconSimilarity(IconFeature a, IconFeature b)
+    {
+        double color = 1 - Cv2.CompareHist(a.Histogram, b.Histogram, HistCompMethods.Bhattacharyya);
+        using var result = new Mat();
+        Cv2.MatchTemplate(a.Shape, b.Shape, result, TemplateMatchModes.CCoeffNormed);
+        double shape = result.At<float>(0, 0);
+        if (!double.IsFinite(shape))
+        {
+            shape = 0;
+        }
+
+        double aspect = Math.Min(a.Aspect, b.Aspect) / Math.Max(a.Aspect, b.Aspect);
+        return Math.Clamp(0.5 * color + 0.3 * Math.Max(0, shape) + 0.2 * aspect, 0, 1);
+    }
+
+    /// <summary>マスのアイコンと見本の似ている度合い。マスが空なら 0。</summary>
+    public static double IconSimilarity(Mat baseBgr, BoxPosition position, IconFeature reference)
+    {
+        Rect rect = IconRect(position).Intersect(new Rect(0, 0, baseBgr.Width, baseBgr.Height));
+        if (rect.Width < 8 || rect.Height < 8)
+        {
+            return 0;
+        }
+
+        using var region = new Mat(baseBgr, rect);
+        using IconFeature? feature = ExtractIcon(region);
+        return feature is null ? 0 : IconSimilarity(reference, feature);
+    }
+
     private static Mat ForegroundMask(Mat regionBgr)
     {
         // 縁の 3 画素の中央値を背景色とする（選択中の黄色・通常の青緑のどちらでも使える）。
@@ -250,6 +376,27 @@ public static class BoxScreenVision
         var mask = new Mat();
         Cv2.Threshold(gray, mask, 28, 255, ThresholdTypes.Binary);
         return mask;
+    }
+}
+
+/// <summary>アイコンの特徴（BoxScreenVision.ExtractIcon で作る）。</summary>
+public sealed class IconFeature : IDisposable
+{
+    public IconFeature(Mat histogram, Mat shape, double aspect)
+    {
+        Histogram = histogram;
+        Shape = shape;
+        Aspect = aspect;
+    }
+
+    public Mat Histogram { get; }
+    public Mat Shape { get; }
+    public double Aspect { get; }
+
+    public void Dispose()
+    {
+        Histogram.Dispose();
+        Shape.Dispose();
     }
 }
 

@@ -164,8 +164,8 @@ namespace AutoGameApprication.EggHatching
             RequireOcr("ボックスの親を名前で探す");
             var parents = new[]
             {
-                (Label: "親1", Selection: Egg.Parent1, Slot: S.Parent1PartySlot - 1),
-                (Label: "親2", Selection: Egg.Parent2, Slot: S.Parent2PartySlot - 1)
+                (Label: "親1", Selection: Egg.Parent1, Slot: S.Parent1PartySlot - 1, Icon: S.Parent1IconPng),
+                (Label: "親2", Selection: Egg.Parent2, Slot: S.Parent2PartySlot - 1, Icon: S.Parent2IconPng)
             };
             foreach (var parent in parents)
             {
@@ -185,21 +185,34 @@ namespace AutoGameApprication.EggHatching
             foreach (var parent in parents)
             {
                 string name = parent.Selection.PokemonName;
-                int inParty = FindInParty(name, settledSlots, cancellationToken);
-                if (inParty == parent.Slot)
+                using IconFeature? icon = DecodeIcon(parent.Icon);
+                // ボックスの中を隅々まで探す。手持ちは、ボックスのどこにもいなかったときだけ確かめる（前回の続きで手持ちに残っている場合）。
+                (int box, BoxPosition cell) = SearchBoxes(parent.Label, parent.Selection, icon, cancellationToken);
+                if (cell.IsValid)
                 {
-                    _log($"{parent.Label}「{name}」は手持ち{parent.Slot + 1}にいます。");
-                }
-                else if (inParty >= 0)
-                {
-                    _log($"{parent.Label}「{name}」は手持ち{inParty + 1}にいるので、手持ち{parent.Slot + 1}へ入れかえます。");
-                    MovePokemon(BoxPosition.PartySlot(inParty), BoxPosition.PartySlot(parent.Slot), cancellationToken);
+                    _log($"{parent.Label}「{name}」を{BoxName(box)}の{cell}で見つけました。手持ち{parent.Slot + 1}へ移します。");
+                    MovePokemon(cell, BoxPosition.PartySlot(parent.Slot), cancellationToken);
                 }
                 else
                 {
-                    (int box, BoxPosition cell) = SearchBoxes(parent.Label, parent.Selection, cancellationToken);
-                    _log($"{parent.Label}「{name}」を{BoxName(box)}の{cell}で見つけました。手持ち{parent.Slot + 1}へ移します。");
-                    MovePokemon(cell, BoxPosition.PartySlot(parent.Slot), cancellationToken);
+                    _log($"{parent.Label}「{name}」がボックスにいないので、手持ちを確かめます。");
+                    int inParty = FindInParty(name, settledSlots, cancellationToken);
+                    if (inParty < 0)
+                    {
+                        throw new HatchStepException(
+                            $"{parent.Label}「{name}」がボックスにも手持ちにも見つかりません。" +
+                            (S.SearchAllBoxes ? "" : "ほかのボックスも探すときは「全部のボックスを探す」をオンにしてください。"));
+                    }
+
+                    if (inParty == parent.Slot)
+                    {
+                        _log($"{parent.Label}「{name}」は手持ち{parent.Slot + 1}にいます。");
+                    }
+                    else
+                    {
+                        _log($"{parent.Label}「{name}」は手持ち{inParty + 1}にいるので、手持ち{parent.Slot + 1}へ入れかえます。");
+                        MovePokemon(BoxPosition.PartySlot(inParty), BoxPosition.PartySlot(parent.Slot), cancellationToken);
+                    }
                 }
 
                 (string nickname, string species) = ReadSelectedName(BoxPosition.PartySlot(parent.Slot), cancellationToken);
@@ -245,7 +258,7 @@ namespace AutoGameApprication.EggHatching
         }
 
         /// <summary>指定のボックス（と、設定によってはほかのボックス）から名前の一致するポケモンを探す。</summary>
-        private (int Box, BoxPosition Cell) SearchBoxes(string label, PokemonBoxSelection parent, CancellationToken cancellationToken)
+        private (int Box, BoxPosition Cell) SearchBoxes(string label, PokemonBoxSelection parent, IconFeature? icon, CancellationToken cancellationToken)
         {
             var boxes = new List<int>();
             if (parent.BoxIndex >= 0 && parent.BoxIndex < BoxCount)
@@ -261,7 +274,7 @@ namespace AutoGameApprication.EggHatching
             foreach (int box in boxes)
             {
                 GoToBox(box, cancellationToken);
-                BoxPosition cell = FindInBox(parent.PokemonName, cancellationToken);
+                BoxPosition cell = FindInBox(parent.PokemonName, icon, cancellationToken);
                 if (cell.IsValid)
                 {
                     return (box, cell);
@@ -270,15 +283,28 @@ namespace AutoGameApprication.EggHatching
                 _log($"{BoxName(box)}には{label}「{parent.PokemonName}」がいませんでした。");
             }
 
-            throw new HatchStepException(
-                $"{label}「{parent.PokemonName}」がボックスに見つかりません。" +
-                (S.SearchAllBoxes ? "" : "ほかのボックスも探すときは「全部のボックスを探す」をオンにしてください。"));
+            return (-1, BoxPosition.None);
         }
 
-        /// <summary>今のボックスのポケモンを順に選び、右上の名前が一致するマスを返す。無ければ None。</summary>
-        private BoxPosition FindInBox(string name, CancellationToken cancellationToken)
+        /// <summary>
+        /// 今のボックスのポケモンを全部順に選び、右上の名前が一致するマスを返す。無ければ None。
+        /// 見本のアイコンがあれば、アイコンが似ているマスから先に確かめる（全部のマスを確かめるのは同じ）。
+        /// </summary>
+        private BoxPosition FindInBox(string name, IconFeature? icon, CancellationToken cancellationToken)
         {
-            foreach (BoxPosition cell in OccupiedCells(cancellationToken))
+            List<BoxPosition> cells = OccupiedCells(cancellationToken);
+            if (icon is not null && cells.Count > 1)
+            {
+                using Mat frame = CaptureBase(cancellationToken);
+                var scored = cells.Select(cell => (Cell: cell, Score: BoxScreenVision.IconSimilarity(frame, cell, icon)))
+                    .OrderByDescending(item => item.Score)
+                    .ToList();
+                cells = scored.Select(item => item.Cell).ToList();
+                _log("見本のアイコンに似ている順: " + string.Join("、", scored.Take(3).Select(item => $"{item.Cell}（{item.Score:F2}）")));
+            }
+
+            _log($"ポケモンのいるマス {cells.Count} 個を確かめます。");
+            foreach (BoxPosition cell in cells)
             {
                 (string nickname, string species) = ReadSelectedName(cell, cancellationToken);
                 _log($"  {cell}: {PokemonNameMatcher.Display(nickname)} / {PokemonNameMatcher.Display(species)}");
@@ -783,7 +809,7 @@ namespace AutoGameApprication.EggHatching
             RequireOcr("ボックス名を読む");
             MoveCursorForBoxName(cancellationToken);
             int unknown = 0;
-            for (int attempt = 0; attempt < BoxCount + 6; attempt++)
+            for (int attempt = 0; attempt < BoxCount * 2 + 12; attempt++)
             {
                 using Mat frame = CaptureBase(cancellationToken);
                 BoxPosition cursor = BoxScreenVision.DetectCursor(frame, out _);
@@ -794,8 +820,7 @@ namespace AutoGameApprication.EggHatching
                     continue;
                 }
 
-                string text = ReadText(frame, BoxScreenVision.BoxNameArea);
-                int current = PokemonNameMatcher.FindBoxIndex(text, Egg.BoxNames);
+                (string text, int current) = ReadBoxName(frame);
                 if (current == target)
                 {
                     return;
@@ -804,7 +829,14 @@ namespace AutoGameApprication.EggHatching
                 SwitchButton button;
                 if (current < 0)
                 {
-                    if (++unknown > 3)
+                    // 読み違いのことがあるので、すぐには切りかえず何回か読み直す。
+                    if (++unknown % 3 != 0)
+                    {
+                        Sleep(250, cancellationToken);
+                        continue;
+                    }
+
+                    if (unknown > 9)
                     {
                         throw new HatchStepException(
                             $"ボックス名「{PokemonNameMatcher.Display(text)}」がボックス名の一覧にありません。孵化メニューの「編集」でゲームのボックス名に合わせてください。");
@@ -1028,6 +1060,23 @@ namespace AutoGameApprication.EggHatching
         // 共通
         // ------------------------------------------------------------------
 
+        private IconFeature? DecodeIcon(byte[]? png)
+        {
+            if (png is not { Length: > 0 })
+            {
+                return null;
+            }
+
+            using Mat image = Cv2.ImDecode(png, ImreadModes.Unchanged);
+            IconFeature? feature = image.Empty() ? null : BoxScreenVision.ExtractIcon(image);
+            if (feature is null)
+            {
+                _log("見本のアイコンから絵を取り出せなかったので、アイコンは使わずに探します。");
+            }
+
+            return feature;
+        }
+
         private NavigationRunner CreateNavigationRunner() =>
             new(_controller, _copyLatestFrame, _analyzer, _settings.Navigation, _profile, _log);
 
@@ -1046,6 +1095,37 @@ namespace AutoGameApprication.EggHatching
                 throw new HatchStepException(
                     $"文字認識が使えないため、{what}ことができません。Windows の設定 → 時刻と言語 → 言語 → 日本語 → オプション で「光学式文字認識」を入れてください。");
             }
+        }
+
+        /// <summary>
+        /// ボックス名を読み、一覧の何番目かを返す。文字認識は元の画像と明暗を反転した画像の両方で読むので、
+        /// 読めた行を 1 つずつ一覧と比べる（つなげると「ボックス1 ホッワス1」のようになり一致しなくなる）。
+        /// </summary>
+        private (string Text, int Index) ReadBoxName(Mat baseBgr)
+        {
+            if (_ocr is not { IsAvailable: true })
+            {
+                return (string.Empty, -1);
+            }
+
+            List<string> texts = _ocr.Read(baseBgr, BoxScreenVision.BoxNameArea).Select(label => label.Text).ToList();
+            return MatchBoxName(texts, Egg.BoxNames);
+        }
+
+        public static (string Text, int Index) MatchBoxName(IReadOnlyList<string> texts, IReadOnlyList<string> boxNames)
+        {
+            foreach (string text in texts)
+            {
+                int index = PokemonNameMatcher.FindBoxIndex(text, boxNames);
+                if (index >= 0)
+                {
+                    return (text, index);
+                }
+            }
+
+            // 1 つの名前が 2 行に分かれて読めたときのため、つなげたものも比べる。
+            string joined = string.Concat(texts);
+            return (texts.Count == 0 ? string.Empty : string.Join(" / ", texts), PokemonNameMatcher.FindBoxIndex(joined, boxNames));
         }
 
         private string ReadText(Mat baseBgr, Rect area)
@@ -1197,8 +1277,8 @@ namespace AutoGameApprication.EggHatching
             {
                 if (BoxScreenVision.CanReadBoxName(cursor))
                 {
-                    string boxText = Read(BoxScreenVision.BoxNameArea);
-                    int boxIndex = PokemonNameMatcher.FindBoxIndex(boxText, egg.BoxNames);
+                    (string boxText, int boxIndex) = MatchBoxName(
+                        ocr!.Read(baseBgr, BoxScreenVision.BoxNameArea).Select(label => label.Text).ToList(), egg.BoxNames);
                     lines.Add($"ボックス名：{PokemonNameMatcher.Display(boxText)}" + (boxIndex >= 0 ? $"（{boxIndex + 1} 番目）" : "（一覧に無い）"));
                 }
                 else
