@@ -15,7 +15,10 @@ public enum BoxArea
     Party,
 
     /// <summary>ボックスのマス（Row = 0〜4、Column = 0〜5）。</summary>
-    Box
+    Box,
+
+    /// <summary>ボックス名の欄（L/R の間）。</summary>
+    Header
 }
 
 public readonly record struct BoxPosition(BoxArea Area, int Row, int Column)
@@ -26,12 +29,15 @@ public readonly record struct BoxPosition(BoxArea Area, int Row, int Column)
 
     public static BoxPosition Cell(int row, int column) => new(BoxArea.Box, row, column);
 
+    public static BoxPosition BoxHeader => new(BoxArea.Header, -1, -1);
+
     public bool IsValid => Area != BoxArea.None;
 
     public override string ToString() => Area switch
     {
         BoxArea.Party => $"手持ち{Row + 1}",
         BoxArea.Box => $"ボックス{Row + 1}段目{Column + 1}列目",
+        BoxArea.Header => "ボックス名",
         _ => "不明"
     };
 }
@@ -62,6 +68,9 @@ public static class BoxScreenVision
     /// <summary>色違いのマーク（キラキラ）が出る場所の既定値。実機の色違いの画像で合わせ直せるよう設定にも持つ。</summary>
     public static readonly Rect DefaultShinyMarkArea = new(1105, 55, 70, 40);
 
+    /// <summary>ボックス名の欄全体（カーソルが当たると黄色くなる）。</summary>
+    public static readonly Rect HeaderRect = new(385, 80, 330, 38);
+
     public static Rect PartyCell(int index) => new(PartyLeft, GridTop + CellPitch * index, PartyWidth, CellSize);
 
     public static Rect BoxCell(int row, int column) => new(GridLeft + CellPitch * column, GridTop + CellPitch * row, CellSize, CellSize);
@@ -70,6 +79,7 @@ public static class BoxScreenVision
     {
         BoxArea.Party => PartyCell(position.Row),
         BoxArea.Box => BoxCell(position.Row, position.Column),
+        BoxArea.Header => HeaderRect,
         _ => new Rect()
     };
 
@@ -139,7 +149,7 @@ public static class BoxScreenVision
         Cv2.InRange(hsv, new Scalar(18, 120, 150), new Scalar(38, 255, 255), yellow);
 
         BoxPosition best = BoxPosition.None;
-        foreach (BoxPosition position in AllPositions())
+        foreach (BoxPosition position in AllPositions().Append(BoxPosition.BoxHeader))
         {
             Rect rect = CellRect(position);
             using var region = new Mat(yellow, rect);
@@ -154,6 +164,14 @@ public static class BoxScreenVision
         // カーソルの三角やポケモンで隠れる分があるので、3 割ほど黄色ければ選択中とみなす。
         return score >= 0.3 ? best : BoxPosition.None;
     }
+
+    /// <summary>
+    /// ボックス名を正しく読める位置にカーソルがあるか。
+    /// ボックス名の欄に当たっているときは黄色地と三角で文字が隠れ、1 段目のマスに当たっているときは
+    /// ポケモン名の吹き出しがボックス名に重なるので読まない。
+    /// </summary>
+    public static bool CanReadBoxName(BoxPosition cursor) =>
+        cursor.Area == BoxArea.Party || (cursor.Area == BoxArea.Box && cursor.Row >= 1);
 
     /// <summary>
     /// 欄にポケモン（タマゴを含む）がいそうか。欄の縁の色（背景）と違う色の画素の割合で調べる。
@@ -307,7 +325,36 @@ public static class PokemonNameMatcher
     /// </summary>
     public static int FindBoxIndex(string? recognized, IReadOnlyList<string> boxNames)
     {
-        string text = Normalize(recognized);
+        int index = FindBoxIndexCore(Normalize(recognized), boxNames, Normalize);
+        // 濁点・小さい文字の読み違い（ボックス → ホッワス など）は、濁点と小さい文字をそろえてもう一度比べる。
+        return index >= 0 ? index : FindBoxIndexCore(Loose(recognized), boxNames, Loose);
+    }
+
+    /// <summary>濁点・半濁点を外し、小さい文字を大きい文字にそろえる（読み違いを許すための比較用）。</summary>
+    public static string Loose(string? text)
+    {
+        string decomposed = Normalize(text).Normalize(NormalizationForm.FormD);
+        var builder = new StringBuilder(decomposed.Length);
+        foreach (char c in decomposed)
+        {
+            if (c is '\u3099' or '\u309A')
+            {
+                continue;
+            }
+
+            builder.Append(c switch
+            {
+                'ァ' => 'ア', 'ィ' => 'イ', 'ゥ' => 'ウ', 'ェ' => 'エ', 'ォ' => 'オ',
+                'ッ' => 'ツ', 'ャ' => 'ヤ', 'ュ' => 'ユ', 'ョ' => 'ヨ', 'ヮ' => 'ワ',
+                _ => c
+            });
+        }
+
+        return builder.ToString();
+    }
+
+    private static int FindBoxIndexCore(string text, IReadOnlyList<string> boxNames, Func<string?, string> normalize)
+    {
         if (text.Length == 0)
         {
             return -1;
@@ -315,7 +362,7 @@ public static class PokemonNameMatcher
 
         for (int i = 0; i < boxNames.Count; i++)
         {
-            if (Normalize(boxNames[i]) == text)
+            if (normalize(boxNames[i]) == text)
             {
                 return i;
             }
@@ -324,7 +371,7 @@ public static class PokemonNameMatcher
         int found = -1;
         for (int i = 0; i < boxNames.Count; i++)
         {
-            string name = Normalize(boxNames[i]);
+            string name = normalize(boxNames[i]);
             if (name.Length >= 3 && Distance(name, text) <= 1)
             {
                 if (found >= 0)

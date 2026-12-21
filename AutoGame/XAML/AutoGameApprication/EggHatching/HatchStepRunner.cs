@@ -781,10 +781,19 @@ namespace AutoGameApprication.EggHatching
         private void GoToBox(int target, CancellationToken cancellationToken)
         {
             RequireOcr("ボックス名を読む");
+            MoveCursorForBoxName(cancellationToken);
             int unknown = 0;
             for (int attempt = 0; attempt < BoxCount + 6; attempt++)
             {
                 using Mat frame = CaptureBase(cancellationToken);
+                BoxPosition cursor = BoxScreenVision.DetectCursor(frame, out _);
+                if (cursor.IsValid && !BoxScreenVision.CanReadBoxName(cursor))
+                {
+                    // 切りかえの途中でカーソルが動いたときなど。名前の吹き出しやカーソルが重なるので読み直す。
+                    MoveCursorForBoxName(cancellationToken);
+                    continue;
+                }
+
                 string text = ReadText(frame, BoxScreenVision.BoxNameArea);
                 int current = PokemonNameMatcher.FindBoxIndex(text, Egg.BoxNames);
                 if (current == target)
@@ -813,6 +822,31 @@ namespace AutoGameApprication.EggHatching
             }
 
             throw new HatchStepException($"{BoxName(target)}に切りかえられませんでした。");
+        }
+
+        /// <summary>
+        /// ボックス名を読む前に、カーソルをボックス名に重ならない位置（2 段目より下のマスか手持ち）へ動かす。
+        /// ボックス名の欄や 1 段目のマスにカーソルがあると、黄色地・三角・ポケモン名の吹き出しで文字が隠れて読み違える。
+        /// </summary>
+        private void MoveCursorForBoxName(CancellationToken cancellationToken)
+        {
+            BoxPosition current = DetectCursor(cancellationToken, attempts: 3);
+            if (!current.IsValid)
+            {
+                current = _lastCursor;
+            }
+
+            if (BoxScreenVision.CanReadBoxName(current))
+            {
+                return;
+            }
+
+            BoxPosition safe = current.Area == BoxArea.Box
+                ? BoxPosition.Cell(1, current.Column)
+                : BoxPosition.Cell(1, 0);
+            _log($"ボックス名に重ならないよう、カーソルを{safe}へ動かします。");
+            MoveCursor(safe, cancellationToken);
+            Sleep(S.CursorWaitMilliseconds, cancellationToken);
         }
 
         /// <summary>今のボックスでポケモンがいるマス（上の段から、行ったり来たりの順）。</summary>
@@ -919,6 +953,11 @@ namespace AutoGameApprication.EggHatching
 
         private static SwitchButton NextDirection(BoxPosition current, BoxPosition target)
         {
+            if (current.Area == BoxArea.Header)
+            {
+                return SwitchButton.DpadDown;
+            }
+
             if (current.Area == BoxArea.Party)
             {
                 if (target.Area == BoxArea.Party || current.Row != target.Row)
@@ -956,6 +995,12 @@ namespace AutoGameApprication.EggHatching
 
         private static BoxPosition Predict(BoxPosition current, SwitchButton direction)
         {
+            if (current.Area == BoxArea.Header)
+            {
+                // ボックス名の欄から下へ動いたときの列は決まらないので、黄色いマスの判定に任せる（読めなければ左端とみなす）。
+                return direction == SwitchButton.DpadDown ? BoxPosition.Cell(0, 0) : current;
+            }
+
             if (current.Area == BoxArea.Party)
             {
                 return direction switch
@@ -969,7 +1014,7 @@ namespace AutoGameApprication.EggHatching
 
             return direction switch
             {
-                SwitchButton.DpadUp => BoxPosition.Cell(Math.Max(0, current.Row - 1), current.Column),
+                SwitchButton.DpadUp => current.Row == 0 ? BoxPosition.BoxHeader : BoxPosition.Cell(current.Row - 1, current.Column),
                 SwitchButton.DpadDown => BoxPosition.Cell(Math.Min(BoxScreenVision.Rows - 1, current.Row + 1), current.Column),
                 SwitchButton.DpadLeft => current.Column == 0
                     ? BoxPosition.PartySlot(current.Row)
@@ -1150,9 +1195,16 @@ namespace AutoGameApprication.EggHatching
             lines.Add($"ボックスのカーソル：{cursor}（黄色 {cursorScore:F2}）");
             if (canRead)
             {
-                string boxText = Read(BoxScreenVision.BoxNameArea);
-                int boxIndex = PokemonNameMatcher.FindBoxIndex(boxText, egg.BoxNames);
-                lines.Add($"ボックス名：{PokemonNameMatcher.Display(boxText)}" + (boxIndex >= 0 ? $"（{boxIndex + 1} 番目）" : "（一覧に無い）"));
+                if (BoxScreenVision.CanReadBoxName(cursor))
+                {
+                    string boxText = Read(BoxScreenVision.BoxNameArea);
+                    int boxIndex = PokemonNameMatcher.FindBoxIndex(boxText, egg.BoxNames);
+                    lines.Add($"ボックス名：{PokemonNameMatcher.Display(boxText)}" + (boxIndex >= 0 ? $"（{boxIndex + 1} 番目）" : "（一覧に無い）"));
+                }
+                else
+                {
+                    lines.Add("ボックス名：読みません（カーソルがボックス名か 1 段目にあり、文字が隠れるため）");
+                }
                 string nickname = Read(BoxScreenVision.NicknameArea);
                 string species = Read(BoxScreenVision.SpeciesArea);
                 lines.Add($"右上の名前：{PokemonNameMatcher.Display(nickname)} / {PokemonNameMatcher.Display(species)}");
