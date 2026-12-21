@@ -431,10 +431,13 @@ public static class PokemonNameMatcher
     /// <summary>
     /// 読んだ文字の中に名前が含まれていれば一致。文字認識の 1 文字違いは、4 文字以上の名前なら許す。
     /// </summary>
-    public static bool Matches(string? recognized, string? name)
+    public static bool Matches(string? recognized, string? name) =>
+        MatchesCore(Normalize(recognized), Normalize(name)) ||
+        // ひらがな・カタカナの形の似た文字の読み違い（ちゃんぴおんず → ちゃんぴあんず など）は、そろえてからもう一度比べる。
+        MatchesCore(Loose(recognized), Loose(name));
+
+    private static bool MatchesCore(string text, string target)
     {
-        string text = Normalize(recognized);
-        string target = Normalize(name);
         if (target.Length == 0 || text.Length == 0)
         {
             return false;
@@ -477,7 +480,9 @@ public static class PokemonNameMatcher
         return index >= 0 ? index : FindBoxIndexCore(Loose(recognized), boxNames, Loose);
     }
 
-    /// <summary>濁点・半濁点を外し、小さい文字を大きい文字にそろえる（読み違いを許すための比較用）。</summary>
+    /// <summary>
+    /// 濁点・半濁点を外し、小さい文字を大きい文字に、形の似た文字（あ/お、シ/ツ、ソ/ン など）を 1 つにそろえる（読み違いを許すための比較用）。
+    /// </summary>
     public static string Loose(string? text)
     {
         string decomposed = Normalize(text).Normalize(NormalizationForm.FormD);
@@ -492,7 +497,10 @@ public static class PokemonNameMatcher
             builder.Append(c switch
             {
                 'ァ' => 'ア', 'ィ' => 'イ', 'ゥ' => 'ウ', 'ェ' => 'エ', 'ォ' => 'オ',
-                'ッ' => 'ツ', 'ャ' => 'ヤ', 'ュ' => 'ユ', 'ョ' => 'ヨ', 'ヮ' => 'ワ',
+                'ッ' => 'シ', 'ャ' => 'ヤ', 'ュ' => 'ユ', 'ョ' => 'ヨ', 'ヮ' => 'レ',
+                // 文字認識で取り違えやすい形の似た文字（ひらがなで読み違えたものもカタカナにそろえてある）。
+                'オ' => 'ア', 'メ' => 'ヌ', 'ネ' => 'レ', 'ワ' => 'レ', 'ロ' => 'ル', 'ホ' => 'ハ',
+                'サ' => 'キ', 'リ' => 'イ', 'ツ' => 'シ', 'ン' => 'ソ',
                 _ => c
             });
         }

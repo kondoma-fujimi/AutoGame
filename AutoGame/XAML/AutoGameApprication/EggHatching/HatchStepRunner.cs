@@ -212,7 +212,10 @@ namespace AutoGameApprication.EggHatching
                 // ボックスの中を隅々まで探し、親1・親2のどちらでも見つけたらその場で手持ちに加える。
                 var pending = new List<ParentTarget>(parents);
                 var settledSlots = new HashSet<int>();
-                foreach (int box in BoxesToSearch(parents))
+                var searched = new HashSet<int>();
+
+                // まず孵化メニューで選んだ親のボックスを探す。
+                foreach (int box in parents.Select(parent => parent.Selection.BoxIndex).Where(box => box >= 0 && box < BoxCount).Distinct())
                 {
                     if (pending.Count == 0)
                     {
@@ -220,10 +223,38 @@ namespace AutoGameApprication.EggHatching
                     }
 
                     GoToBox(box, cancellationToken);
-                    SearchBoxForParents(box, pending, settledSlots, icons, cancellationToken);
-                    if (pending.Count > 0)
+                    SearchBoxForParents(BoxName(box), pending, settledSlots, icons, cancellationToken);
+                    searched.Add(box);
+                }
+
+                // 見つからなければ、今のボックスから R で順に全部のボックスを回る（ボックス名で移動はしない）。
+                // 空のボックスと、もう探したボックスはすぐに次へ進む。
+                bool anyUnknown = parents.Any(parent => parent.Selection.BoxIndex < 0 || parent.Selection.BoxIndex >= BoxCount);
+                if (pending.Count > 0 && (S.SearchAllBoxes || anyUnknown))
+                {
+                    _log("ほかのボックスを R で順に探します。");
+                    for (int i = 0; i < BoxCount && pending.Count > 0; i++)
                     {
-                        _log($"{BoxName(box)}に{string.Join("・", pending.Select(parent => $"{parent.Label}「{parent.Name}」"))}はいませんでした。");
+                        if (i > 0)
+                        {
+                            Press(SwitchButton.R, 700, "次のボックスへ", cancellationToken);
+                        }
+
+                        MoveCursorForBoxName(cancellationToken);
+                        using Mat frame = CaptureBase(cancellationToken);
+                        (string text, int index) = ReadBoxName(frame);
+                        string label = index >= 0 ? BoxName(index) : $"ボックス「{PokemonNameMatcher.Display(text)}」";
+                        if (index >= 0 && searched.Contains(index))
+                        {
+                            _log($"{label}はもう探したので次へ進みます。");
+                            continue;
+                        }
+
+                        SearchBoxForParents(label, pending, settledSlots, icons, cancellationToken);
+                        if (index >= 0)
+                        {
+                            searched.Add(index);
+                        }
                     }
                 }
 
@@ -266,42 +297,19 @@ namespace AutoGameApprication.EggHatching
             CloseToField(cancellationToken);
         }
 
-        /// <summary>探すボックスの順番。親のボックスを先に、設定によってはほかのボックスも。</summary>
-        private List<int> BoxesToSearch(IEnumerable<ParentTarget> parents)
-        {
-            var boxes = new List<int>();
-            bool anyUnknown = false;
-            foreach (ParentTarget parent in parents)
-            {
-                int box = parent.Selection.BoxIndex;
-                if (box >= 0 && box < BoxCount)
-                {
-                    if (!boxes.Contains(box))
-                    {
-                        boxes.Add(box);
-                    }
-                }
-                else
-                {
-                    anyUnknown = true;
-                }
-            }
-
-            if (S.SearchAllBoxes || anyUnknown)
-            {
-                boxes.AddRange(Enumerable.Range(0, BoxCount).Where(index => !boxes.Contains(index)));
-            }
-
-            return boxes;
-        }
-
         /// <summary>
         /// 今のボックスのポケモンを全部順に選び、右上の名前がまだ手持ちに入れていない親（親1 → 親2 の順に比べる）と
         /// 一致したら、その場で手持ちへ移す。見本のアイコンがあれば、似ているマスから先に確かめる。
         /// </summary>
-        private void SearchBoxForParents(int box, List<ParentTarget> pending, ISet<int> settledSlots, IReadOnlyList<IconFeature> icons, CancellationToken cancellationToken)
+        private void SearchBoxForParents(string boxLabel, List<ParentTarget> pending, ISet<int> settledSlots, IReadOnlyList<IconFeature> icons, CancellationToken cancellationToken)
         {
             List<BoxPosition> cells = OccupiedCells(cancellationToken);
+            if (cells.Count == 0)
+            {
+                _log($"{boxLabel}は空なので次へ進みます。");
+                return;
+            }
+
             if (icons.Count > 0 && cells.Count > 1)
             {
                 using Mat frame = CaptureBase(cancellationToken);
@@ -312,7 +320,7 @@ namespace AutoGameApprication.EggHatching
                 _log("見本のアイコンに似ている順: " + string.Join("、", scored.Take(3).Select(item => $"{item.Cell}（{item.Score:F2}）")));
             }
 
-            _log($"{BoxName(box)}のポケモンのいるマス {cells.Count} 個を確かめます。");
+            _log($"{boxLabel}のポケモンのいるマス {cells.Count} 個を確かめます。");
             foreach (BoxPosition cell in cells)
             {
                 if (pending.Count == 0)
@@ -328,11 +336,16 @@ namespace AutoGameApprication.EggHatching
                     continue;
                 }
 
-                _log($"{found.Label}「{found.Name}」を{BoxName(box)}の{cell}で見つけました。手持ち{found.Slot + 1}へ移します。");
+                _log($"{found.Label}「{found.Name}」を{boxLabel}の{cell}で見つけました。手持ち{found.Slot + 1}へ移します。");
                 MovePokemon(cell, BoxPosition.PartySlot(found.Slot), cancellationToken);
                 VerifyParentInParty(found, cancellationToken);
                 settledSlots.Add(found.Slot);
                 pending.Remove(found);
+            }
+
+            if (pending.Count > 0)
+            {
+                _log($"{boxLabel}に{string.Join("・", pending.Select(parent => $"{parent.Label}「{parent.Name}」"))}はいませんでした。");
             }
         }
 
@@ -867,7 +880,10 @@ namespace AutoGameApprication.EggHatching
             RequireOcr("ボックス名を読む");
             MoveCursorForBoxName(cancellationToken);
             int unknown = 0;
-            for (int attempt = 0; attempt < BoxCount * 2 + 12; attempt++)
+            int presses = 0;
+            // 一度決めた向き（R か L）は変えない。読み違いで今のボックスの番号が揺れても、行ったり来たりしないように。
+            SwitchButton? direction = null;
+            for (int attempt = 0; attempt < BoxCount * 4 + 12 && presses <= BoxCount + 2; attempt++)
             {
                 using Mat frame = CaptureBase(cancellationToken);
                 BoxPosition cursor = BoxScreenVision.DetectCursor(frame, out _);
@@ -884,7 +900,6 @@ namespace AutoGameApprication.EggHatching
                     return;
                 }
 
-                SwitchButton button;
                 if (current < 0)
                 {
                     // 読み違いのことがあるので、すぐには切りかえず何回か読み直す。
@@ -897,17 +912,22 @@ namespace AutoGameApprication.EggHatching
                     if (unknown > 9)
                     {
                         throw new HatchStepException(
-                            $"ボックス名「{PokemonNameMatcher.Display(text)}」がボックス名の一覧にありません。孵化メニューの「編集」でゲームのボックス名に合わせてください。");
+                            $"ボックス名「{PokemonNameMatcher.Display(text)}」がボックス名の一覧にありません。「ボックス名を編集…」でゲームのボックス名に合わせてください。");
                     }
-
-                    button = SwitchButton.R;
                 }
                 else
                 {
-                    int forward = ((target - current) % BoxCount + BoxCount) % BoxCount;
-                    button = forward <= BoxCount / 2 ? SwitchButton.R : SwitchButton.L;
+                    unknown = 0;
                 }
 
+                if (direction is null)
+                {
+                    int forward = current < 0 ? 0 : ((target - current) % BoxCount + BoxCount) % BoxCount;
+                    direction = current < 0 || forward <= BoxCount / 2 ? SwitchButton.R : SwitchButton.L;
+                }
+
+                SwitchButton button = direction.Value;
+                presses++;
                 Press(button, 700, $"ボックスを切りかえる（今: {PokemonNameMatcher.Display(text)} → {BoxName(target)}）", cancellationToken);
             }
 
