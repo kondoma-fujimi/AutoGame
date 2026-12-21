@@ -479,6 +479,42 @@ namespace AutoGameApprication
             AddRow(label, combo, toolTip);
         }
 
+        private void EditBoxNamesButton_Click(object sender, RoutedEventArgs e)
+        {
+            Keyboard.ClearFocus();
+            var editor = new BoxNameEditorWindow(Egg.BoxNames) { Owner = this };
+            if (editor.ShowDialog() != true)
+            {
+                return;
+            }
+
+            // 選んでいるボックスは位置（何番目か）で引き継ぎ、一覧より後ろになったものは未選択に戻す。
+            Egg.BoxNames = editor.BoxNames;
+            foreach (PokemonBoxSelection selection in new[] { Egg.Parent1, Egg.Parent2, Egg.Hatch })
+            {
+                if (selection.BoxIndex >= Egg.BoxNames.Count)
+                {
+                    selection.BoxIndex = -1;
+                }
+
+                selection.BoxName = selection.BoxIndex >= 0 ? Egg.BoxNames[selection.BoxIndex] : string.Empty;
+            }
+
+            HatchStepSettings s = StepSettings;
+            s.EggBox = Math.Min(s.EggBox, Egg.BoxNames.Count);
+            if (s.ParentReturnBox > Egg.BoxNames.Count)
+            {
+                s.ParentReturnBox = 0;
+            }
+
+            AddLog($"ボックス名の一覧を変えました（{Egg.BoxNames.Count} 個）。");
+            _eggSettingsChanged?.Invoke();
+            if (SelectedStep is { } step)
+            {
+                BuildStepSettings(step);
+            }
+        }
+
         private void SaveStepSettingsButton_Click(object sender, RoutedEventArgs e)
         {
             // 入力中のテキストを確定させる。

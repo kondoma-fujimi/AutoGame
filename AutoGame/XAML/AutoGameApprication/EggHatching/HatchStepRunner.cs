@@ -182,12 +182,41 @@ namespace AutoGameApprication.EggHatching
 
             OpenBox(cancellationToken);
             var settledSlots = new HashSet<int>();
-            foreach (var parent in parents)
+            // 親1を探している途中で見かけた親2の場所（親2を探すときに、まずそこを確かめる）。
+            var spotted = new Dictionary<string, (int Box, BoxPosition Cell)>();
+            for (int index = 0; index < parents.Length; index++)
             {
+                var parent = parents[index];
                 string name = parent.Selection.PokemonName;
                 using IconFeature? icon = DecodeIcon(parent.Icon);
+                var watch = parents.Skip(index + 1)
+                    .Where(other => !PokemonNameMatcher.Normalize(other.Selection.PokemonName).Equals(PokemonNameMatcher.Normalize(name), StringComparison.Ordinal))
+                    .Select(other => (other.Label, other.Selection.PokemonName))
+                    .ToList();
+
+                int box = -1;
+                BoxPosition cell = BoxPosition.None;
+                if (spotted.TryGetValue(parent.Label, out var seen))
+                {
+                    GoToBox(seen.Box, cancellationToken);
+                    (string seenNickname, string seenSpecies) = ReadSelectedName(seen.Cell, cancellationToken);
+                    if (IsName(seenNickname, seenSpecies, name))
+                    {
+                        (box, cell) = seen;
+                        _log($"{parent.Label}「{name}」は、さっき見かけた{BoxName(box)}の{cell}にいました。");
+                    }
+                    else
+                    {
+                        _log($"さっき見かけた{BoxName(seen.Box)}の{seen.Cell}に{parent.Label}がいなくなっていたので、探し直します。");
+                    }
+                }
+
                 // ボックスの中を隅々まで探す。手持ちは、ボックスのどこにもいなかったときだけ確かめる（前回の続きで手持ちに残っている場合）。
-                (int box, BoxPosition cell) = SearchBoxes(parent.Label, parent.Selection, icon, cancellationToken);
+                if (!cell.IsValid)
+                {
+                    (box, cell) = SearchBoxes(parent.Label, parent.Selection, icon, watch, spotted, cancellationToken);
+                }
+
                 if (cell.IsValid)
                 {
                     _log($"{parent.Label}「{name}」を{BoxName(box)}の{cell}で見つけました。手持ち{parent.Slot + 1}へ移します。");
@@ -258,7 +287,13 @@ namespace AutoGameApprication.EggHatching
         }
 
         /// <summary>指定のボックス（と、設定によってはほかのボックス）から名前の一致するポケモンを探す。</summary>
-        private (int Box, BoxPosition Cell) SearchBoxes(string label, PokemonBoxSelection parent, IconFeature? icon, CancellationToken cancellationToken)
+        private (int Box, BoxPosition Cell) SearchBoxes(
+            string label,
+            PokemonBoxSelection parent,
+            IconFeature? icon,
+            IReadOnlyList<(string Label, string Name)> watch,
+            IDictionary<string, (int Box, BoxPosition Cell)> spotted,
+            CancellationToken cancellationToken)
         {
             var boxes = new List<int>();
             if (parent.BoxIndex >= 0 && parent.BoxIndex < BoxCount)
@@ -274,7 +309,7 @@ namespace AutoGameApprication.EggHatching
             foreach (int box in boxes)
             {
                 GoToBox(box, cancellationToken);
-                BoxPosition cell = FindInBox(parent.PokemonName, icon, cancellationToken);
+                BoxPosition cell = FindInBox(parent.PokemonName, icon, box, watch, spotted, cancellationToken);
                 if (cell.IsValid)
                 {
                     return (box, cell);
@@ -290,7 +325,13 @@ namespace AutoGameApprication.EggHatching
         /// 今のボックスのポケモンを全部順に選び、右上の名前が一致するマスを返す。無ければ None。
         /// 見本のアイコンがあれば、アイコンが似ているマスから先に確かめる（全部のマスを確かめるのは同じ）。
         /// </summary>
-        private BoxPosition FindInBox(string name, IconFeature? icon, CancellationToken cancellationToken)
+        private BoxPosition FindInBox(
+            string name,
+            IconFeature? icon,
+            int box,
+            IReadOnlyList<(string Label, string Name)> watch,
+            IDictionary<string, (int Box, BoxPosition Cell)> spotted,
+            CancellationToken cancellationToken)
         {
             List<BoxPosition> cells = OccupiedCells(cancellationToken);
             if (icon is not null && cells.Count > 1)
@@ -311,6 +352,16 @@ namespace AutoGameApprication.EggHatching
                 if (IsName(nickname, species, name))
                 {
                     return cell;
+                }
+
+                // 今探していない親（親1を探しているときの親2）も同時に判定し、場所を覚えておく。
+                foreach ((string otherLabel, string otherName) in watch)
+                {
+                    if (!spotted.ContainsKey(otherLabel) && IsName(nickname, species, otherName))
+                    {
+                        spotted[otherLabel] = (box, cell);
+                        _log($"  → {otherLabel}「{otherName}」を見つけました。{otherLabel}を入れるときにここを使います。");
+                    }
                 }
             }
 

@@ -51,6 +51,8 @@
                             <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,6,0,0">
                                 <Button Content="プロジェクトに保存" Click="SaveStepSettingsButton_Click"
                                         ToolTip="この画面の設定と孵化メニューの内容をプロジェクトファイルに保存します" />
+                                <Button Content="ボックス名を編集…" Click="EditBoxNamesButton_Click"
+                                        ToolTip="ゲームのボックス名に合わせて、ボックス名の一覧を編集します（孵化メニューの「編集」と同じ一覧）" />
                                 <TextBlock x:Name="SettingsMessageText" VerticalAlignment="Center" Foreground="#C0392B" TextWrapping="Wrap" />
                             </StackPanel>
                             <ScrollViewer VerticalScrollBarVisibility="Auto">
