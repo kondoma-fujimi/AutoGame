@@ -159,17 +159,34 @@ namespace AutoGameApprication.EggHatching
         // 1. 親1・親2を手持ちに加える
         // ------------------------------------------------------------------
 
+        private sealed class ParentTarget
+        {
+            public ParentTarget(string label, PokemonBoxSelection selection, int slot, byte[] icon)
+            {
+                Label = label;
+                Selection = selection;
+                Slot = slot;
+                IconPng = icon;
+            }
+
+            public string Label { get; }
+            public PokemonBoxSelection Selection { get; }
+            public int Slot { get; }
+            public byte[] IconPng { get; }
+            public string Name => Selection.PokemonName;
+        }
+
         private void GatherParents(CancellationToken cancellationToken)
         {
             RequireOcr("ボックスの親を名前で探す");
-            var parents = new[]
+            var parents = new List<ParentTarget>
             {
-                (Label: "親1", Selection: Egg.Parent1, Slot: S.Parent1PartySlot - 1, Icon: S.Parent1IconPng),
-                (Label: "親2", Selection: Egg.Parent2, Slot: S.Parent2PartySlot - 1, Icon: S.Parent2IconPng)
+                new("親1", Egg.Parent1, S.Parent1PartySlot - 1, S.Parent1IconPng),
+                new("親2", Egg.Parent2, S.Parent2PartySlot - 1, S.Parent2IconPng)
             };
-            foreach (var parent in parents)
+            foreach (ParentTarget parent in parents)
             {
-                if (string.IsNullOrWhiteSpace(parent.Selection.PokemonName))
+                if (string.IsNullOrWhiteSpace(parent.Name))
                 {
                     throw new HatchStepException($"{parent.Label}のポケモンが決まっていません。孵化メニューかこの画面の設定で選んでください。");
                 }
@@ -181,82 +198,154 @@ namespace AutoGameApprication.EggHatching
             }
 
             OpenBox(cancellationToken);
-            var settledSlots = new HashSet<int>();
-            // 親1を探している途中で見かけた親2の場所（親2を探すときに、まずそこを確かめる）。
-            var spotted = new Dictionary<string, (int Box, BoxPosition Cell)>();
-            for (int index = 0; index < parents.Length; index++)
+            var icons = new List<IconFeature>();
+            try
             {
-                var parent = parents[index];
-                string name = parent.Selection.PokemonName;
-                using IconFeature? icon = DecodeIcon(parent.Icon);
-                var watch = parents.Skip(index + 1)
-                    .Where(other => !PokemonNameMatcher.Normalize(other.Selection.PokemonName).Equals(PokemonNameMatcher.Normalize(name), StringComparison.Ordinal))
-                    .Select(other => (other.Label, other.Selection.PokemonName))
-                    .ToList();
-
-                int box = -1;
-                BoxPosition cell = BoxPosition.None;
-                if (spotted.TryGetValue(parent.Label, out var seen))
+                foreach (ParentTarget parent in parents)
                 {
-                    GoToBox(seen.Box, cancellationToken);
-                    (string seenNickname, string seenSpecies) = ReadSelectedName(seen.Cell, cancellationToken);
-                    if (IsName(seenNickname, seenSpecies, name))
+                    if (DecodeIcon(parent.IconPng) is { } icon)
                     {
-                        (box, cell) = seen;
-                        _log($"{parent.Label}「{name}」は、さっき見かけた{BoxName(box)}の{cell}にいました。");
-                    }
-                    else
-                    {
-                        _log($"さっき見かけた{BoxName(seen.Box)}の{seen.Cell}に{parent.Label}がいなくなっていたので、探し直します。");
+                        icons.Add(icon);
                     }
                 }
 
-                // ボックスの中を隅々まで探す。手持ちは、ボックスのどこにもいなかったときだけ確かめる（前回の続きで手持ちに残っている場合）。
-                if (!cell.IsValid)
+                // ボックスの中を隅々まで探し、親1・親2のどちらでも見つけたらその場で手持ちに加える。
+                var pending = new List<ParentTarget>(parents);
+                var settledSlots = new HashSet<int>();
+                foreach (int box in BoxesToSearch(parents))
                 {
-                    (box, cell) = SearchBoxes(parent.Label, parent.Selection, icon, watch, spotted, cancellationToken);
+                    if (pending.Count == 0)
+                    {
+                        break;
+                    }
+
+                    GoToBox(box, cancellationToken);
+                    SearchBoxForParents(box, pending, settledSlots, icons, cancellationToken);
+                    if (pending.Count > 0)
+                    {
+                        _log($"{BoxName(box)}に{string.Join("・", pending.Select(parent => $"{parent.Label}「{parent.Name}」"))}はいませんでした。");
+                    }
                 }
 
-                if (cell.IsValid)
+                // ボックスのどこにもいなかった親だけ、手持ちを確かめる（前回の続きで手持ちに残っている場合）。
+                foreach (ParentTarget parent in pending.ToList())
                 {
-                    _log($"{parent.Label}「{name}」を{BoxName(box)}の{cell}で見つけました。手持ち{parent.Slot + 1}へ移します。");
-                    MovePokemon(cell, BoxPosition.PartySlot(parent.Slot), cancellationToken);
-                }
-                else
-                {
-                    _log($"{parent.Label}「{name}」がボックスにいないので、手持ちを確かめます。");
-                    int inParty = FindInParty(name, settledSlots, cancellationToken);
+                    _log($"{parent.Label}「{parent.Name}」がボックスにいないので、手持ちを確かめます。");
+                    int inParty = FindInParty(parent.Name, settledSlots, cancellationToken);
                     if (inParty < 0)
                     {
                         throw new HatchStepException(
-                            $"{parent.Label}「{name}」がボックスにも手持ちにも見つかりません。" +
+                            $"{parent.Label}「{parent.Name}」がボックスにも手持ちにも見つかりません。" +
                             (S.SearchAllBoxes ? "" : "ほかのボックスも探すときは「全部のボックスを探す」をオンにしてください。"));
                     }
 
                     if (inParty == parent.Slot)
                     {
-                        _log($"{parent.Label}「{name}」は手持ち{parent.Slot + 1}にいます。");
+                        _log($"{parent.Label}「{parent.Name}」は手持ち{parent.Slot + 1}にいます。");
                     }
                     else
                     {
-                        _log($"{parent.Label}「{name}」は手持ち{inParty + 1}にいるので、手持ち{parent.Slot + 1}へ入れかえます。");
+                        _log($"{parent.Label}「{parent.Name}」は手持ち{inParty + 1}にいるので、手持ち{parent.Slot + 1}へ入れかえます。");
                         MovePokemon(BoxPosition.PartySlot(inParty), BoxPosition.PartySlot(parent.Slot), cancellationToken);
                     }
-                }
 
-                (string nickname, string species) = ReadSelectedName(BoxPosition.PartySlot(parent.Slot), cancellationToken);
-                if (!IsName(nickname, species, name))
+                    VerifyParentInParty(parent, cancellationToken);
+                    settledSlots.Add(parent.Slot);
+                    pending.Remove(parent);
+                }
+            }
+            finally
+            {
+                foreach (IconFeature icon in icons)
                 {
-                    throw new HatchStepException(
-                        $"手持ち{parent.Slot + 1}に{parent.Label}「{name}」を入れられませんでした（右上の名前: {PokemonNameMatcher.Display(nickname)} / {PokemonNameMatcher.Display(species)}）。");
+                    icon.Dispose();
                 }
-
-                settledSlots.Add(parent.Slot);
             }
 
             _log("親1・親2を手持ちに加えました。");
             CloseToField(cancellationToken);
         }
+
+        /// <summary>探すボックスの順番。親のボックスを先に、設定によってはほかのボックスも。</summary>
+        private List<int> BoxesToSearch(IEnumerable<ParentTarget> parents)
+        {
+            var boxes = new List<int>();
+            bool anyUnknown = false;
+            foreach (ParentTarget parent in parents)
+            {
+                int box = parent.Selection.BoxIndex;
+                if (box >= 0 && box < BoxCount)
+                {
+                    if (!boxes.Contains(box))
+                    {
+                        boxes.Add(box);
+                    }
+                }
+                else
+                {
+                    anyUnknown = true;
+                }
+            }
+
+            if (S.SearchAllBoxes || anyUnknown)
+            {
+                boxes.AddRange(Enumerable.Range(0, BoxCount).Where(index => !boxes.Contains(index)));
+            }
+
+            return boxes;
+        }
+
+        /// <summary>
+        /// 今のボックスのポケモンを全部順に選び、右上の名前がまだ手持ちに入れていない親（親1 → 親2 の順に比べる）と
+        /// 一致したら、その場で手持ちへ移す。見本のアイコンがあれば、似ているマスから先に確かめる。
+        /// </summary>
+        private void SearchBoxForParents(int box, List<ParentTarget> pending, ISet<int> settledSlots, IReadOnlyList<IconFeature> icons, CancellationToken cancellationToken)
+        {
+            List<BoxPosition> cells = OccupiedCells(cancellationToken);
+            if (icons.Count > 0 && cells.Count > 1)
+            {
+                using Mat frame = CaptureBase(cancellationToken);
+                var scored = cells.Select(cell => (Cell: cell, Score: icons.Max(icon => BoxScreenVision.IconSimilarity(frame, cell, icon))))
+                    .OrderByDescending(item => item.Score)
+                    .ToList();
+                cells = scored.Select(item => item.Cell).ToList();
+                _log("見本のアイコンに似ている順: " + string.Join("、", scored.Take(3).Select(item => $"{item.Cell}（{item.Score:F2}）")));
+            }
+
+            _log($"{BoxName(box)}のポケモンのいるマス {cells.Count} 個を確かめます。");
+            foreach (BoxPosition cell in cells)
+            {
+                if (pending.Count == 0)
+                {
+                    return;
+                }
+
+                (string nickname, string species) = ReadSelectedName(cell, cancellationToken);
+                _log($"  {cell}: {PokemonNameMatcher.Display(nickname)} / {PokemonNameMatcher.Display(species)}");
+                ParentTarget? found = pending.FirstOrDefault(parent => IsName(nickname, species, parent.Name));
+                if (found is null)
+                {
+                    continue;
+                }
+
+                _log($"{found.Label}「{found.Name}」を{BoxName(box)}の{cell}で見つけました。手持ち{found.Slot + 1}へ移します。");
+                MovePokemon(cell, BoxPosition.PartySlot(found.Slot), cancellationToken);
+                VerifyParentInParty(found, cancellationToken);
+                settledSlots.Add(found.Slot);
+                pending.Remove(found);
+            }
+        }
+
+        private void VerifyParentInParty(ParentTarget parent, CancellationToken cancellationToken)
+        {
+            (string nickname, string species) = ReadSelectedName(BoxPosition.PartySlot(parent.Slot), cancellationToken);
+            if (!IsName(nickname, species, parent.Name))
+            {
+                throw new HatchStepException(
+                    $"手持ち{parent.Slot + 1}に{parent.Label}「{parent.Name}」を入れられませんでした（右上の名前: {PokemonNameMatcher.Display(nickname)} / {PokemonNameMatcher.Display(species)}）。");
+            }
+        }
+
 
         /// <summary>手持ちから名前の一致するポケモンを探す。いなければ -1。</summary>
         private int FindInParty(string name, ISet<int> excludedSlots, CancellationToken cancellationToken)
@@ -284,88 +373,6 @@ namespace AutoGameApprication.EggHatching
             }
 
             return -1;
-        }
-
-        /// <summary>指定のボックス（と、設定によってはほかのボックス）から名前の一致するポケモンを探す。</summary>
-        private (int Box, BoxPosition Cell) SearchBoxes(
-            string label,
-            PokemonBoxSelection parent,
-            IconFeature? icon,
-            IReadOnlyList<(string Label, string Name)> watch,
-            IDictionary<string, (int Box, BoxPosition Cell)> spotted,
-            CancellationToken cancellationToken)
-        {
-            var boxes = new List<int>();
-            if (parent.BoxIndex >= 0 && parent.BoxIndex < BoxCount)
-            {
-                boxes.Add(parent.BoxIndex);
-            }
-
-            if (S.SearchAllBoxes || boxes.Count == 0)
-            {
-                boxes.AddRange(Enumerable.Range(0, BoxCount).Where(index => !boxes.Contains(index)));
-            }
-
-            foreach (int box in boxes)
-            {
-                GoToBox(box, cancellationToken);
-                BoxPosition cell = FindInBox(parent.PokemonName, icon, box, watch, spotted, cancellationToken);
-                if (cell.IsValid)
-                {
-                    return (box, cell);
-                }
-
-                _log($"{BoxName(box)}には{label}「{parent.PokemonName}」がいませんでした。");
-            }
-
-            return (-1, BoxPosition.None);
-        }
-
-        /// <summary>
-        /// 今のボックスのポケモンを全部順に選び、右上の名前が一致するマスを返す。無ければ None。
-        /// 見本のアイコンがあれば、アイコンが似ているマスから先に確かめる（全部のマスを確かめるのは同じ）。
-        /// </summary>
-        private BoxPosition FindInBox(
-            string name,
-            IconFeature? icon,
-            int box,
-            IReadOnlyList<(string Label, string Name)> watch,
-            IDictionary<string, (int Box, BoxPosition Cell)> spotted,
-            CancellationToken cancellationToken)
-        {
-            List<BoxPosition> cells = OccupiedCells(cancellationToken);
-            if (icon is not null && cells.Count > 1)
-            {
-                using Mat frame = CaptureBase(cancellationToken);
-                var scored = cells.Select(cell => (Cell: cell, Score: BoxScreenVision.IconSimilarity(frame, cell, icon)))
-                    .OrderByDescending(item => item.Score)
-                    .ToList();
-                cells = scored.Select(item => item.Cell).ToList();
-                _log("見本のアイコンに似ている順: " + string.Join("、", scored.Take(3).Select(item => $"{item.Cell}（{item.Score:F2}）")));
-            }
-
-            _log($"ポケモンのいるマス {cells.Count} 個を確かめます。");
-            foreach (BoxPosition cell in cells)
-            {
-                (string nickname, string species) = ReadSelectedName(cell, cancellationToken);
-                _log($"  {cell}: {PokemonNameMatcher.Display(nickname)} / {PokemonNameMatcher.Display(species)}");
-                if (IsName(nickname, species, name))
-                {
-                    return cell;
-                }
-
-                // 今探していない親（親1を探しているときの親2）も同時に判定し、場所を覚えておく。
-                foreach ((string otherLabel, string otherName) in watch)
-                {
-                    if (!spotted.ContainsKey(otherLabel) && IsName(nickname, species, otherName))
-                    {
-                        spotted[otherLabel] = (box, cell);
-                        _log($"  → {otherLabel}「{otherName}」を見つけました。{otherLabel}を入れるときにここを使います。");
-                    }
-                }
-            }
-
-            return BoxPosition.None;
         }
 
         // ------------------------------------------------------------------
