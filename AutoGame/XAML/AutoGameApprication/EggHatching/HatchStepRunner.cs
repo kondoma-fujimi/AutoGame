@@ -1156,54 +1156,39 @@ namespace AutoGameApprication.EggHatching
         }
 
         /// <summary>
-        /// ボックスを開き、R で 1 つずつ切りかえながらボックス名を読んで、ボックス1 から順の一覧にして返す。
-        /// 最初に読んだ名前にもう一度戻ったら 1 周したとみなす。
-        /// 開いたときのボックスが何番目かは、今の一覧（known）と同じ名前があればそれで合わせる。無ければ最初のボックスをボックス1 とみなす。
+        /// ボックスを開き、開いたときのボックスから R で 1 つずつ切りかえながら count 個のボックス名を読み、読んだ順の一覧にして返す。
+        /// 開いたときのボックスが一覧の 1 番目になる（どこが最初かは画面から分からないため）。
         /// </summary>
-        public List<string> ReadAllBoxNames(IReadOnlyList<string> known, CancellationToken cancellationToken)
+        public List<string> ReadAllBoxNames(IReadOnlyList<string> known, int count, CancellationToken cancellationToken)
         {
-            const int MaxBoxes = 40;
             RequireOcr("ボックス名を読む");
             OpenBox(cancellationToken);
             MoveCursorForBoxName(cancellationToken);
 
             var names = new List<string>();
-            for (int i = 0; i < MaxBoxes; i++)
+            for (int i = 0; i < count; i++)
             {
+                if (i > 0)
+                {
+                    Press(SwitchButton.R, 700, "次のボックスへ", cancellationToken);
+                    MoveCursorForBoxName(cancellationToken);
+                }
+
                 string name = ReadStableBoxName(known, cancellationToken);
-                if (i > 0 && name.Length > 0 &&
-                    PokemonNameMatcher.Normalize(name) == PokemonNameMatcher.Normalize(names[0]))
+                if (name.Length == 0)
                 {
-                    break;
+                    name = i < known.Count ? known[i] : $"ボックス{i + 1}";
+                    _log($"  {i + 1} 個目: 読めなかったので「{name}」にします。");
+                }
+                else
+                {
+                    _log($"  {i + 1} 個目: {name}");
                 }
 
-                _log($"  {i + 1} 個目: {PokemonNameMatcher.Display(name)}");
                 names.Add(name);
-                Press(SwitchButton.R, 700, "次のボックスへ", cancellationToken);
-                MoveCursorForBoxName(cancellationToken);
             }
 
-            // 開いたときのボックスがボックス何番目だったかを、今の一覧と同じ名前から求めて並べ直す。
-            int offset = 0;
-            for (int i = 0; i < names.Count; i++)
-            {
-                int index = PokemonNameMatcher.FindBoxIndex(names[i], known);
-                if (index >= 0 && index < names.Count)
-                {
-                    offset = ((index - i) % names.Count + names.Count) % names.Count;
-                    _log($"「{names[i]}」が今の一覧の {index + 1} 番目と同じなので、それに合わせて並べます。");
-                    break;
-                }
-            }
-
-            var ordered = new string[names.Count];
-            for (int i = 0; i < names.Count; i++)
-            {
-                string name = names[i].Length > 0 ? names[i] : $"ボックス{(i + offset) % names.Count + 1}";
-                ordered[(i + offset) % names.Count] = name;
-            }
-
-            return ordered.ToList();
+            return names;
         }
 
         /// <summary>

@@ -707,10 +707,20 @@ namespace AutoGameApprication
             AddLog(message);
         }
 
-        /// <summary>「ボックス名を画面から読む」: ボックスを開き、R で 1 つずつ切りかえながらボックス名を読んで一覧にする。</summary>
+        /// <summary>「画面から読み込む」: 今表示しているボックスから R で 1 つずつ切りかえながら 32 個のボックス名を読み、その順で一覧にする。</summary>
         private void ReadBoxNamesButton_Click(object sender, RoutedEventArgs e)
         {
             if (IsRunningSteps)
+            {
+                return;
+            }
+
+            const int count = EggHatchSettings.DefaultBoxCount;
+            if (MessageBox.Show(this,
+                    $"今ゲームで表示しているボックスから順に、R で切りかえながら {count} 個のボックス名を読み込みます。\n" +
+                    "最初に表示しているボックスが一覧の 1 番目（ボックス1）になります。\n\n" +
+                    "1 番目にしたいボックスをゲームで表示してから OK を押してください。",
+                    "ボックス名を画面から読み込む", MessageBoxButton.OKCancel, MessageBoxImage.Information) != MessageBoxResult.OK)
             {
                 return;
             }
@@ -729,7 +739,7 @@ namespace AutoGameApprication
             Task.Run(() =>
             {
                 List<string> names = new();
-                NavigationRunner.RunWithAutomaticMode(controller, () => names = runner.ReadAllBoxNames(known, cancellation.Token));
+                NavigationRunner.RunWithAutomaticMode(controller, () => names = runner.ReadAllBoxNames(known, count, cancellation.Token));
                 return names;
             }).ContinueWith(task =>
             {
