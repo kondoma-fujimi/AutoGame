@@ -10,8 +10,11 @@ using Window = System.Windows.Window;
 namespace AutoGameApprication
 {
     /// <summary>
-    /// Debug ビルド専用。自動孵化の状態遷移（HatchStateMachine）を、画面判定の結果を見ながら 1 ステップずつ動かす。
-    /// 「判定だけ」ではコントローラーに何も送らない。操作を送るのは「ステップ実行」で押したときと「通常実行」のときだけ。
+    /// Debug ビルド専用。
+    /// ・「工程ごとの実行」タブ: 工程（親を手持ちに加える〜タマゴの補充）を選んで設定を入力し、
+    ///   今の画面の判定を確かめたり、HatchStepRunner でその工程の操作と判定を実行したりする（HatchStepDebugWindow.Steps.cs）。
+    /// ・「状態遷移」タブ: 自動孵化の状態遷移（HatchStateMachine）を、画面判定の結果を見ながら 1 ステップずつ動かす。
+    ///   「判定だけ」ではコントローラーに何も送らない。操作を送るのは「ステップ実行」で押したときと「通常実行」のときだけ。
     /// </summary>
     public partial class HatchStepDebugWindow : Window
     {
@@ -35,12 +38,18 @@ namespace AutoGameApprication
         private VisionResult? _latestResult;
         private HatchStep? _latestStep;
 
-        public HatchStepDebugWindow(MainWindow mainWindow, Func<SwitchController?> controllerAccessor, Func<bool> isAutomationRunning)
+        public HatchStepDebugWindow(
+            MainWindow mainWindow,
+            Func<SwitchController?> controllerAccessor,
+            Func<bool> isAutomationRunning,
+            Action? eggSettingsChanged = null)
         {
             _mainWindow = mainWindow;
             _controllerAccessor = controllerAccessor;
             _isAutomationRunning = isAutomationRunning;
+            _eggSettingsChanged = eggSettingsChanged;
             InitializeComponent();
+            InitializeStepTab();
 
             _machine.CheckRecognitionTimeout = false;
             _loopTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
@@ -467,6 +476,7 @@ namespace AutoGameApprication
         private void HatchStepDebugWindow_Closed(object? sender, EventArgs e)
         {
             _closed = true;
+            CloseStepTab();
             _loopTimer.Stop();
             _sendCancellation?.Cancel();
             if (!_analyzing)

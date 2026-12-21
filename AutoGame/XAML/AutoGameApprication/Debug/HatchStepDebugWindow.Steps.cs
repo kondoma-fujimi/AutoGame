@@ -1,0 +1,718 @@
+using System.Globalization;
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Threading;
+using AutoGameApprication.Automation;
+using AutoGameApprication.Automation.Vision;
+using AutoGameApprication.Controller;
+using AutoGameApprication.EggHatching;
+using AutoGameApprication.Navigation;
+using AutoGameApprication.PokemonData;
+using AutoGameApprication.Projects;
+using OpenCvSharp;
+using Window = System.Windows.Window;
+
+namespace AutoGameApprication
+{
+    // 「工程ごとの実行」タブ。工程（GameState）を選んで、その工程の設定を入力し、
+    // 今の画面の判定を確かめたり、HatchStepRunner で操作と判定を実行したりする。
+    public partial class HatchStepDebugWindow
+    {
+        private static readonly Brush InvalidBrush = new SolidColorBrush(Color.FromRgb(0xC0, 0x39, 0x2B));
+        private static readonly SwitchButton[] SelectableButtons =
+        {
+            SwitchButton.A, SwitchButton.B, SwitchButton.X, SwitchButton.Y, SwitchButton.L, SwitchButton.R,
+            SwitchButton.ZL, SwitchButton.ZR, SwitchButton.Plus, SwitchButton.Minus
+        };
+
+        private readonly DispatcherTimer _inspectTimer = new() { Interval = TimeSpan.FromSeconds(1) };
+        private readonly Action? _eggSettingsChanged;
+        private CancellationTokenSource? _runCancellation;
+        private TaskCompletionSource<bool>? _pendingConfirm;
+        private GameState? _runningStep;
+        private long _inspectFrameNumber;
+        private bool _inspecting;
+
+        private GameSettings Settings => _mainWindow.Settings;
+        private EggHatchSettings Egg => Settings.EggHatch ??= new EggHatchSettings();
+        private HatchStepSettings StepSettings => Egg.Steps ??= new HatchStepSettings();
+        private bool IsRunningSteps => _runCancellation is not null;
+
+        private void InitializeStepTab()
+        {
+            Egg.Normalize();
+            _inspectTimer.Tick += (_, _) => InspectLatestFrame();
+            RefreshStepList();
+            StepListBox.SelectedIndex = 0;
+        }
+
+        private GameState? SelectedStep => (StepListBox.SelectedItem as ListBoxItem)?.Tag is GameState state ? state : null;
+
+        private void RefreshStepList()
+        {
+            int selected = StepListBox.SelectedIndex;
+            StepListBox.Items.Clear();
+            for (int i = 0; i < HatchStateMachine.FlowStates.Count; i++)
+            {
+                GameState state = HatchStateMachine.FlowStates[i];
+                bool running = _runningStep == state;
+                StepListBox.Items.Add(new ListBoxItem
+                {
+                    Tag = state,
+                    Content = $"{(running ? "▶ " : "")}{i + 1}. {HatchStepRunner.DisplayName(state)}",
+                    FontWeight = running ? FontWeights.Bold : FontWeights.Normal,
+                    Background = running ? CurrentBrush : Brushes.Transparent,
+                    Padding = new Thickness(4, 3, 4, 3)
+                });
+            }
+
+            StepListBox.SelectedIndex = selected;
+        }
+
+        private void StepListBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (SelectedStep is { } step)
+            {
+                BuildStepSettings(step);
+            }
+        }
+
+        // ------------------------------------------------------------------
+        // 工程ごとの設定
+        // ------------------------------------------------------------------
+
+        private void BuildStepSettings(GameState step)
+        {
+            StepTitleText.Text = HatchStepRunner.DisplayName(step);
+            StepDescriptionText.Text = DescribeStep(step);
+            SettingsMessageText.Text = "";
+            StepSettingsGrid.Children.Clear();
+            StepSettingsGrid.RowDefinitions.Clear();
+            HatchStepSettings s = StepSettings;
+
+            switch (step)
+            {
+                case GameState.GatherParents:
+                    AddHeader("親（孵化メニューと同じ設定）");
+                    AddParent("親1", Egg.Parent1);
+                    AddParent("親2", Egg.Parent2);
+                    AddHeader("手持ちに入れる位置");
+                    AddInt("親1を入れる手持ち（1〜6）", () => s.Parent1PartySlot, v => s.Parent1PartySlot = v, 1, 6,
+                        "そこにいたポケモンは、親1がいたボックスのマスへ入れかわります");
+                    AddInt("親2を入れる手持ち（1〜6）", () => s.Parent2PartySlot, v => s.Parent2PartySlot = v, 1, 6);
+                    AddBool("指定のボックスに居なければ全部のボックスを探す", () => s.SearchAllBoxes, v => s.SearchAllBoxes = v);
+                    AddBoxCommon();
+                    break;
+
+                case GameState.GetEggPower:
+                    AddChoice("レストランへの移動（目的地）", DestinationChoices(), () => s.RestaurantDestination, v => s.RestaurantDestination = v,
+                        "キャラクター移動に登録した目的地へ「そらをとぶ」→「着いた後のルート」で店員の前まで行きます。「（移動しない）」なら今の場所で話しかけます");
+                    AddInt("注文する料理（上から何番目）", () => s.DishIndex + 1, v => s.DishIndex = v - 1, 1, 5);
+                    AddInt("メニューが出るまで A を押す最大（秒）", () => s.RestaurantMenuTimeoutSeconds, v => s.RestaurantMenuTimeoutSeconds = v, 3, 120);
+                    AddInt("食事の会話を A で送る時間（秒）", () => s.EatingSeconds, v => s.EatingSeconds = v, 0, 300);
+                    break;
+
+                case GameState.StartPicnic:
+                    AddInt("メニューの「ピクニック」（上から何番目）", () => s.MenuPicnicIndex + 1, v => s.MenuPicnicIndex = v - 1, 1, 6);
+                    AddInt("ピクニック画面になるまで待つ最大（秒）", () => s.PicnicStartTimeoutSeconds, v => s.PicnicStartTimeoutSeconds = v, 3, 120);
+                    AddInt("ボタンを押した後の待ち（ミリ秒）", () => s.ButtonWaitMilliseconds, v => s.ButtonWaitMilliseconds = v, 50, 5000);
+                    break;
+
+                case GameState.WaitEggGeneration:
+                    AddDouble("バスケットを調べるまで待つ（分）", () => s.EggWaitMinutes, v => s.EggWaitMinutes = v, 0, 120);
+                    AddChoice("バスケットの前へ歩くルート", RouteChoices(), () => s.BasketRoute, v => s.BasketRoute = v,
+                        "キャラクター移動で記録したルート。「（歩かない）」ならその場で A を押します");
+                    AddInt("バスケットで A を押す回数", () => s.BasketAPresses, v => s.BasketAPresses = v, 1, 60);
+                    AddInt("待つ・受け取るを繰り返す回数", () => s.BasketCycles, v => s.BasketCycles = v, 1, 50);
+                    break;
+
+                case GameState.SetupParty:
+                    AddBoxChoice("親を戻すボックス", () => s.ParentReturnBox - 1, v => s.ParentReturnBox = v + 1, "（孵化メニューの親のボックス）");
+                    AddInt("親1がいる手持ち（1〜6）", () => s.Parent1PartySlot, v => s.Parent1PartySlot = v, 1, 6);
+                    AddInt("親2がいる手持ち（1〜6）", () => s.Parent2PartySlot, v => s.Parent2PartySlot = v, 1, 6);
+                    AddBoxCommon();
+                    break;
+
+                case GameState.PrepareHatching:
+                case GameState.RefillEgg:
+                    AddBoxChoice("タマゴが入っているボックス", () => s.EggBox - 1, v => s.EggBox = v + 1, null);
+                    AddInt("タマゴを入れる最初の手持ち（1〜6）", () => s.EggFirstPartySlot, v => s.EggFirstPartySlot = v, 1, 6,
+                        "1 番目にほのおのからだのポケモンを置くなら 2");
+                    AddInt("1 回に手持ちへ入れるタマゴの数", () => s.EggsPerBatch, v => s.EggsPerBatch = v, 1, 5);
+                    AddBoxCommon();
+                    break;
+
+                case GameState.Hatching:
+                    AddButton("ピクニックを終わるボタン", () => s.PicnicQuitButton, v => s.PicnicQuitButton = v);
+                    AddDouble("孵化を待つ最大（分）", () => s.HatchTimeoutMinutes, v => s.HatchTimeoutMinutes = v, 0.1, 120);
+                    AddInt("スティックの向きを変える間隔（ミリ秒）", () => s.CircleStepMilliseconds, v => s.CircleStepMilliseconds = v, 30, 2000,
+                        "16 回で 1 周します。小さいほど小さな円を描きます");
+                    AddInt("会話を読む間隔（ミリ秒）", () => s.DialogCheckMilliseconds, v => s.DialogCheckMilliseconds = v, 300, 10000);
+                    AddInt("手持ちのタマゴの数（この工程だけ実行するとき）", () => s.EggsPerBatch, v => s.EggsPerBatch = v, 1, 5);
+                    break;
+
+                case GameState.CheckShiny:
+                    AddInt("色違いマークの範囲 X", () => s.ShinyMarkX, v => s.ShinyMarkX = v, 0, 1279);
+                    AddInt("色違いマークの範囲 Y", () => s.ShinyMarkY, v => s.ShinyMarkY = v, 0, 719);
+                    AddInt("色違いマークの範囲 幅", () => s.ShinyMarkWidth, v => s.ShinyMarkWidth = v, 1, 1280);
+                    AddInt("色違いマークの範囲 高さ", () => s.ShinyMarkHeight, v => s.ShinyMarkHeight = v, 1, 720);
+                    AddDouble("色違いとみなす白の割合（しきい値）", () => s.ShinyMarkThreshold, v => s.ShinyMarkThreshold = v, 0.001, 1,
+                        "右の「判定する」で、色違いのポケモンを選んだときの値と、通常のときの値を見比べて決めてください");
+                    AddBool("色違いでなければ孵化ポケモンのボックスへ移す", () => s.MoveHatchedToBox, v => s.MoveHatchedToBox = v);
+                    AddBoxChoice("孵化ポケモンのボックス", () => Egg.Hatch.BoxIndex, v => SetHatchBox(v), "（未選択）");
+                    AddInt("欲しい数（ここまで孵したら完了）", () => Egg.DesiredCount, v => { Egg.DesiredCount = v; _eggSettingsChanged?.Invoke(); }, 1, 9999);
+                    AddInt("手持ちのタマゴの数（この工程だけ実行するとき）", () => s.EggsPerBatch, v => s.EggsPerBatch = v, 1, 5);
+                    break;
+            }
+        }
+
+        private static string DescribeStep(GameState step) => step switch
+        {
+            GameState.GatherParents =>
+                "X → メニューの「ボックス」→ 親のボックスへ L/R で切りかえ（ボックス名を文字認識で確認）→ ポケモンのいるマスを順に選び、右上の名前（ニックネームと 2 行目）が親の名前と一致したら Y でつかんで手持ちへ置きます。" +
+                "先に手持ちを確かめ、もういれば探しません。最後に右上の名前で手持ちに入ったことを確かめて、B でボックスを閉じます。",
+            GameState.GetEggPower =>
+                "目的地が選ばれていれば、そらをとぶ → 着いた後のルートで店員の前へ。A で話しかけ、レストランのメニュー画面になったら黄色いカーソルを見ながら料理を選び、食事の会話を A で送ります。" +
+                "卵パワーの表示はまだ判定できないので、時間どおりに進めます。",
+            GameState.StartPicnic =>
+                "X → メニューの「ピクニック」を黄色いカーソルで選んで A。画面左下の「ピクニックをおわる」が見えたらピクニック開始と判定します。",
+            GameState.WaitEggGeneration =>
+                "設定した時間だけ待ちます（5 秒ごとにピクニック画面のままか確認し、見失ったら止めます）。待った後、ルートが選ばれていればバスケットの前へ歩き、A でタマゴを受け取ります。",
+            GameState.SetupParty =>
+                "ボックスを開き、手持ちの親（右上の名前で確認）を、戻すボックスの空いているマスへ移します。",
+            GameState.PrepareHatching =>
+                "ボックスを開いてタマゴのボックスへ切りかえ、右上の名前が「タマゴ」のマスを探して、手持ちの指定の位置から順に移します。",
+            GameState.Hatching =>
+                "ピクニック中なら終わってから、左スティックで円を描いて走り回ります。会話の文字を読み、「おや？」なら A、「うまれた」なら孵化として数え、手持ちのタマゴの数だけ孵ったら終わります。",
+            GameState.CheckShiny =>
+                "ボックスを開き、タマゴを入れた手持ちを順に選んで、右上の名前の右にある色違いのマーク（白いキラキラ）を判定します。色違い候補なら止めます。通常なら孵化ポケモンのボックスへ移します。",
+            GameState.RefillEgg =>
+                "孵化の準備と同じ操作で、残りのタマゴを手持ちへ移します。タマゴが無ければ「親1・親2を手持ちに加える」からやり直します。",
+            _ => ""
+        };
+
+        private void AddBoxCommon()
+        {
+            HatchStepSettings s = StepSettings;
+            AddHeader("ボックス操作（共通）");
+            AddInt("メニューの「ボックス」（上から何番目）", () => s.MenuBoxIndex + 1, v => s.MenuBoxIndex = v - 1, 1, 6);
+            AddButton("ポケモンをつかむボタン", () => s.GrabButton, v => s.GrabButton = v);
+            AddButton("つかんだポケモンを置くボタン", () => s.DropButton, v => s.DropButton = v);
+            AddInt("カーソルを動かした後の待ち（ミリ秒）", () => s.CursorWaitMilliseconds, v => s.CursorWaitMilliseconds = v, 50, 3000,
+                "右上の名前の表示が変わるまでの時間も含みます。名前の読み間違いが多いときは長くしてください");
+            AddInt("ボタンを押した後の待ち（ミリ秒）", () => s.ButtonWaitMilliseconds, v => s.ButtonWaitMilliseconds = v, 50, 5000);
+        }
+
+        private void AddParent(string label, PokemonBoxSelection selection)
+        {
+            AddText($"{label}のポケモン名", () => selection.PokemonName, text =>
+            {
+                text = text.Trim();
+                PokemonEntry? entry = string.IsNullOrEmpty(text) ? null : PokemonDatabase.Find(text, PokemonDatabase.All);
+                selection.PokemonName = entry?.Name ?? text;
+                selection.DexNo = entry?.DexNo ?? 0;
+                SettingsMessageText.Text = entry is null && text.Length > 0
+                    ? $"「{text}」は図鑑に見つかりません（ニックネームならこのまま名前で探します）"
+                    : "";
+                _eggSettingsChanged?.Invoke();
+            }, "ボックスの右上に出る名前（ニックネームか 2 行目のポケモン名）と比べます");
+            AddBoxChoice($"{label}のボックス", () => selection.BoxIndex, index =>
+            {
+                selection.BoxIndex = index;
+                selection.BoxName = index >= 0 && index < Egg.BoxNames.Count ? Egg.BoxNames[index] : string.Empty;
+                _eggSettingsChanged?.Invoke();
+            }, "（未選択：全部のボックスを探す）");
+        }
+
+        private void SetHatchBox(int index)
+        {
+            Egg.Hatch.BoxIndex = index;
+            Egg.Hatch.BoxName = index >= 0 && index < Egg.BoxNames.Count ? Egg.BoxNames[index] : string.Empty;
+            _eggSettingsChanged?.Invoke();
+        }
+
+        private List<(string Label, string Value)> DestinationChoices()
+        {
+            var choices = new List<(string, string)> { ("（移動しない）", string.Empty) };
+            choices.AddRange(Settings.Navigation.Destinations.Select(destination => (destination.Name, destination.Name)));
+            return choices;
+        }
+
+        private List<(string Label, string Value)> RouteChoices()
+        {
+            var choices = new List<(string, string)> { ("（歩かない）", string.Empty) };
+            choices.AddRange(Settings.Navigation.Routes.Select(route => (route.Name, route.Name)));
+            return choices;
+        }
+
+        private int AddRow(string label, FrameworkElement editor, string? toolTip)
+        {
+            int row = StepSettingsGrid.RowDefinitions.Count;
+            StepSettingsGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            var text = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 3, 8, 3), ToolTip = toolTip };
+            Grid.SetRow(text, row);
+            Grid.SetColumn(text, 0);
+            editor.Margin = new Thickness(0, 3, 0, 3);
+            editor.ToolTip = toolTip;
+            Grid.SetRow(editor, row);
+            Grid.SetColumn(editor, 1);
+            StepSettingsGrid.Children.Add(text);
+            StepSettingsGrid.Children.Add(editor);
+            return row;
+        }
+
+        private void AddHeader(string text)
+        {
+            int row = StepSettingsGrid.RowDefinitions.Count;
+            StepSettingsGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            var header = new TextBlock { Text = text, FontWeight = FontWeights.Bold, Margin = new Thickness(0, row == 0 ? 0 : 10, 0, 2) };
+            Grid.SetRow(header, row);
+            Grid.SetColumnSpan(header, 2);
+            StepSettingsGrid.Children.Add(header);
+        }
+
+        private void AddText(string label, Func<string> get, Action<string> set, string? toolTip = null)
+        {
+            var box = new TextBox { Text = get(), MinWidth = 160, HorizontalAlignment = HorizontalAlignment.Left };
+            box.LostFocus += (_, _) =>
+            {
+                if (box.Text != get())
+                {
+                    set(box.Text);
+                    box.Text = get();
+                }
+            };
+            AddRow(label, box, toolTip);
+        }
+
+        private void AddInt(string label, Func<int> get, Action<int> set, int min, int max, string? toolTip = null) =>
+            AddNumber(label, get().ToString(CultureInfo.InvariantCulture), text =>
+            {
+                if (int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out int value) && value >= min && value <= max)
+                {
+                    set(value);
+                    return true;
+                }
+
+                return false;
+            }, $"{min}〜{max} の整数", toolTip);
+
+        private void AddDouble(string label, Func<double> get, Action<double> set, double min, double max, string? toolTip = null) =>
+            AddNumber(label, get().ToString("0.###", CultureInfo.InvariantCulture), text =>
+            {
+                if (double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double value) && value >= min && value <= max)
+                {
+                    set(value);
+                    return true;
+                }
+
+                return false;
+            }, $"{min.ToString(CultureInfo.InvariantCulture)}〜{max.ToString(CultureInfo.InvariantCulture)} の数", toolTip);
+
+        private void AddNumber(string label, string initial, Func<string, bool> tryApply, string rangeText, string? toolTip)
+        {
+            var box = new TextBox { Text = initial, Width = 80, HorizontalAlignment = HorizontalAlignment.Left };
+            Brush normalBorder = box.BorderBrush;
+            box.TextChanged += (_, _) =>
+            {
+                bool ok = tryApply(box.Text.Trim());
+                box.BorderBrush = ok ? normalBorder : InvalidBrush;
+                SettingsMessageText.Text = ok ? "" : $"「{label}」は {rangeText} を入れてください（直すまで前の値を使います）";
+            };
+            AddRow(label, box, toolTip);
+        }
+
+        private void AddBool(string label, Func<bool> get, Action<bool> set, string? toolTip = null)
+        {
+            var check = new CheckBox { IsChecked = get(), VerticalAlignment = VerticalAlignment.Center };
+            check.Click += (_, _) => set(check.IsChecked == true);
+            AddRow(label, check, toolTip);
+        }
+
+        private void AddButton(string label, Func<SwitchButton> get, Action<SwitchButton> set, string? toolTip = null)
+        {
+            var combo = new ComboBox { Width = 120, HorizontalAlignment = HorizontalAlignment.Left };
+            foreach (SwitchButton button in SelectableButtons)
+            {
+                combo.Items.Add(new ComboBoxItem { Content = button.ToDisplayName(), Tag = button });
+            }
+
+            combo.SelectedIndex = Array.IndexOf(SelectableButtons, get());
+            combo.SelectionChanged += (_, _) =>
+            {
+                if ((combo.SelectedItem as ComboBoxItem)?.Tag is SwitchButton button)
+                {
+                    set(button);
+                }
+            };
+            AddRow(label, combo, toolTip);
+        }
+
+        private void AddChoice(string label, List<(string Label, string Value)> choices, Func<string> get, Action<string> set, string? toolTip = null)
+        {
+            var combo = new ComboBox { MinWidth = 200, HorizontalAlignment = HorizontalAlignment.Left };
+            foreach ((string text, string value) in choices)
+            {
+                combo.Items.Add(new ComboBoxItem { Content = text, Tag = value });
+            }
+
+            string current = get();
+            int index = choices.FindIndex(choice => choice.Value == current);
+            if (index < 0 && !string.IsNullOrEmpty(current))
+            {
+                // 消えた目的地・ルートの名前でも、設定は残しておく。
+                combo.Items.Add(new ComboBoxItem { Content = $"{current}（見つかりません）", Tag = current });
+                index = combo.Items.Count - 1;
+            }
+
+            combo.SelectedIndex = Math.Max(0, index);
+            combo.SelectionChanged += (_, _) =>
+            {
+                if ((combo.SelectedItem as ComboBoxItem)?.Tag is string value)
+                {
+                    set(value);
+                }
+            };
+            AddRow(label, combo, toolTip);
+        }
+
+        /// <summary>ボックス名から選ぶ。noneLabel を渡すと先頭に「選ばない（-1）」を入れる。</summary>
+        private void AddBoxChoice(string label, Func<int> get, Action<int> set, string? noneLabel, string? toolTip = null)
+        {
+            var combo = new ComboBox { MinWidth = 200, HorizontalAlignment = HorizontalAlignment.Left };
+            if (noneLabel is not null)
+            {
+                combo.Items.Add(new ComboBoxItem { Content = noneLabel, Tag = -1 });
+            }
+
+            for (int i = 0; i < Egg.BoxNames.Count; i++)
+            {
+                combo.Items.Add(new ComboBoxItem { Content = $"{i + 1}: {Egg.BoxNames[i]}", Tag = i });
+            }
+
+            int current = get();
+            combo.SelectedIndex = noneLabel is not null
+                ? (current >= 0 && current < Egg.BoxNames.Count ? current + 1 : 0)
+                : Math.Clamp(current, 0, Math.Max(0, Egg.BoxNames.Count - 1));
+            combo.SelectionChanged += (_, _) =>
+            {
+                if ((combo.SelectedItem as ComboBoxItem)?.Tag is int index)
+                {
+                    set(index);
+                }
+            };
+            AddRow(label, combo, toolTip);
+        }
+
+        private void SaveStepSettingsButton_Click(object sender, RoutedEventArgs e)
+        {
+            // 入力中のテキストを確定させる。
+            Keyboard.ClearFocus();
+            Egg.Normalize();
+            string filePath = string.IsNullOrWhiteSpace(_mainWindow.ProjectFilePath)
+                ? ProjectStore.CreateDefaultFilePath(string.IsNullOrWhiteSpace(Settings.ProjectName) ? Settings.GameTitle : Settings.ProjectName)
+                : _mainWindow.ProjectFilePath;
+            try
+            {
+                ProjectStore.Save(Settings, filePath);
+                _mainWindow.ProjectFilePath = filePath;
+                ProjectStore.AddRecentProject(filePath, Settings);
+                SettingsMessageText.Text = "";
+                AddLog($"工程の設定をプロジェクトに保存しました: {Path.GetFileName(filePath)}");
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                AddLog($"工程の設定を保存できませんでした: {exception.Message}");
+                MessageBox.Show(this, exception.Message, "保存エラー", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+
+            if (SelectedStep is { } step)
+            {
+                BuildStepSettings(step);
+            }
+        }
+
+        // ------------------------------------------------------------------
+        // 判定だけ
+        // ------------------------------------------------------------------
+
+        private void InspectButton_Click(object sender, RoutedEventArgs e) => InspectLatestFrame(force: true);
+
+        private void AutoInspectCheck_Click(object sender, RoutedEventArgs e)
+        {
+            if (AutoInspectCheck.IsChecked == true)
+            {
+                _inspectTimer.Start();
+                InspectLatestFrame(force: true);
+            }
+            else
+            {
+                _inspectTimer.Stop();
+            }
+        }
+
+        private void InspectLatestFrame(bool force = false)
+        {
+            if (_inspecting || _closed)
+            {
+                return;
+            }
+
+            if (!_mainWindow.IsCapturing)
+            {
+                InspectText.Text = "映像がありません。ゲーム操作画面の「接続」でキャプチャボードに接続してください。";
+                return;
+            }
+
+            if (force)
+            {
+                _inspectFrameNumber = 0;
+            }
+
+            if (!_mainWindow.TryCopyLatestFrame(ref _inspectFrameNumber, out Mat? frame) || frame is null)
+            {
+                return;
+            }
+
+            EnsureAnalyzer();
+            IVisionAnalyzer? analyzer = _analyzer;
+            EggHatchSettings egg = Egg;
+            _inspecting = true;
+            Task.Run(() =>
+            {
+                using (frame)
+                {
+                    return HatchStepRunner.Inspect(frame, analyzer, WindowsOcrLabelReader.Shared, egg);
+                }
+            }).ContinueWith(task =>
+            {
+                _inspecting = false;
+                if (_closed)
+                {
+                    return;
+                }
+
+                InspectText.Text = task.IsFaulted
+                    ? $"判定エラー: {task.Exception?.GetBaseException().Message}"
+                    : $"{task.Result}\n{DateTime.Now:HH:mm:ss}";
+            }, TaskScheduler.FromCurrentSynchronizationContext());
+        }
+
+        // ------------------------------------------------------------------
+        // 実行
+        // ------------------------------------------------------------------
+
+        private void RunStepButton_Click(object sender, RoutedEventArgs e) => StartSteps(continueToEnd: false);
+
+        private void RunFromButton_Click(object sender, RoutedEventArgs e) => StartSteps(continueToEnd: true);
+
+        private void StopRunButton_Click(object sender, RoutedEventArgs e)
+        {
+            _runCancellation?.Cancel();
+            _pendingConfirm?.TrySetCanceled();
+        }
+
+        private void SendOperationButton_Click(object sender, RoutedEventArgs e) => _pendingConfirm?.TrySetResult(true);
+
+        private void SkipOperationButton_Click(object sender, RoutedEventArgs e) => _pendingConfirm?.TrySetResult(false);
+
+        private void StartSteps(bool continueToEnd)
+        {
+            if (IsRunningSteps || SelectedStep is not { } start)
+            {
+                return;
+            }
+
+            if (_loopTimer.IsEnabled && IsAutoMode)
+            {
+                ShowStepMessage("「状態遷移」タブの通常実行を止めてから使ってください。");
+                return;
+            }
+
+            if (!CanSendCommands(out string reason))
+            {
+                ShowStepMessage(reason);
+                return;
+            }
+
+            if (!_mainWindow.IsCapturing)
+            {
+                ShowStepMessage("映像がありません。ゲーム操作画面の「接続」でキャプチャボードに接続してください。");
+                return;
+            }
+
+            if (_controllerAccessor() is not SwitchController controller)
+            {
+                return;
+            }
+
+            Keyboard.ClearFocus();
+            Egg.Normalize();
+            TemplateVisionAnalyzer? analyzer = TemplateVisionAnalyzer.TryLoadDefault(out string? error);
+            if (analyzer is null)
+            {
+                AddLog($"画面判定テンプレートを読み込めませんでした（{error}）。画面の判定が要る工程は止まります。");
+            }
+
+            var runner = new HatchStepRunner(
+                controller,
+                _mainWindow.TryCopyLatestFrame,
+                analyzer,
+                WindowsOcrLabelReader.Shared,
+                Settings,
+                _mainWindow.ControllerProfile,
+                message => Dispatcher.BeginInvoke(() => AddLog(message)),
+                ConfirmOperation);
+
+            var cancellation = new CancellationTokenSource();
+            _runCancellation = cancellation;
+            SetStepRunButtons(running: true);
+            RunStatusText.Text = "";
+            AddLog(continueToEnd ? $"「{HatchStepRunner.DisplayName(start)}」から続けて実行します。" : $"「{HatchStepRunner.DisplayName(start)}」を実行します。");
+
+            Task.Run(() =>
+            {
+                GameState state = start;
+                NavigationRunner.RunWithAutomaticMode(controller, () =>
+                {
+                    while (true)
+                    {
+                        GameState current = state;
+                        Dispatcher.BeginInvoke(() => SetRunningStep(current));
+                        state = runner.Run(current, cancellation.Token);
+                        if (!continueToEnd || state == GameState.Completed)
+                        {
+                            break;
+                        }
+                    }
+                });
+                return state;
+            }).ContinueWith(task =>
+            {
+                analyzer?.Dispose();
+                _runCancellation = null;
+                cancellation.Dispose();
+                ClearPendingOperation();
+                SetRunningStep(null);
+                if (_closed)
+                {
+                    return;
+                }
+
+                SetStepRunButtons(running: false);
+                Exception? failure = task.Exception?.GetBaseException();
+                string message = failure switch
+                {
+                    null when task.Result == GameState.Completed => "完了しました。",
+                    null => $"終わりました。次の工程は「{HatchStepRunner.DisplayName(task.Result)}」です。",
+                    OperationCanceledException => "停止しました。",
+                    ShinyFoundException => $"色違い候補で止めました: {failure.Message}",
+                    HatchStepException or NavigationException => $"止めました: {failure.Message}",
+                    _ => $"エラーで止めました: {failure.Message}"
+                };
+                RunStatusText.Text = message;
+                RunStatusText.Foreground = failure is null or OperationCanceledException ? Brushes.Black : InvalidBrush;
+                AddLog(message);
+                if (failure is null && task.Result != GameState.Completed)
+                {
+                    SelectStep(task.Result);
+                }
+            }, TaskScheduler.FromCurrentSynchronizationContext());
+        }
+
+        /// <summary>工程の実行スレッドから呼ばれる。「1操作ずつ確認」がオンなら、送る・送らないが押されるまで待つ。</summary>
+        private bool ConfirmOperation(string description, CancellationToken cancellationToken)
+        {
+            bool confirmEach = Dispatcher.Invoke(() => ConfirmEachCheck.IsChecked == true);
+            if (!confirmEach)
+            {
+                Dispatcher.BeginInvoke(() => PendingOperationText.Text = description);
+                return true;
+            }
+
+            var pending = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            Dispatcher.Invoke(() =>
+            {
+                _pendingConfirm = pending;
+                PendingOperationText.Text = description;
+                SendOperationButton.IsEnabled = true;
+                SkipOperationButton.IsEnabled = true;
+            });
+
+            try
+            {
+                using (cancellationToken.Register(() => pending.TrySetCanceled()))
+                {
+                    return pending.Task.GetAwaiter().GetResult();
+                }
+            }
+            catch (TaskCanceledException)
+            {
+                throw new OperationCanceledException(cancellationToken);
+            }
+            finally
+            {
+                Dispatcher.BeginInvoke(() =>
+                {
+                    if (ReferenceEquals(_pendingConfirm, pending))
+                    {
+                        ClearPendingOperation();
+                    }
+                });
+            }
+        }
+
+        private void ClearPendingOperation()
+        {
+            _pendingConfirm = null;
+            PendingOperationText.Text = "（なし）";
+            SendOperationButton.IsEnabled = false;
+            SkipOperationButton.IsEnabled = false;
+        }
+
+        private void SetRunningStep(GameState? step)
+        {
+            _runningStep = step;
+            if (!_closed)
+            {
+                RefreshStepList();
+            }
+        }
+
+        private void SelectStep(GameState step)
+        {
+            foreach (object item in StepListBox.Items)
+            {
+                if (item is ListBoxItem { Tag: GameState state } && state == step)
+                {
+                    StepListBox.SelectedItem = item;
+                    return;
+                }
+            }
+        }
+
+        private void SetStepRunButtons(bool running)
+        {
+            RunStepButton.IsEnabled = !running;
+            RunFromButton.IsEnabled = !running;
+            StopRunButton.IsEnabled = running;
+        }
+
+        private void ShowStepMessage(string message)
+        {
+            RunStatusText.Text = message;
+            RunStatusText.Foreground = InvalidBrush;
+            AddLog(message);
+        }
+
+        private void CloseStepTab()
+        {
+            _inspectTimer.Stop();
+            _runCancellation?.Cancel();
+            _pendingConfirm?.TrySetCanceled();
+        }
+    }
+}

@@ -2,8 +2,8 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="孵化ステップ実行 [DEBUG]"
-        Width="940"
-        Height="620"
+        Width="1040"
+        Height="760"
         MinWidth="760"
         MinHeight="500"
         WindowStartupLocation="CenterOwner"
@@ -23,116 +23,208 @@
 
     <Grid Margin="8">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
-            <RowDefinition Height="120" />
+            <RowDefinition Height="140" />
         </Grid.RowDefinitions>
 
-        <!-- モード -->
-        <WrapPanel Grid.Row="0" Margin="0,0,0,6">
-            <TextBlock Text="モード：" VerticalAlignment="Center" />
-            <RadioButton x:Name="JudgeOnlyRadio"
-                         Content="判定だけ（ボタンは押さない）"
-                         IsChecked="True"
-                         Margin="4,0,12,0"
-                         VerticalAlignment="Center"
-                         ToolTip="判定結果に合わせて状態だけ進めます。Manualで操作しながら状態遷移を確認できます。"
-                         Checked="ModeRadio_Checked" />
-            <RadioButton x:Name="StepRadio"
-                         Content="ステップ実行（1操作ずつ確認）"
-                         Margin="0,0,12,0"
-                         VerticalAlignment="Center"
-                         ToolTip="「1ステップ実行」を押したときだけ、表示中の操作を送って状態を進めます。"
-                         Checked="ModeRadio_Checked" />
-            <RadioButton x:Name="AutoRadio"
-                         Content="通常実行"
-                         Margin="0,0,16,0"
-                         VerticalAlignment="Center"
-                         ToolTip="判定のたびに操作を送って状態を進めます（AUTOと同じ動き）。"
-                         Checked="ModeRadio_Checked" />
-            <CheckBox x:Name="TimeoutCheck"
-                      Content="画面認識のタイムアウトを判定する"
-                      VerticalAlignment="Center"
-                      ToolTip="オフにすると、画面が分からない状態が10秒続いても止まりません（ステップ実行向け）。"
-                      Click="TimeoutCheck_Click" />
-        </WrapPanel>
+        <TabControl x:Name="MainTabs" Grid.Row="0">
+            <!-- 工程ごとの実行（HatchStepRunner） -->
+            <TabItem Header="工程ごとの実行">
+                <Grid Margin="6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="230" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="330" />
+                    </Grid.ColumnDefinitions>
 
-        <!-- 状態遷移 -->
-        <Border Grid.Row="1" BorderBrush="Black" BorderThickness="1" Padding="8" Margin="0,0,0,6">
-            <StackPanel>
-                <WrapPanel x:Name="FlowPanel" />
-                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                    <TextBlock Text="開始位置：" VerticalAlignment="Center" Foreground="Gray" />
-                    <ComboBox x:Name="StartStateComboBox" Width="180" Margin="0,0,6,0" />
-                    <Button Content="ここからやり直す" Click="ResetButton_Click" />
-                    <TextBlock x:Name="FaultText"
-                               Margin="12,0,0,0"
-                               VerticalAlignment="Center"
-                               Foreground="#C0392B"
-                               FontWeight="Bold"
-                               TextWrapping="Wrap" />
-                </StackPanel>
-            </StackPanel>
-        </Border>
+                    <!-- 左：工程の一覧 -->
+                    <DockPanel Grid.Column="0" Margin="0,0,6,0">
+                        <TextBlock DockPanel.Dock="Top" Text="工程（上から順に実行）" FontWeight="Bold" Margin="0,0,0,4" />
+                        <ListBox x:Name="StepListBox" BorderBrush="Black" SelectionChanged="StepListBox_SelectionChanged" />
+                    </DockPanel>
 
-        <Grid Grid.Row="2">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-
-            <!-- 左：今回の判定と上書き -->
-            <Border Grid.Column="0" BorderBrush="Black" BorderThickness="1" Padding="8" Margin="0,0,6,0">
-                <DockPanel>
-                    <TextBlock DockPanel.Dock="Top" Text="今回の判定（VisionResult）" FontWeight="Bold" />
-                    <GroupBox DockPanel.Dock="Bottom" Header="判定の上書き（まだ判定できない項目の代わり）" BorderBrush="Gray" Margin="0,6,0,0">
-                        <WrapPanel Margin="4">
-                            <CheckBox x:Name="OverrideEggPowerCheck" Content="孵化パワーあり" Margin="0,3,12,3" />
-                            <CheckBox x:Name="OverrideHatchedCheck" Content="孵化完了" Margin="0,3,12,3" />
-                            <CheckBox x:Name="OverrideShinyCheck" Content="色違い候補" Margin="0,3,12,3" />
-                            <StackPanel Orientation="Horizontal" Margin="0,3">
-                                <TextBlock Text="タマゴ数：" VerticalAlignment="Center" />
-                                <TextBox x:Name="OverrideEggCountTextBox" Width="40" ToolTip="空欄なら上書きしません" />
+                    <!-- 中央：選んだ工程の設定 -->
+                    <Border Grid.Column="1" BorderBrush="Black" BorderThickness="1" Padding="8" Margin="0,0,6,0">
+                        <DockPanel>
+                            <TextBlock x:Name="StepTitleText" DockPanel.Dock="Top" FontWeight="Bold" FontSize="14" />
+                            <TextBlock x:Name="StepDescriptionText" DockPanel.Dock="Top" Margin="0,4,0,6" TextWrapping="Wrap" Foreground="#444444" />
+                            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,6,0,0">
+                                <Button Content="プロジェクトに保存" Click="SaveStepSettingsButton_Click"
+                                        ToolTip="この画面の設定と孵化メニューの内容をプロジェクトファイルに保存します" />
+                                <TextBlock x:Name="SettingsMessageText" VerticalAlignment="Center" Foreground="#C0392B" TextWrapping="Wrap" />
                             </StackPanel>
-                        </WrapPanel>
-                    </GroupBox>
-                    <TextBlock x:Name="VisionText" Margin="0,6,0,0" LineHeight="22" TextWrapping="Wrap" Text="まだ判定していません" />
-                </DockPanel>
-            </Border>
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <Grid x:Name="StepSettingsGrid">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                </Grid>
+                            </ScrollViewer>
+                        </DockPanel>
+                    </Border>
 
-            <!-- 右：次の操作 -->
-            <Border Grid.Column="1" BorderBrush="Black" BorderThickness="1" Padding="8">
-                <DockPanel>
-                    <TextBlock DockPanel.Dock="Top" Text="次に送る操作" FontWeight="Bold" />
-                    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
-                        <Button x:Name="LoopButton" Content="▶ 判定を開始" Click="LoopButton_Click" />
-                        <Button x:Name="StepButton"
-                                Content="▶ 1ステップ実行"
-                                Background="#2D6CDF"
-                                Foreground="White"
-                                BorderBrush="#1B4FAE"
-                                IsEnabled="False"
-                                Click="StepButton_Click" />
-                        <Button x:Name="SkipButton"
-                                Content="スキップ"
-                                ToolTip="操作は送らずに、状態だけ進めます"
-                                IsEnabled="False"
-                                Click="SkipButton_Click" />
-                    </StackPanel>
-                    <StackPanel>
-                        <Border Background="#FFF7D6" BorderBrush="#CC9900" BorderThickness="1" Padding="6" Margin="0,6,0,0">
-                            <TextBlock x:Name="NextCommandText" FontFamily="Consolas" TextWrapping="Wrap" Text="（なし）" />
+                    <!-- 右：判定と実行 -->
+                    <Border Grid.Column="2" BorderBrush="Black" BorderThickness="1" Padding="8">
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Top">
+                                <TextBlock Text="今の画面の判定" FontWeight="Bold" />
+                                <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                    <Button Content="判定する（ボタンは押さない）" Click="InspectButton_Click" />
+                                    <CheckBox x:Name="AutoInspectCheck" Content="1秒ごと" VerticalAlignment="Center"
+                                              Click="AutoInspectCheck_Click" />
+                                </StackPanel>
+                            </StackPanel>
+                            <StackPanel DockPanel.Dock="Bottom">
+                                <TextBlock Text="実行" FontWeight="Bold" Margin="0,8,0,0" />
+                                <CheckBox x:Name="ConfirmEachCheck" Content="1操作ずつ確認する" IsChecked="True" Margin="0,4,0,0"
+                                          ToolTip="オンにすると、ボタンを送る前に毎回止まり「送る」を押したときだけ送ります" />
+                                <WrapPanel Margin="0,4,0,0">
+                                    <Button x:Name="RunStepButton" Content="▶ この工程だけ" Margin="0,0,6,4" Click="RunStepButton_Click" />
+                                    <Button x:Name="RunFromButton" Content="▶▶ ここから続けて" Margin="0,0,6,4" Click="RunFromButton_Click"
+                                            ToolTip="選んだ工程から順に、完了か止まるまで続けます" />
+                                    <Button x:Name="StopRunButton" Content="■ 停止" Margin="0,0,6,4" IsEnabled="False" Click="StopRunButton_Click" />
+                                </WrapPanel>
+                                <Border Background="#FFF7D6" BorderBrush="#CC9900" BorderThickness="1" Padding="6" Margin="0,4,0,0">
+                                    <StackPanel>
+                                        <TextBlock Text="次に送る操作" Foreground="Gray" />
+                                        <TextBlock x:Name="PendingOperationText" FontFamily="Consolas" TextWrapping="Wrap" Text="（なし）" />
+                                        <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                                            <Button x:Name="SendOperationButton" Content="送る" IsEnabled="False"
+                                                    Background="#2D6CDF" Foreground="White" BorderBrush="#1B4FAE"
+                                                    Click="SendOperationButton_Click" />
+                                            <Button x:Name="SkipOperationButton" Content="送らずに次へ" IsEnabled="False"
+                                                    ToolTip="この操作は送らずに工程を続けます（会話送りなどを手で済ませたとき用）"
+                                                    Click="SkipOperationButton_Click" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+                                <TextBlock x:Name="RunStatusText" Margin="0,6,0,0" TextWrapping="Wrap" FontWeight="Bold" />
+                            </StackPanel>
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,6,0,0">
+                                <TextBlock x:Name="InspectText" TextWrapping="Wrap" LineHeight="20" Text="まだ判定していません" />
+                            </ScrollViewer>
+                        </DockPanel>
+                    </Border>
+                </Grid>
+            </TabItem>
+
+            <!-- 従来の状態遷移の確認（HatchStateMachine。AUTO と同じ判定） -->
+            <TabItem Header="状態遷移（AUTOと同じ判定）">
+                <Grid Margin="6">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <!-- モード -->
+                    <WrapPanel Grid.Row="0" Margin="0,0,0,6">
+                        <TextBlock Text="モード：" VerticalAlignment="Center" />
+                        <RadioButton x:Name="JudgeOnlyRadio"
+                                     Content="判定だけ（ボタンは押さない）"
+                                     IsChecked="True"
+                                     Margin="4,0,12,0"
+                                     VerticalAlignment="Center"
+                                     ToolTip="判定結果に合わせて状態だけ進めます。Manualで操作しながら状態遷移を確認できます。"
+                                     Checked="ModeRadio_Checked" />
+                        <RadioButton x:Name="StepRadio"
+                                     Content="ステップ実行（1操作ずつ確認）"
+                                     Margin="0,0,12,0"
+                                     VerticalAlignment="Center"
+                                     ToolTip="「1ステップ実行」を押したときだけ、表示中の操作を送って状態を進めます。"
+                                     Checked="ModeRadio_Checked" />
+                        <RadioButton x:Name="AutoRadio"
+                                     Content="通常実行"
+                                     Margin="0,0,16,0"
+                                     VerticalAlignment="Center"
+                                     ToolTip="判定のたびに操作を送って状態を進めます（AUTOと同じ動き）。"
+                                     Checked="ModeRadio_Checked" />
+                        <CheckBox x:Name="TimeoutCheck"
+                                  Content="画面認識のタイムアウトを判定する"
+                                  VerticalAlignment="Center"
+                                  ToolTip="オフにすると、画面が分からない状態が10秒続いても止まりません（ステップ実行向け）。"
+                                  Click="TimeoutCheck_Click" />
+                    </WrapPanel>
+
+                    <!-- 状態遷移 -->
+                    <Border Grid.Row="1" BorderBrush="Black" BorderThickness="1" Padding="8" Margin="0,0,0,6">
+                        <StackPanel>
+                            <WrapPanel x:Name="FlowPanel" />
+                            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                <TextBlock Text="開始位置：" VerticalAlignment="Center" Foreground="Gray" />
+                                <ComboBox x:Name="StartStateComboBox" Width="180" Margin="0,0,6,0" />
+                                <Button Content="ここからやり直す" Click="ResetButton_Click" />
+                                <TextBlock x:Name="FaultText"
+                                           Margin="12,0,0,0"
+                                           VerticalAlignment="Center"
+                                           Foreground="#C0392B"
+                                           FontWeight="Bold"
+                                           TextWrapping="Wrap" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <Grid Grid.Row="2">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <!-- 左：今回の判定と上書き -->
+                        <Border Grid.Column="0" BorderBrush="Black" BorderThickness="1" Padding="8" Margin="0,0,6,0">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Top" Text="今回の判定（VisionResult）" FontWeight="Bold" />
+                                <GroupBox DockPanel.Dock="Bottom" Header="判定の上書き（まだ判定できない項目の代わり）" BorderBrush="Gray" Margin="0,6,0,0">
+                                    <WrapPanel Margin="4">
+                                        <CheckBox x:Name="OverrideEggPowerCheck" Content="孵化パワーあり" Margin="0,3,12,3" />
+                                        <CheckBox x:Name="OverrideHatchedCheck" Content="孵化完了" Margin="0,3,12,3" />
+                                        <CheckBox x:Name="OverrideShinyCheck" Content="色違い候補" Margin="0,3,12,3" />
+                                        <StackPanel Orientation="Horizontal" Margin="0,3">
+                                            <TextBlock Text="タマゴ数：" VerticalAlignment="Center" />
+                                            <TextBox x:Name="OverrideEggCountTextBox" Width="40" ToolTip="空欄なら上書きしません" />
+                                        </StackPanel>
+                                    </WrapPanel>
+                                </GroupBox>
+                                <TextBlock x:Name="VisionText" Margin="0,6,0,0" LineHeight="22" TextWrapping="Wrap" Text="まだ判定していません" />
+                            </DockPanel>
                         </Border>
-                        <TextBlock x:Name="NextTransitionText" Margin="0,6,0,0" TextWrapping="Wrap" />
-                        <TextBlock x:Name="ControllerText" Margin="0,6,0,0" Foreground="Gray" TextWrapping="Wrap" />
-                    </StackPanel>
-                </DockPanel>
-            </Border>
-        </Grid>
+
+                        <!-- 右：次の操作 -->
+                        <Border Grid.Column="1" BorderBrush="Black" BorderThickness="1" Padding="8">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Top" Text="次に送る操作" FontWeight="Bold" />
+                                <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
+                                    <Button x:Name="LoopButton" Content="▶ 判定を開始" Click="LoopButton_Click" />
+                                    <Button x:Name="StepButton"
+                                            Content="▶ 1ステップ実行"
+                                            Background="#2D6CDF"
+                                            Foreground="White"
+                                            BorderBrush="#1B4FAE"
+                                            IsEnabled="False"
+                                            Click="StepButton_Click" />
+                                    <Button x:Name="SkipButton"
+                                            Content="スキップ"
+                                            ToolTip="操作は送らずに、状態だけ進めます"
+                                            IsEnabled="False"
+                                            Click="SkipButton_Click" />
+                                </StackPanel>
+                                <StackPanel>
+                                    <Border Background="#FFF7D6" BorderBrush="#CC9900" BorderThickness="1" Padding="6" Margin="0,6,0,0">
+                                        <TextBlock x:Name="NextCommandText" FontFamily="Consolas" TextWrapping="Wrap" Text="（なし）" />
+                                    </Border>
+                                    <TextBlock x:Name="NextTransitionText" Margin="0,6,0,0" TextWrapping="Wrap" />
+                                    <TextBlock x:Name="ControllerText" Margin="0,6,0,0" Foreground="Gray" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                    </Grid>
+                </Grid>
+            </TabItem>
+        </TabControl>
 
         <ListBox x:Name="DebugLogList"
-                 Grid.Row="3"
+                 Grid.Row="1"
                  Margin="0,8,0,0"
                  BorderBrush="Black"
                  FontFamily="Consolas"

@@ -32,6 +32,9 @@ namespace AutoGameApprication.EggHatching
 
         public int DesiredCount { get; set; } = 1;
 
+        /// <summary>各工程の設定（Debug の「孵化ステップ実行」画面で入力する）。</summary>
+        public HatchStepSettings Steps { get; set; } = new();
+
         public static List<string> CreateDefaultBoxNames()
         {
             return Enumerable.Range(1, DefaultBoxCount).Select(number => $"ボックス{number}").ToList();
@@ -43,6 +46,8 @@ namespace AutoGameApprication.EggHatching
             Parent1 ??= new PokemonBoxSelection();
             Parent2 ??= new PokemonBoxSelection();
             Hatch ??= new PokemonBoxSelection();
+            Steps ??= new HatchStepSettings();
+            Steps.Normalize();
             if (BoxNames is null || BoxNames.Count == 0)
             {
                 BoxNames = CreateDefaultBoxNames();

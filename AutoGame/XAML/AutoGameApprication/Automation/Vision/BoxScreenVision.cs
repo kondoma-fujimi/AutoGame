@@ -1,0 +1,369 @@
+using System.Text;
+using OpenCvSharp;
+
+namespace AutoGameApprication.Automation.Vision;
+
+// ボックス画面（スカーレット・バイオレット）の判定。WPF に依存しないので VisionCheck からも使う。
+// 座標はすべて 1280x720 に合わせたキャプチャ画像上の値（samples/SV/Box の画像で測った値）。
+
+/// <summary>ボックス画面のどこにカーソルがあるか。</summary>
+public enum BoxArea
+{
+    None,
+
+    /// <summary>左の「てもち」の列（Row = 0〜5、手持ちの 1〜6 番目）。</summary>
+    Party,
+
+    /// <summary>ボックスのマス（Row = 0〜4、Column = 0〜5）。</summary>
+    Box
+}
+
+public readonly record struct BoxPosition(BoxArea Area, int Row, int Column)
+{
+    public static BoxPosition None => new(BoxArea.None, -1, -1);
+
+    public static BoxPosition PartySlot(int index) => new(BoxArea.Party, index, -1);
+
+    public static BoxPosition Cell(int row, int column) => new(BoxArea.Box, row, column);
+
+    public bool IsValid => Area != BoxArea.None;
+
+    public override string ToString() => Area switch
+    {
+        BoxArea.Party => $"手持ち{Row + 1}",
+        BoxArea.Box => $"ボックス{Row + 1}段目{Column + 1}列目",
+        _ => "不明"
+    };
+}
+
+/// <summary>ボックス画面の位置と、カーソル・選択中のポケモンの判定。</summary>
+public static class BoxScreenVision
+{
+    public const int PartyCount = 6;
+    public const int Rows = 5;
+    public const int Columns = 6;
+
+    private const int CellSize = 79;
+    private const int CellPitch = 84;
+    private const int GridLeft = 300;
+    private const int GridTop = 132;
+    private const int PartyLeft = 27;
+    private const int PartyWidth = 240;
+
+    /// <summary>ボックス名（「ボックス7」など）が表示される場所。</summary>
+    public static readonly Rect BoxNameArea = new(437, 78, 280, 42);
+
+    /// <summary>右上の黄色い帯の名前（ニックネーム）。</summary>
+    public static readonly Rect NicknameArea = new(890, 4, 260, 46);
+
+    /// <summary>右上の 2 行目（「No.316 ヨーギラス」やジャッジ表示のポケモン名）。</summary>
+    public static readonly Rect SpeciesArea = new(840, 52, 300, 44);
+
+    /// <summary>色違いのマーク（キラキラ）が出る場所の既定値。実機の色違いの画像で合わせ直せるよう設定にも持つ。</summary>
+    public static readonly Rect DefaultShinyMarkArea = new(1105, 55, 70, 40);
+
+    public static Rect PartyCell(int index) => new(PartyLeft, GridTop + CellPitch * index, PartyWidth, CellSize);
+
+    public static Rect BoxCell(int row, int column) => new(GridLeft + CellPitch * column, GridTop + CellPitch * row, CellSize, CellSize);
+
+    public static Rect CellRect(BoxPosition position) => position.Area switch
+    {
+        BoxArea.Party => PartyCell(position.Row),
+        BoxArea.Box => BoxCell(position.Row, position.Column),
+        _ => new Rect()
+    };
+
+    /// <summary>ポケモンの絵が出る場所。手持ちの欄は右側にだけ絵がある。</summary>
+    public static Rect SpriteRect(BoxPosition position)
+    {
+        Rect cell = CellRect(position);
+        return position.Area == BoxArea.Party
+            ? new Rect(cell.X + cell.Width - 95, cell.Y, 95, cell.Height)
+            : cell;
+    }
+
+    public static IEnumerable<BoxPosition> AllPositions()
+    {
+        for (int i = 0; i < PartyCount; i++)
+        {
+            yield return BoxPosition.PartySlot(i);
+        }
+
+        for (int row = 0; row < Rows; row++)
+        {
+            for (int column = 0; column < Columns; column++)
+            {
+                yield return BoxPosition.Cell(row, column);
+            }
+        }
+    }
+
+    /// <summary>1280x720 にそろえた BGR 画像を返す（呼び出し側で Dispose する）。</summary>
+    public static Mat ToBase(Mat frame)
+    {
+        var resized = new Mat();
+        if (frame.Width == 1280 && frame.Height == 720)
+        {
+            frame.CopyTo(resized);
+        }
+        else
+        {
+            Cv2.Resize(frame, resized, new Size(1280, 720), 0, 0,
+                frame.Width > 1280 ? InterpolationFlags.Area : InterpolationFlags.Linear);
+        }
+
+        if (resized.Channels() == 4)
+        {
+            Cv2.CvtColor(resized, resized, ColorConversionCodes.BGRA2BGR);
+        }
+
+        return resized;
+    }
+
+    /// <summary>
+    /// 選択中のマス・手持ちの欄は黄色になるので、一番黄色い欄をカーソルの位置とする。
+    /// 黄色い欄が無ければ BoxPosition.None。
+    /// </summary>
+    public static BoxPosition DetectCursor(Mat baseBgr, out double score)
+    {
+        score = 0;
+        if (baseBgr.Empty() || baseBgr.Channels() != 3)
+        {
+            return BoxPosition.None;
+        }
+
+        using var hsv = new Mat();
+        using var yellow = new Mat();
+        Cv2.CvtColor(baseBgr, hsv, ColorConversionCodes.BGR2HSV);
+        // ボックスの選択色（黄色）。H は OpenCV の 0〜180 表記。メニューのカーソルと同じ範囲。
+        Cv2.InRange(hsv, new Scalar(18, 120, 150), new Scalar(38, 255, 255), yellow);
+
+        BoxPosition best = BoxPosition.None;
+        foreach (BoxPosition position in AllPositions())
+        {
+            Rect rect = CellRect(position);
+            using var region = new Mat(yellow, rect);
+            double ratio = Cv2.CountNonZero(region) / (double)(rect.Width * rect.Height);
+            if (ratio > score)
+            {
+                score = ratio;
+                best = position;
+            }
+        }
+
+        // カーソルの三角やポケモンで隠れる分があるので、3 割ほど黄色ければ選択中とみなす。
+        return score >= 0.3 ? best : BoxPosition.None;
+    }
+
+    /// <summary>
+    /// 欄にポケモン（タマゴを含む）がいそうか。欄の縁の色（背景）と違う色の画素の割合で調べる。
+    /// 手持ちの欄は Lv. や名前の文字があるので、右側の絵の部分だけを見る。
+    /// </summary>
+    public static double OccupancyScore(Mat baseBgr, BoxPosition position)
+    {
+        Rect rect = SpriteRect(position).Intersect(new Rect(0, 0, baseBgr.Width, baseBgr.Height));
+        if (rect.Width < 8 || rect.Height < 8)
+        {
+            return 0;
+        }
+
+        using var region = new Mat(baseBgr, rect);
+        using Mat mask = ForegroundMask(region);
+        return Cv2.CountNonZero(mask) / (double)(rect.Width * rect.Height);
+    }
+
+    /// <summary>空の欄はほぼ背景色だけなので、この割合より多く背景と違う色があればポケモンがいるとみなす。</summary>
+    public const double OccupiedThreshold = 0.06;
+
+    public static bool IsOccupied(Mat baseBgr, BoxPosition position) => OccupancyScore(baseBgr, position) >= OccupiedThreshold;
+
+    /// <summary>色違いのマーク（白いキラキラ）がありそうか。範囲の中の白い画素の割合。</summary>
+    public static double ShinyMarkScore(Mat baseBgr, Rect area)
+    {
+        area = area.Intersect(new Rect(0, 0, baseBgr.Width, baseBgr.Height));
+        if (area.Width <= 0 || area.Height <= 0)
+        {
+            return 0;
+        }
+
+        using var region = new Mat(baseBgr, area);
+        using var hsv = new Mat();
+        using var white = new Mat();
+        Cv2.CvtColor(region, hsv, ColorConversionCodes.BGR2HSV);
+        Cv2.InRange(hsv, new Scalar(0, 0, 200), new Scalar(180, 60, 255), white);
+        return Cv2.CountNonZero(white) / (double)(area.Width * area.Height);
+    }
+
+    private static Mat ForegroundMask(Mat regionBgr)
+    {
+        // 縁の 3 画素の中央値を背景色とする（選択中の黄色・通常の青緑のどちらでも使える）。
+        var border = new List<Vec3b>();
+        int width = regionBgr.Width;
+        int height = regionBgr.Height;
+        for (int x = 0; x < width; x++)
+        {
+            for (int y = 0; y < 3; y++)
+            {
+                border.Add(regionBgr.At<Vec3b>(y, x));
+                border.Add(regionBgr.At<Vec3b>(height - 1 - y, x));
+            }
+        }
+
+        for (int y = 0; y < height; y++)
+        {
+            for (int x = 0; x < 3; x++)
+            {
+                border.Add(regionBgr.At<Vec3b>(y, x));
+                border.Add(regionBgr.At<Vec3b>(y, width - 1 - x));
+            }
+        }
+
+        byte Median(Func<Vec3b, byte> channel)
+        {
+            byte[] values = border.Select(channel).OrderBy(value => value).ToArray();
+            return values[values.Length / 2];
+        }
+
+        var background = new Scalar(Median(v => v.Item0), Median(v => v.Item1), Median(v => v.Item2));
+        using var difference = new Mat();
+        Cv2.Absdiff(regionBgr, background, difference);
+        using var gray = new Mat();
+        Cv2.CvtColor(difference, gray, ColorConversionCodes.BGR2GRAY);
+        var mask = new Mat();
+        Cv2.Threshold(gray, mask, 28, 255, ThresholdTypes.Binary);
+        return mask;
+    }
+}
+
+/// <summary>文字認識で読んだ名前と、指定したポケモン名を比べる。</summary>
+public static class PokemonNameMatcher
+{
+    /// <summary>比べやすい形にする（空白を除き、全角・半角とひらがな・カタカナをそろえる）。</summary>
+    public static string Normalize(string? text)
+    {
+        if (string.IsNullOrEmpty(text))
+        {
+            return string.Empty;
+        }
+
+        string normalized = text.Normalize(NormalizationForm.FormKC);
+        var builder = new StringBuilder(normalized.Length);
+        foreach (char c in normalized)
+        {
+            if (char.IsWhiteSpace(c) || c is '♂' or '♀' or '・' or '.' or '。' or '、')
+            {
+                continue;
+            }
+
+            // ひらがなをカタカナに（文字認識がひらがなで返すことがある）。
+            builder.Append(c is >= 'ぁ' and <= 'ゖ' ? (char)(c + 0x60) : c);
+        }
+
+        // 長音の誤認識（ー と 一 など）をそろえる。
+        return builder.ToString().Replace('一', 'ー').Replace('-', 'ー').Replace('—', 'ー').Replace('－', 'ー');
+    }
+
+    /// <summary>
+    /// 読んだ文字の中に名前が含まれていれば一致。文字認識の 1 文字違いは、4 文字以上の名前なら許す。
+    /// </summary>
+    public static bool Matches(string? recognized, string? name)
+    {
+        string text = Normalize(recognized);
+        string target = Normalize(name);
+        if (target.Length == 0 || text.Length == 0)
+        {
+            return false;
+        }
+
+        if (text.Contains(target, StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        int allowed = target.Length >= 4 ? 1 : 0;
+        if (allowed == 0)
+        {
+            return false;
+        }
+
+        // 同じくらいの長さの部分文字列と比べる。
+        for (int length = Math.Max(1, target.Length - 1); length <= target.Length + 1; length++)
+        {
+            for (int start = 0; start + length <= text.Length; start++)
+            {
+                if (Distance(text.Substring(start, length), target) <= allowed)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// 読んだボックス名が、ボックス名の一覧の何番目か（0 始まり）。「ボックス1」と「ボックス11」を取り違えないよう、
+    /// 文字全体が一致するものを優先し、無ければ 1 文字違いで 1 つに決まるときだけ返す。決まらなければ -1。
+    /// </summary>
+    public static int FindBoxIndex(string? recognized, IReadOnlyList<string> boxNames)
+    {
+        string text = Normalize(recognized);
+        if (text.Length == 0)
+        {
+            return -1;
+        }
+
+        for (int i = 0; i < boxNames.Count; i++)
+        {
+            if (Normalize(boxNames[i]) == text)
+            {
+                return i;
+            }
+        }
+
+        int found = -1;
+        for (int i = 0; i < boxNames.Count; i++)
+        {
+            string name = Normalize(boxNames[i]);
+            if (name.Length >= 3 && Distance(name, text) <= 1)
+            {
+                if (found >= 0)
+                {
+                    return -1;
+                }
+
+                found = i;
+            }
+        }
+
+        return found;
+    }
+
+    /// <summary>2 つの文字列の編集距離（1 文字の追加・削除・置き換えの回数）。</summary>
+    public static int Distance(string a, string b)
+    {
+        var previous = new int[b.Length + 1];
+        var current = new int[b.Length + 1];
+        for (int j = 0; j <= b.Length; j++)
+        {
+            previous[j] = j;
+        }
+
+        for (int i = 1; i <= a.Length; i++)
+        {
+            current[0] = i;
+            for (int j = 1; j <= b.Length; j++)
+            {
+                int cost = a[i - 1] == b[j - 1] ? 0 : 1;
+                current[j] = Math.Min(Math.Min(current[j - 1] + 1, previous[j] + 1), previous[j - 1] + cost);
+            }
+
+            (previous, current) = (current, previous);
+        }
+
+        return previous[b.Length];
+    }
+
+    /// <summary>ログ用に、読んだ文字をそのまま見やすくする。</summary>
+    public static string Display(string? text) => string.IsNullOrWhiteSpace(text) ? "（読めず）" : text.Trim();
+}

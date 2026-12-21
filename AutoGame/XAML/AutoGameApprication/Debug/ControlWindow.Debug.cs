@@ -58,7 +58,7 @@ namespace AutoGameApprication
         private void ShowHatchStepDebugWindow()
         {
             _hatchStepDebugWindow ??= CreateOwnedWindow(
-                new HatchStepDebugWindow(_mainWindow, () => ManualController, () => IsAutomationRunning),
+                new HatchStepDebugWindow(_mainWindow, () => ManualController, () => IsAutomationRunning, () => _autoGameWindow?.LoadFromSettings()),
                 () => _hatchStepDebugWindow = null);
             ShowOrActivate(_hatchStepDebugWindow);
         }

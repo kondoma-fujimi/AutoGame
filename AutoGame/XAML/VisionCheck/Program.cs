@@ -30,6 +30,7 @@ try
         "refmap-simulate" => MapReferenceCheck.Simulate("samples/SV/Map", DefaultTemplates,
             args.Length >= 2 ? int.Parse(args[1]) : 1, args.Length >= 3 ? double.Parse(args[2]) : 2.2,
             args.Length >= 4 ? double.Parse(args[3]) : 4.4),
+        "box" when args.Length >= 2 => BoxCheck(args[1]),
         "crop" when args.Length >= 7 => Crop(args[1], int.Parse(args[2]), int.Parse(args[3]), int.Parse(args[4]), int.Parse(args[5]), args[6]),
         _ => Usage()
     };
@@ -55,6 +56,8 @@ static void PrintUsage()
               ファイル名に「.cursor2」のように書くと、カーソル位置(0始まり)も確認します。
           classify <画像またはフォルダー> [テンプレートフォルダー]
               画像を判定して、各画面の一致度を表示します。
+          box <画像またはフォルダー>
+              ボックス画面のカーソル位置・ポケモンのいる欄・色違いマークの値を表示します。
           crop <画像> <x> <y> <幅> <高さ> <出力.png>
               画像を 1280x720 に合わせてから指定範囲を切り出し、テンプレート画像(グレースケール)として保存します。
           simulate [seed] [速さ px/ms]
@@ -159,5 +162,35 @@ static int Crop(string imagePath, int x, int y, int width, int height, string ou
         templates.json に追加する例:
           { "file": "{{Path.GetFileName(outputPath)}}", "x": {{x}}, "y": {{y}}, "width": {{width}}, "height": {{height}}, "margin": 16 }
         """);
+    return 0;
+}
+
+int BoxCheck(string path)
+{
+    string[] files = Directory.Exists(path)
+        ? Directory.GetFiles(path).Where(file => imageExtensions.Contains(Path.GetExtension(file).ToLowerInvariant())).OrderBy(file => file).ToArray()
+        : [path];
+    foreach (string file in files)
+    {
+        using Mat image = Cv2.ImRead(file, ImreadModes.Color);
+        using Mat baseBgr = BoxScreenVision.ToBase(image);
+        BoxPosition cursor = BoxScreenVision.DetectCursor(baseBgr, out double cursorScore);
+        Console.WriteLine($"{Path.GetFileName(file)}: カーソル={cursor}（黄色 {cursorScore:F2}）  色違いマーク={BoxScreenVision.ShinyMarkScore(baseBgr, BoxScreenVision.DefaultShinyMarkArea):F3}");
+        var party = Enumerable.Range(0, BoxScreenVision.PartyCount)
+            .Select(i => BoxScreenVision.IsOccupied(baseBgr, BoxPosition.PartySlot(i)) ? "■" : "□");
+        Console.WriteLine($"  手持ち: {string.Concat(party)}");
+        for (int row = 0; row < BoxScreenVision.Rows; row++)
+        {
+            var cells = Enumerable.Range(0, BoxScreenVision.Columns).Select(column =>
+            {
+                BoxPosition position = BoxPosition.Cell(row, column);
+                double occupancy = BoxScreenVision.OccupancyScore(baseBgr, position);
+                string mark = occupancy >= BoxScreenVision.OccupiedThreshold ? "■" : "□";
+                return $"{mark}{occupancy:F2}";
+            });
+            Console.WriteLine($"  {row + 1}段目: {string.Join(" ", cells)}");
+        }
+    }
+
     return 0;
 }

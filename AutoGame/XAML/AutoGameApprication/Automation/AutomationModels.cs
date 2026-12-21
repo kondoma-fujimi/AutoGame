@@ -2,6 +2,8 @@ namespace AutoGameApprication.Automation;
 
 public enum GameState
 {
+    // 親1・親2をボックスから探して手持ちに加える（自動孵化の最初の工程）。
+    GatherParents,
     GetEggPower,
     StartPicnic,
     WaitEggGeneration,
