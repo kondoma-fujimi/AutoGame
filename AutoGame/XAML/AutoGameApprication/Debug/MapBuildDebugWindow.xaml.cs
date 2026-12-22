@@ -230,7 +230,7 @@ namespace AutoGameApprication
                 width,
                 height,
                 rowSpacing,
-                Math.Max(1, rowSpacing - 1),
+                ReadEveryCellCheckBox.IsChecked == true,
                 unitMilliseconds,
                 longMilliseconds,
                 () => Dispatcher.BeginInvoke(() =>

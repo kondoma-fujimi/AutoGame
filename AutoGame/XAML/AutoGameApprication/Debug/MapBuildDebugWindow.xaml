@@ -84,15 +84,17 @@
                 </WrapPanel>
                 <WrapPanel>
                     <Button Content="端から端まで自動で登録" Click="SurveyButton_Click"
-                            ToolTip="座標をリセットした左上 (0, 0) から、行ごとに往復して地図全体を回り、見えたそらをとぶ・ポケセンのアイコンに合わせて札を読み、登録します。ロックされたら長めで抜け出します。「■ 停止」で止められます" />
+                            ToolTip="座標をリセットした左上 (0, 0) から 1 行ずつ、右端まで→1 つ下→左端まで…と往復し、カーソルがそらをとぶのマークに合わさって名前が出たら、その名前と座標を登録します。ロックされたら長めで抜け出します。「■ 停止」で止められます" />
                     <TextBlock Text="横" VerticalAlignment="Center" Margin="6,0,2,0" />
                     <TextBox x:Name="SurveyWidthTextBox" Text="65" Width="36" VerticalContentAlignment="Center" Margin="0,2,6,2" />
                     <TextBlock Text="縦" VerticalAlignment="Center" Margin="0,0,2,0" />
                     <TextBox x:Name="SurveyHeightTextBox" Text="66" Width="36" VerticalContentAlignment="Center" Margin="0,2,6,2" />
                     <TextBlock Text="行の間隔" VerticalAlignment="Center" Margin="0,0,2,0" />
-                    <TextBox x:Name="SurveyRowTextBox" Text="5" Width="30" VerticalContentAlignment="Center" Margin="0,2,2,2"
-                             ToolTip="何マスごとに次の行へ下がるか。画面に見える範囲より小さくしてください" />
-                    <TextBlock Text="マス" VerticalAlignment="Center" />
+                    <TextBox x:Name="SurveyRowTextBox" Text="1" Width="30" VerticalContentAlignment="Center" Margin="0,2,2,2"
+                             ToolTip="端まで進んだら何マス下がるか（1 なら全部のマスを通ります）" />
+                    <TextBlock Text="マス" VerticalAlignment="Center" Margin="0,0,8,0" />
+                    <CheckBox x:Name="ReadEveryCellCheckBox" Content="毎マス札を読む（遅いが見落としなし）" VerticalAlignment="Center"
+                              ToolTip="オフのときは、カーソルの輪の中にそらをとぶ・ポケセンのマークが見えたマスだけ札を読みます" />
                 </WrapPanel>
                 <WrapPanel>
                     <Button Content="選んだ地点へ移動（覚えた道順）" Click="GoButton_Click"

@@ -784,17 +784,19 @@ namespace AutoGameApprication.Navigation
         }
 
         /// <summary>
-        /// 座標リセットした左上 (0, 0) から、地図の端から端までを行ごとに往復して回り、見えたそらをとぶ・ポケセンのアイコンに
-        /// カーソルを合わせて札を読み、座標（マス）と (0, 0) からの道順を地図に登録する。
-        /// width × height は地図の大きさ（マス）、rowSpacing は行の間隔、scanEvery は何マスごとに画面のアイコンを探すか。
-        /// ロックされて動かないときは長め（longMilliseconds）で抜け出し、位置が変わらなければ座標は変えない。登録した数を返す。
+        /// 座標リセットした左上 (0, 0) から 1 行ずつ回る: 右端まで進んだら 1 つ下がって左端まで、また 1 つ下がって右端まで…と
+        /// 横 width・縦 height マスまで往復する。1 回動かすごとに、カーソルがそらをとぶ・ポケセンのマークに合わさっていれば
+        /// 出ている札（名前）を読み、そのときの座標（マス）と (0, 0) からの道順を地図に登録する。
+        /// 同じ名前が隣のマスでも出たら、マークがカーソルの真ん中に一番近かったマスにする。
+        /// ロックされて動かないときは長め（longMilliseconds、さらに倍）で抜け出し、位置が変わらなければ座標は変えない。
+        /// readEveryCell なら、マークが見えなくても毎マス札を読む（遅いが見落としが無い）。登録・更新した地点の数を返す。
         /// </summary>
         public int ManualSurvey(
             MapAtlas atlas,
             int width,
             int height,
             int rowSpacing,
-            int scanEvery,
+            bool readEveryCell,
             int unitMilliseconds,
             int longMilliseconds,
             Action? onRegistered,
@@ -811,105 +813,97 @@ namespace AutoGameApprication.Navigation
             }
 
             rowSpacing = Math.Max(1, rowSpacing);
-            scanEvery = Math.Max(1, scanEvery);
-            var tried = new List<Point2d>();
+            var best = new Dictionary<string, double>(StringComparer.Ordinal);
             int registered = 0;
-            _log($"端から端まで回って登録します（{width}×{height} マス、行の間隔 {rowSpacing}）。左上 (0, 0) から始めます。");
+            _log($"左上から 1 行ずつ回って、札の名前と座標を記録します（横 0〜{width}、縦 0〜{height}）。");
             if (!ManualGoToGrid(atlas, new Point2d(0, 0), unitMilliseconds, longMilliseconds, cancellationToken))
             {
                 _log("(0, 0) に戻れませんでしたが、今の場所から続けます。");
             }
 
+            registered += SurveyHere(atlas, best, readEveryCell, unitMilliseconds, onRegistered, cancellationToken);
             int row = 0;
-            for (double rowY = 0; rowY <= height + 0.01; rowY += rowSpacing, row++)
+            for (double rowY = 0; ; row++)
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                if (!ManualGoToGrid(atlas, new Point2d(ManualGrid.X, Math.Min(rowY, height)), unitMilliseconds, longMilliseconds, cancellationToken))
-                {
-                    _log("下の端に着きました。");
-                    break;
-                }
-
                 int direction = row % 2 == 0 ? 1 : -1;
                 double rowEnd = direction > 0 ? width : 0;
-                int sinceScan = scanEvery;
-                while (true)
+                while (direction > 0 ? ManualGrid.X < rowEnd - 0.5 : ManualGrid.X > rowEnd + 0.5)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    if (sinceScan >= scanEvery)
-                    {
-                        sinceScan = 0;
-                        registered += SurveyVisibleIcons(atlas, tried, unitMilliseconds, longMilliseconds, onRegistered, cancellationToken);
-                        // アイコンへ寄った後は、行の高さに戻ってから続ける。
-                        ManualGoToGrid(atlas, new Point2d(ManualGrid.X, Math.Min(rowY, height)), unitMilliseconds, longMilliseconds, cancellationToken);
-                    }
-
-                    if (direction > 0 ? ManualGrid.X >= rowEnd - 0.5 : ManualGrid.X <= rowEnd + 0.5)
-                    {
-                        break;
-                    }
-
                     if (!ManualMoveEscaping(atlas, direction, 0, unitMilliseconds, longMilliseconds, cancellationToken))
                     {
                         _log($"{(direction > 0 ? "右" : "左")}の端に着きました（座標 {ManualGrid.X:0.#}）。");
                         break;
                     }
 
-                    sinceScan++;
+                    registered += SurveyHere(atlas, best, readEveryCell, unitMilliseconds, onRegistered, cancellationToken);
                 }
 
-                registered += SurveyVisibleIcons(atlas, tried, unitMilliseconds, longMilliseconds, onRegistered, cancellationToken);
+                rowY += rowSpacing;
+                if (rowY > height + 0.01)
+                {
+                    break;
+                }
+
+                _log($"{row + 2} 行目（縦 {rowY:0}）へ下がります。");
+                bool down = false;
+                while (ManualGrid.Y < rowY - 0.5)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (!ManualMoveEscaping(atlas, 0, 1, unitMilliseconds, longMilliseconds, cancellationToken))
+                    {
+                        break;
+                    }
+
+                    down = true;
+                    registered += SurveyHere(atlas, best, readEveryCell, unitMilliseconds, onRegistered, cancellationToken);
+                }
+
+                if (!down)
+                {
+                    _log("下の端に着きました。");
+                    break;
+                }
             }
 
-            _log($"端から端まで回りました。新しく登録した地点 {registered} 個（名前のある地点は全部で {atlas.NamedCount} 個）。「プロジェクトに保存」で残してください。");
+            _log($"回り終えました。登録・更新した地点 {registered} 個（名前のある地点は全部で {atlas.NamedCount} 個）。「プロジェクトに保存」で残してください。");
             return registered;
         }
 
-        /// <summary>今の画面に見えるそらをとぶ・ポケセンのアイコンのうち、まだ登録していないものに順に寄って札を読み、登録する。</summary>
-        private int SurveyVisibleIcons(MapAtlas atlas, List<Point2d> tried, int unitMilliseconds, int longMilliseconds, Action? onRegistered, CancellationToken cancellationToken)
+        /// <summary>今のマスでカーソルがマークに合わさっていれば札を読んで登録する。登録・更新したら 1。</summary>
+        private int SurveyHere(MapAtlas atlas, Dictionary<string, double> best, bool readEveryCell, int unitMilliseconds, Action? onRegistered, CancellationToken cancellationToken)
         {
-            if (atlas.GridPixelsX is not double gx || atlas.GridPixelsY is not double gy)
+            Frame current = _manualFrame ?? Frame.Capture(_io, cancellationToken);
+            double? iconDistance = MapVision.DetectIcons(current.Bgr, _icons, ShiftArea, _options.IconMatchThreshold, _options.IconScales)
+                .Select(icon => MapVision.Distance(icon.Center, Cursor))
+                .Where(distance => distance <= _options.CursorRingRadius)
+                .Cast<double?>()
+                .Min();
+            if (iconDistance is null && !readEveryCell)
+            {
+                _manualFrame = current;
+                return 0;
+            }
+
+            string? name = ReadPopup(ref current, cancellationToken);
+            _manualFrame = current;
+            if (name is null)
             {
                 return 0;
             }
 
-            Frame current = _manualFrame ?? Frame.Capture(_io, cancellationToken);
-            _manualFrame = current;
-            List<Point2d> targets = Detect(current)
-                .Select(icon => RoundGrid(ManualGrid + new Point2d((icon.Center.X - Cursor.X) / gx, (icon.Center.Y - Cursor.Y) / gy)))
-                .Where(grid => !atlas.Icons.Any(known => known.GridX is double kx && known.GridY is double ky && !string.IsNullOrWhiteSpace(known.Name) &&
-                                                         Math.Abs(kx - grid.X) <= 1.2 && Math.Abs(ky - grid.Y) <= 1.2))
-                .Where(grid => !tried.Any(done => Math.Abs(done.X - grid.X) <= 1.2 && Math.Abs(done.Y - grid.Y) <= 1.2))
-                .OrderBy(grid => Math.Abs(grid.X - ManualGrid.X) + Math.Abs(grid.Y - ManualGrid.Y))
-                .ToList();
-            int registered = 0;
-            foreach (Point2d target in targets)
+            string key = MapReference.NormalizeLabel(name);
+            double distance = iconDistance ?? _options.CursorRingRadius;
+            if (best.TryGetValue(key, out double previous) && previous <= distance)
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                tried.Add(target);
-                _log($"アイコンが座標 ({target.X:0.#}, {target.Y:0.#}) あたりに見えるので、寄って札を読みます。");
-                ManualGoToGrid(atlas, target, unitMilliseconds, longMilliseconds, cancellationToken);
-                ManualSnap(atlas, cancellationToken);
-                string? name = ManualReadName(cancellationToken);
-                if (name is null)
-                {
-                    continue;
-                }
-
-                tried.Add(ManualGrid);
-                MapIcon? known = atlas.FindNamed(name);
-                if (known is { GridX: double kx, GridY: double ky } && Math.Abs(kx - ManualGrid.X) <= 1.5 && Math.Abs(ky - ManualGrid.Y) <= 1.5)
-                {
-                    _log($"「{name}」は登録済みです。");
-                    continue;
-                }
-
-                ManualRegister(atlas, name, GridRoute(ManualGrid, unitMilliseconds));
-                registered++;
-                onRegistered?.Invoke();
+                return 0;
             }
 
-            return registered;
+            best[key] = distance;
+            _log($"札「{name}」が座標 ({ManualGrid.X:0.#}, {ManualGrid.Y:0.#}) で出ました（マークまで {distance:F0}px）。");
+            ManualRegister(atlas, name, GridRoute(ManualGrid, unitMilliseconds));
+            onRegistered?.Invoke();
+            return 1;
         }
 
         /// <summary>(0, 0) から座標 grid までの道順（通常の時間で横→縦に 1 マスずつ）。着いた後は寄せと札で確かめる。</summary>
