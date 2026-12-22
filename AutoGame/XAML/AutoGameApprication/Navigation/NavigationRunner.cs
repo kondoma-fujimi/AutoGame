@@ -21,7 +21,7 @@ namespace AutoGameApprication.Navigation
     /// </summary>
     public sealed class NavigationRunner
     {
-        private readonly SwitchController _controller;
+        private SwitchController _controller;
         private readonly LatestFrameCopier _copyLatestFrame;
         private readonly IVisionAnalyzer? _analyzer;
         private readonly NavigationSettings _settings;
@@ -212,6 +212,9 @@ namespace AutoGameApprication.Navigation
 
         /// <summary>Debug の手動地図作成用: 操作を続けて使う MapNavigator を作る。</summary>
         public MapNavigator CreateNavigatorForDebug() => CreateNavigator();
+
+        /// <summary>COM を開き直したときなど、新しいコントローラーに差し替える（地図の位置などはそのまま）。</summary>
+        public void UseController(SwitchController controller) => _controller = controller;
 
         private MapLearning? _learning;
         private MapCursorTemplate? _cursorTemplate;

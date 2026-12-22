@@ -36,7 +36,7 @@
         </Grid.RowDefinitions>
 
         <TextBlock Grid.Row="0" TextWrapping="Wrap" Foreground="DimGray" Margin="0,0,0,6"
-                   Text="マップを開いて左上の端に合わせたら「座標をリセット」で (0, 0) にします。矢印は 1 回押すと 1 回だけ動かし、画面が止まるのを待ってから座標を更新します（通常の上下左右 1 回 = 1 マス。斜め・長め・アイコンへの寄せは小数になります）。アイコンに吸い付いて動かないときは「長め」を選んでください。海の上など地図の動きを測れないときは倒した時間の分だけ数えます。実際に動いていなければ「直前の移動を取り消す」を押してください。そらをとぶ・ポケセンのアイコンに合わせて「札を読む」→「この位置を登録」で、座標と (0, 0) からの道順が覚えられます。" />
+                   Text="マップを開いて左上の端に合わせたら「座標をリセット」で (0, 0) にします。矢印は 1 回押すと 1 回だけ動かし、画面が止まるのを待ってから座標を更新します（通常の上下左右 1 回 = 1 マス。斜め・長め・アイコンへの寄せは小数になります）。アイコンに吸い付いて動かないときは「長め」を選んでください。画面が変わらなければ（ロック・端）座標は変えません。海の上など、画面は動いたのに量を測れないときは倒した時間の分だけ数えます。「端から端まで自動で登録」で地図全体を回って登録できます。そらをとぶ・ポケセンのアイコンに合わせて「札を読む」→「この位置を登録」で、座標と (0, 0) からの道順が覚えられます。" />
 
         <WrapPanel Grid.Row="1" Margin="0,0,0,6">
             <Button x:Name="ResetButton" Content="座標をリセット（ここを 0, 0 に）" Click="ResetButton_Click"
@@ -81,6 +81,18 @@
                     <TextBox x:Name="NameTextBox" Width="200" VerticalContentAlignment="Center" Margin="0,2,6,2" />
                     <Button Content="この位置を登録" Click="RegisterButton_Click"
                             ToolTip="今のカーソルの位置を、この名前の地点として地図に登録します（近くのアイコンがあればそれを直します）。座標リセットの後なら座標と道順も覚えます" />
+                </WrapPanel>
+                <WrapPanel>
+                    <Button Content="端から端まで自動で登録" Click="SurveyButton_Click"
+                            ToolTip="座標をリセットした左上 (0, 0) から、行ごとに往復して地図全体を回り、見えたそらをとぶ・ポケセンのアイコンに合わせて札を読み、登録します。ロックされたら長めで抜け出します。「■ 停止」で止められます" />
+                    <TextBlock Text="横" VerticalAlignment="Center" Margin="6,0,2,0" />
+                    <TextBox x:Name="SurveyWidthTextBox" Text="65" Width="36" VerticalContentAlignment="Center" Margin="0,2,6,2" />
+                    <TextBlock Text="縦" VerticalAlignment="Center" Margin="0,0,2,0" />
+                    <TextBox x:Name="SurveyHeightTextBox" Text="66" Width="36" VerticalContentAlignment="Center" Margin="0,2,6,2" />
+                    <TextBlock Text="行の間隔" VerticalAlignment="Center" Margin="0,0,2,0" />
+                    <TextBox x:Name="SurveyRowTextBox" Text="5" Width="30" VerticalContentAlignment="Center" Margin="0,2,2,2"
+                             ToolTip="何マスごとに次の行へ下がるか。画面に見える範囲より小さくしてください" />
+                    <TextBlock Text="マス" VerticalAlignment="Center" />
                 </WrapPanel>
                 <WrapPanel>
                     <Button Content="選んだ地点へ移動（覚えた道順）" Click="GoButton_Click"

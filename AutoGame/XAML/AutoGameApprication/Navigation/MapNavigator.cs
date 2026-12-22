@@ -662,6 +662,17 @@ namespace AutoGameApprication.Navigation
         /// </summary>
         public Point2d ManualStep(MapAtlas? atlas, int dx, int dy, int milliseconds, int unitMilliseconds, CancellationToken cancellationToken)
         {
+            ManualMove(atlas, dx, dy, milliseconds, unitMilliseconds, cancellationToken);
+            return ManualGrid;
+        }
+
+        /// <summary>
+        /// 1 回動かす本体。動いたら true。
+        /// 画面（カーソルの周りを除く）が前と変わっていなければ「動かなかった」（ロック・端）として、座標も道順も変えない。
+        /// 画面は変わったのに動いた量を測れないとき（海の上など模様が少ない所）は、倒した時間の分だけ動いたものとして数える。
+        /// </summary>
+        private bool ManualMove(MapAtlas? atlas, int dx, int dy, int milliseconds, int unitMilliseconds, CancellationToken cancellationToken)
+        {
             Frame current = _manualFrame ?? Frame.Capture(_io, cancellationToken);
             milliseconds = Math.Max(1, milliseconds);
             double length = Math.Sqrt(dx * dx + dy * dy);
@@ -669,11 +680,11 @@ namespace AutoGameApprication.Navigation
             byte y = (byte)Math.Clamp(Math.Round(128 + dy / length * 127), 0, 255);
             Point2d before = ManualPosition;
             Point2d? cursorBefore = FindCursor(current)?.Center;
-            bool iconBefore = IconUnderCursor(current);
+            using Mat beforeGray = current.Gray.Clone();
             Point2d moved = RawStep(x, y, milliseconds, ref current, cancellationToken);
             Point2d? cursorAfter = FindCursor(current)?.Center;
             _manualFrame = current;
-            ManualSteps.Add(new MapStep { X = x, Y = y, Milliseconds = milliseconds });
+            double change = MeanDifference(beforeGray, current.Gray, ShiftArea, CursorExclude);
 
             // 地図の端では地図が止まってカーソルが画面の上を動くので、その分も足す。
             Point2d delta = ManualPosition - before;
@@ -683,21 +694,25 @@ namespace AutoGameApprication.Navigation
             }
 
             string pixels = $"動いた量 ({delta.X:+0;-0;0}, {delta.Y:+0;-0;0})px";
+            bool cursorMoved = cursorBefore is Point2d c0 && cursorAfter is Point2d c1 && MapVision.Distance(c0, c1) >= 3;
+            // 動いた量が測れなかったときは時間からの見積もりが入るので、量ではなく「画面が変わったか」で決める。
+            if (change < _options.StillThreshold * 0.5 && !cursorMoved)
+            {
+                // 前と同じ画面 = 位置が変わっていない（カーソルのロック・地図の端）。座標は変えず、道順にも入れない。
+                _view = before - Cursor;
+                _log($"{pixels}: 画面が変わらず、動きませんでした（ロックか地図の端）。座標はそのまま ({ManualGrid.X:0.#}, {ManualGrid.Y:0.#}) です。" +
+                     (milliseconds <= unitMilliseconds ? "抜け出すには「長め」で動かしてください。" : ""));
+                return false;
+            }
+
+            ManualSteps.Add(new MapStep { X = x, Y = y, Milliseconds = milliseconds });
             bool straight = dx == 0 || dy == 0;
             var nominal = new Point2d(dx, dy) * (milliseconds / (double)unitMilliseconds * (straight ? 1 : 1 / Math.Sqrt(2)));
             Point2d grid;
             Point2d viewChange = ManualPosition - before;
             if (Math.Abs(delta.X) < 3 && Math.Abs(delta.Y) < 3)
             {
-                if (iconBefore && IconUnderCursor(current))
-                {
-                    // アイコンに吸い付いたまま動かなかった。道順には残す（同じ操作を流しても同じになる）が、座標は変えない。
-                    _manualHistory.Push((1, new Point2d(), new Point2d()));
-                    _log($"{pixels}: アイコンに吸い付いて動かなかったようです。座標はそのままです。「長め」で動かしてください。");
-                    return ManualGrid;
-                }
-
-                // 海の上など、地図の模様が無くて動いた量を測れなかった。倒した時間の分だけ動いたものとして数える。
+                // 画面は変わったが、模様が少なくて動いた量を測れなかった（海の上など）。倒した時間の分だけ動いたものとして数える。
                 grid = nominal;
                 Point2d estimate = atlas?.GridPixelsX is double gx && atlas.GridPixelsY is double gy
                     ? new Point2d(grid.X * gx, grid.Y * gy)
@@ -706,9 +721,8 @@ namespace AutoGameApprication.Navigation
                 viewChange += estimate;
                 ManualGrid = RoundGrid(ManualGrid + grid);
                 _manualHistory.Push((1, grid, viewChange));
-                _log($"地図の動きを測れませんでした（海の上など）。倒した時間の分だけ動いたものとして数えます → 座標 ({ManualGrid.X:0.#}, {ManualGrid.Y:0.#})。" +
-                     "カーソルが実際には動いていなかったら「直前の移動を取り消す」を押してください。");
-                return ManualGrid;
+                _log($"画面は動きましたが動いた量を測れませんでした（海の上など）。倒した時間の分だけ数えます → 座標 ({ManualGrid.X:0.#}, {ManualGrid.Y:0.#})。");
+                return true;
             }
 
             if (straight && milliseconds == unitMilliseconds)
@@ -727,7 +741,194 @@ namespace AutoGameApprication.Navigation
             ManualGrid = RoundGrid(ManualGrid + grid);
             _manualHistory.Push((1, grid, viewChange));
             _log($"{pixels} → 座標 ({ManualGrid.X:0.#}, {ManualGrid.Y:0.#})。");
-            return ManualGrid;
+            return true;
+        }
+
+        /// <summary>
+        /// 1 回動かし、動かなければ（ロック）長めの時間で抜け出す。長めでも動かなければ、さらに倍の時間で 1 回試す。
+        /// どれでも動かなければ false（地図の端）。
+        /// </summary>
+        private bool ManualMoveEscaping(MapAtlas atlas, int dx, int dy, int unitMilliseconds, int longMilliseconds, CancellationToken cancellationToken)
+        {
+            if (ManualMove(atlas, dx, dy, unitMilliseconds, unitMilliseconds, cancellationToken))
+            {
+                return true;
+            }
+
+            _log("ロックされているようなので、長めに倒して抜け出します。");
+            return ManualMove(atlas, dx, dy, longMilliseconds, unitMilliseconds, cancellationToken) ||
+                   ManualMove(atlas, dx, dy, longMilliseconds * 2, unitMilliseconds, cancellationToken);
+        }
+
+        /// <summary>座標 target（マス）の近く（0.5 マス以内）まで、横→縦の順に 1 回ずつ動かす。着けば true。</summary>
+        private bool ManualGoToGrid(MapAtlas atlas, Point2d target, int unitMilliseconds, int longMilliseconds, CancellationToken cancellationToken)
+        {
+            for (int guard = 0; guard < 400; guard++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                Point2d gap = target - ManualGrid;
+                int dx = Math.Abs(gap.X) > 0.5 ? Math.Sign(gap.X) : 0;
+                int dy = dx == 0 && Math.Abs(gap.Y) > 0.5 ? Math.Sign(gap.Y) : 0;
+                if (dx == 0 && dy == 0)
+                {
+                    return true;
+                }
+
+                if (!ManualMoveEscaping(atlas, dx, dy, unitMilliseconds, longMilliseconds, cancellationToken))
+                {
+                    return false;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// 座標リセットした左上 (0, 0) から、地図の端から端までを行ごとに往復して回り、見えたそらをとぶ・ポケセンのアイコンに
+        /// カーソルを合わせて札を読み、座標（マス）と (0, 0) からの道順を地図に登録する。
+        /// width × height は地図の大きさ（マス）、rowSpacing は行の間隔、scanEvery は何マスごとに画面のアイコンを探すか。
+        /// ロックされて動かないときは長め（longMilliseconds）で抜け出し、位置が変わらなければ座標は変えない。登録した数を返す。
+        /// </summary>
+        public int ManualSurvey(
+            MapAtlas atlas,
+            int width,
+            int height,
+            int rowSpacing,
+            int scanEvery,
+            int unitMilliseconds,
+            int longMilliseconds,
+            Action? onRegistered,
+            CancellationToken cancellationToken)
+        {
+            if (!ManualOriginKnown)
+            {
+                throw new InvalidOperationException("先にマップの左上の端で「座標をリセット」を押してください。");
+            }
+
+            if (_labels is null)
+            {
+                throw new InvalidOperationException("文字認識が使えないので札を読めません。");
+            }
+
+            rowSpacing = Math.Max(1, rowSpacing);
+            scanEvery = Math.Max(1, scanEvery);
+            var tried = new List<Point2d>();
+            int registered = 0;
+            _log($"端から端まで回って登録します（{width}×{height} マス、行の間隔 {rowSpacing}）。左上 (0, 0) から始めます。");
+            if (!ManualGoToGrid(atlas, new Point2d(0, 0), unitMilliseconds, longMilliseconds, cancellationToken))
+            {
+                _log("(0, 0) に戻れませんでしたが、今の場所から続けます。");
+            }
+
+            int row = 0;
+            for (double rowY = 0; rowY <= height + 0.01; rowY += rowSpacing, row++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!ManualGoToGrid(atlas, new Point2d(ManualGrid.X, Math.Min(rowY, height)), unitMilliseconds, longMilliseconds, cancellationToken))
+                {
+                    _log("下の端に着きました。");
+                    break;
+                }
+
+                int direction = row % 2 == 0 ? 1 : -1;
+                double rowEnd = direction > 0 ? width : 0;
+                int sinceScan = scanEvery;
+                while (true)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (sinceScan >= scanEvery)
+                    {
+                        sinceScan = 0;
+                        registered += SurveyVisibleIcons(atlas, tried, unitMilliseconds, longMilliseconds, onRegistered, cancellationToken);
+                        // アイコンへ寄った後は、行の高さに戻ってから続ける。
+                        ManualGoToGrid(atlas, new Point2d(ManualGrid.X, Math.Min(rowY, height)), unitMilliseconds, longMilliseconds, cancellationToken);
+                    }
+
+                    if (direction > 0 ? ManualGrid.X >= rowEnd - 0.5 : ManualGrid.X <= rowEnd + 0.5)
+                    {
+                        break;
+                    }
+
+                    if (!ManualMoveEscaping(atlas, direction, 0, unitMilliseconds, longMilliseconds, cancellationToken))
+                    {
+                        _log($"{(direction > 0 ? "右" : "左")}の端に着きました（座標 {ManualGrid.X:0.#}）。");
+                        break;
+                    }
+
+                    sinceScan++;
+                }
+
+                registered += SurveyVisibleIcons(atlas, tried, unitMilliseconds, longMilliseconds, onRegistered, cancellationToken);
+            }
+
+            _log($"端から端まで回りました。新しく登録した地点 {registered} 個（名前のある地点は全部で {atlas.NamedCount} 個）。「プロジェクトに保存」で残してください。");
+            return registered;
+        }
+
+        /// <summary>今の画面に見えるそらをとぶ・ポケセンのアイコンのうち、まだ登録していないものに順に寄って札を読み、登録する。</summary>
+        private int SurveyVisibleIcons(MapAtlas atlas, List<Point2d> tried, int unitMilliseconds, int longMilliseconds, Action? onRegistered, CancellationToken cancellationToken)
+        {
+            if (atlas.GridPixelsX is not double gx || atlas.GridPixelsY is not double gy)
+            {
+                return 0;
+            }
+
+            Frame current = _manualFrame ?? Frame.Capture(_io, cancellationToken);
+            _manualFrame = current;
+            List<Point2d> targets = Detect(current)
+                .Select(icon => RoundGrid(ManualGrid + new Point2d((icon.Center.X - Cursor.X) / gx, (icon.Center.Y - Cursor.Y) / gy)))
+                .Where(grid => !atlas.Icons.Any(known => known.GridX is double kx && known.GridY is double ky && !string.IsNullOrWhiteSpace(known.Name) &&
+                                                         Math.Abs(kx - grid.X) <= 1.2 && Math.Abs(ky - grid.Y) <= 1.2))
+                .Where(grid => !tried.Any(done => Math.Abs(done.X - grid.X) <= 1.2 && Math.Abs(done.Y - grid.Y) <= 1.2))
+                .OrderBy(grid => Math.Abs(grid.X - ManualGrid.X) + Math.Abs(grid.Y - ManualGrid.Y))
+                .ToList();
+            int registered = 0;
+            foreach (Point2d target in targets)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                tried.Add(target);
+                _log($"アイコンが座標 ({target.X:0.#}, {target.Y:0.#}) あたりに見えるので、寄って札を読みます。");
+                ManualGoToGrid(atlas, target, unitMilliseconds, longMilliseconds, cancellationToken);
+                ManualSnap(atlas, cancellationToken);
+                string? name = ManualReadName(cancellationToken);
+                if (name is null)
+                {
+                    continue;
+                }
+
+                tried.Add(ManualGrid);
+                MapIcon? known = atlas.FindNamed(name);
+                if (known is { GridX: double kx, GridY: double ky } && Math.Abs(kx - ManualGrid.X) <= 1.5 && Math.Abs(ky - ManualGrid.Y) <= 1.5)
+                {
+                    _log($"「{name}」は登録済みです。");
+                    continue;
+                }
+
+                ManualRegister(atlas, name, GridRoute(ManualGrid, unitMilliseconds));
+                registered++;
+                onRegistered?.Invoke();
+            }
+
+            return registered;
+        }
+
+        /// <summary>(0, 0) から座標 grid までの道順（通常の時間で横→縦に 1 マスずつ）。着いた後は寄せと札で確かめる。</summary>
+        private static List<MapStep> GridRoute(Point2d grid, int unitMilliseconds)
+        {
+            var route = new List<MapStep>();
+            int stepsX = (int)Math.Round(grid.X);
+            int stepsY = (int)Math.Round(grid.Y);
+            for (int i = 0; i < Math.Abs(stepsX); i++)
+            {
+                route.Add(new MapStep { X = (byte)(stepsX > 0 ? 255 : 1), Y = 128, Milliseconds = unitMilliseconds });
+            }
+
+            for (int i = 0; i < Math.Abs(stepsY); i++)
+            {
+                route.Add(new MapStep { X = 128, Y = (byte)(stepsY > 0 ? 255 : 1), Milliseconds = unitMilliseconds });
+            }
+
+            return route;
         }
 
         /// <summary>1 マスで地図が動く量を覚える（大きく外れた値は使わない）。</summary>
@@ -812,7 +1013,10 @@ namespace AutoGameApprication.Navigation
         /// 今のカーソルの位置を、名前 name の地点として地図に登録する（近くのアイコンがあればそれを直し、無ければ足す）。
         /// 原点合わせの後なら、ここまでの操作を道順として覚える。登録したアイコンを返す。
         /// </summary>
-        public MapIcon ManualRegister(MapAtlas atlas, string name)
+        public MapIcon ManualRegister(MapAtlas atlas, string name) => ManualRegister(atlas, name, null);
+
+        /// <summary>route を渡せば、それを (0, 0) からの道順として覚える（渡さなければリセット後の操作をそのまま）。</summary>
+        public MapIcon ManualRegister(MapAtlas atlas, string name, List<MapStep>? route)
         {
             Point2d here = ManualPosition;
             MapIcon? icon = atlas.Icons.Where(existing => existing.DistanceTo(here.X, here.Y) <= 30).MinBy(existing => existing.DistanceTo(here.X, here.Y));
@@ -833,14 +1037,14 @@ namespace AutoGameApprication.Navigation
             icon.Y = Math.Round(here.Y, 1);
             icon.Block = atlas.BlockOf(here.X, here.Y);
             icon.Name = name.Trim();
-            icon.RouteFromOrigin = ManualOriginKnown && ManualSteps.Count > 0 ? new List<MapStep>(ManualSteps) : icon.RouteFromOrigin;
+            icon.RouteFromOrigin = route ?? (ManualOriginKnown && ManualSteps.Count > 0 ? new List<MapStep>(ManualSteps) : icon.RouteFromOrigin);
             if (ManualOriginKnown)
             {
                 icon.GridX = ManualGrid.X;
                 icon.GridY = ManualGrid.Y;
             }
 
-            _log($"登録しました: {icon}" + (ManualOriginKnown ? $"（(0, 0) からの道順 {ManualSteps.Count} 回の操作）" : "（座標リセットの前なので座標と道順は覚えていません）"));
+            _log($"登録しました: {icon}" + (ManualOriginKnown ? $"（(0, 0) からの道順 {icon.RouteFromOrigin?.Count ?? 0} 回の操作）" : "（座標リセットの前なので座標と道順は覚えていません）"));
             return icon;
         }
 

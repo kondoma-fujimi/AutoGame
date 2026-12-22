@@ -65,15 +65,23 @@ namespace AutoGameApprication
         /// <summary>初めての操作のときに、コントローラーと映像を確かめて手動の操作を始める（マップは自分で開いておく）。</summary>
         private bool EnsureNavigator()
         {
-            if (_navigator is not null && _controller is not null)
-            {
-                return true;
-            }
-
+            // COM を閉じて開き直すとコントローラーが新しくなるので、毎回今のものを取り直す。
             if (_controllerAccessor() is not SwitchController controller)
             {
                 AddLog("コントローラーが未接続です。ゲーム操作画面の「Manual」で接続してください。");
                 return false;
+            }
+
+            if (_navigator is not null && _runner is not null)
+            {
+                if (!ReferenceEquals(controller, _controller))
+                {
+                    _runner.UseController(controller);
+                    _controller = controller;
+                    AddLog("コントローラーが接続し直されたので、新しい接続で動かします（座標はそのままです）。");
+                }
+
+                return true;
             }
 
             if (!_mainWindow.IsCapturing)
@@ -197,6 +205,40 @@ namespace AutoGameApprication
                 icon.RouteFromOrigin = null;
                 RefreshPlaces();
             }
+        }
+
+        private void SurveyButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (!int.TryParse(SurveyWidthTextBox.Text, out int width) || width is < 1 or > 500 ||
+                !int.TryParse(SurveyHeightTextBox.Text, out int height) || height is < 1 or > 500 ||
+                !int.TryParse(SurveyRowTextBox.Text, out int rowSpacing) || rowSpacing is < 1 or > 50)
+            {
+                AddLog("横・縦・行の間隔を数字で入れてください。");
+                return;
+            }
+
+            if (!int.TryParse(StepMillisecondsTextBox.Text, out int unitMilliseconds) || unitMilliseconds is < 1 or > 3000 ||
+                !int.TryParse(LongStepMillisecondsTextBox.Text, out int longMilliseconds) || longMilliseconds is < 1 or > 3000)
+            {
+                AddLog("通常・長めの時間は 1〜3000ms で入れてください。");
+                return;
+            }
+
+            MapAtlas atlas = EnsureAtlas();
+            Run("端から端まで自動で登録", token => _navigator!.ManualSurvey(
+                atlas,
+                width,
+                height,
+                rowSpacing,
+                Math.Max(1, rowSpacing - 1),
+                unitMilliseconds,
+                longMilliseconds,
+                () => Dispatcher.BeginInvoke(() =>
+                {
+                    RefreshPlaces();
+                    UpdatePosition();
+                }),
+                token));
         }
 
         private void UndoButton_Click(object sender, RoutedEventArgs e)
