@@ -611,6 +611,20 @@ namespace AutoGameApprication.Navigation
             return ManualPosition;
         }
 
+        /// <summary>カーソルが吸い付く（ロックされる）アイコンの見本（MapIcons のプレイヤー・カーソル以外全部）。無ければそらをとぶの見本を使う。</summary>
+        public List<MapIconTemplate>? LockIcons { get; set; }
+
+        /// <summary>手動の移動で、前の操作の後にスティックを倒すまで空ける時間（ms）。早すぎるとゲームが受け付けないことがある。</summary>
+        public int ManualGapMilliseconds { get; set; } = 200;
+
+        /// <summary>カーソルの輪の中に、吸い付くアイコン（テラスタル・アジト・そらをとぶなど）があるか。</summary>
+        private bool LockIconUnderCursor(Frame frame) =>
+            // アイコンの種類が多いので、カーソルの周りだけを探す。
+            MapVision.DetectIcons(frame.Bgr, LockIcons ?? _icons,
+                    new Rect((int)Cursor.X - 70, (int)Cursor.Y - 70, 140, 140).Intersect(new Rect(0, 0, NavigationImages.BaseWidth, NavigationImages.BaseHeight)),
+                    _options.IconMatchThreshold, _options.IconScales)
+                .Any(icon => MapVision.Distance(icon.Center, Cursor) <= _options.CursorRingRadius * 1.25);
+
         /// <summary>手動の地図作成での座標（座標リセットした所 = 0, 0。通常の 1 回の移動 = 1 マス）。</summary>
         public Point2d ManualGrid { get; private set; }
 
@@ -671,9 +685,17 @@ namespace AutoGameApprication.Navigation
         /// 画面（カーソルの周りを除く）が前と変わっていなければ「動かなかった」（ロック・端）として、座標も道順も変えない。
         /// 画面は変わったのに動いた量を測れないとき（海の上など模様が少ない所）は、倒した時間の分だけ動いたものとして数える。
         /// </summary>
-        private bool ManualMove(MapAtlas? atlas, int dx, int dy, int milliseconds, int unitMilliseconds, CancellationToken cancellationToken)
+        private bool ManualMove(MapAtlas? atlas, int dx, int dy, int milliseconds, int unitMilliseconds, CancellationToken cancellationToken) =>
+            ManualMove(atlas, dx, dy, milliseconds, unitMilliseconds, null, cancellationToken);
+
+        private bool ManualMove(MapAtlas? atlas, int dx, int dy, int milliseconds, int unitMilliseconds, bool? lockedBefore, CancellationToken cancellationToken)
         {
-            Frame current = _manualFrame ?? Frame.Capture(_io, cancellationToken);
+            // 前の操作の直後に倒すと受け付けられないことがあるので、少し空ける。
+            _io.Wait(Math.Max(0, ManualGapMilliseconds), cancellationToken);
+            _manualFrame?.Dispose();
+            _manualFrame = Frame.Capture(_io, cancellationToken);
+            Frame current = _manualFrame;
+            bool locked = lockedBefore ?? LockIconUnderCursor(current);
             milliseconds = Math.Max(1, milliseconds);
             double length = Math.Sqrt(dx * dx + dy * dy);
             byte x = (byte)Math.Clamp(Math.Round(128 + dx / length * 127), 0, 255);
@@ -695,12 +717,14 @@ namespace AutoGameApprication.Navigation
 
             string pixels = $"動いた量 ({delta.X:+0;-0;0}, {delta.Y:+0;-0;0})px";
             bool cursorMoved = cursorBefore is Point2d c0 && cursorAfter is Point2d c1 && MapVision.Distance(c0, c1) >= 3;
-            // 動いた量が測れなかったときは時間からの見積もりが入るので、量ではなく「画面が変わったか」で決める。
-            if (change < _options.StillThreshold * 0.5 && !cursorMoved)
+            // カーソルが動かなくなるのは、吸い付くアイコンに当たっているときだけ。
+            // そのときに画面が変わらなければ「位置が変わっていない」として、座標は変えず、道順にも入れない。
+            // アイコンが無ければ（海の上など、画面がほとんど変わらない所も）動いたものとして数える。
+            bool screenSame = change < _options.StillThreshold * 0.5 && !cursorMoved && Math.Abs(delta.X) < 3 && Math.Abs(delta.Y) < 3;
+            if (screenSame && (locked || LockIconUnderCursor(current)))
             {
-                // 前と同じ画面 = 位置が変わっていない（カーソルのロック・地図の端）。座標は変えず、道順にも入れない。
                 _view = before - Cursor;
-                _log($"{pixels}: 画面が変わらず、動きませんでした（ロックか地図の端）。座標はそのまま ({ManualGrid.X:0.#}, {ManualGrid.Y:0.#}) です。" +
+                _log($"{pixels}: アイコンにロックされて動きませんでした。座標はそのまま ({ManualGrid.X:0.#}, {ManualGrid.Y:0.#}) です。" +
                      (milliseconds <= unitMilliseconds ? "抜け出すには「長め」で動かしてください。" : ""));
                 return false;
             }
@@ -721,7 +745,7 @@ namespace AutoGameApprication.Navigation
                 viewChange += estimate;
                 ManualGrid = RoundGrid(ManualGrid + grid);
                 _manualHistory.Push((1, grid, viewChange));
-                _log($"画面は動きましたが動いた量を測れませんでした（海の上など）。倒した時間の分だけ数えます → 座標 ({ManualGrid.X:0.#}, {ManualGrid.Y:0.#})。");
+                _log($"動いた量を測れませんでした（海の上など）。倒した時間の分だけ数えます → 座標 ({ManualGrid.X:0.#}, {ManualGrid.Y:0.#})。");
                 return true;
             }
 
@@ -745,19 +769,28 @@ namespace AutoGameApprication.Navigation
         }
 
         /// <summary>
-        /// 1 回動かし、動かなければ（ロック）長めの時間で抜け出す。長めでも動かなければ、さらに倍の時間で 1 回試す。
-        /// どれでも動かなければ false（地図の端）。
+        /// 1 マス動かす。カーソルが吸い付くアイコンに当たっていれば、はじめから長め（longMilliseconds）で抜け出す。
+        /// それでも動かなければ、倍・4 倍の時間で試す。どれでも動かなければ false。
         /// </summary>
         private bool ManualMoveEscaping(MapAtlas atlas, int dx, int dy, int unitMilliseconds, int longMilliseconds, CancellationToken cancellationToken)
         {
-            if (ManualMove(atlas, dx, dy, unitMilliseconds, unitMilliseconds, cancellationToken))
+            _manualFrame ??= Frame.Capture(_io, cancellationToken);
+            bool locked = LockIconUnderCursor(_manualFrame);
+            if (!locked)
             {
-                return true;
+                return ManualMove(atlas, dx, dy, unitMilliseconds, unitMilliseconds, false, cancellationToken);
             }
 
-            _log("ロックされているようなので、長めに倒して抜け出します。");
-            return ManualMove(atlas, dx, dy, longMilliseconds, unitMilliseconds, cancellationToken) ||
-                   ManualMove(atlas, dx, dy, longMilliseconds * 2, unitMilliseconds, cancellationToken);
+            _log("カーソルがアイコンに当たっているので、長めに倒して抜け出します。");
+            foreach (int milliseconds in new[] { longMilliseconds, longMilliseconds * 2, longMilliseconds * 4 })
+            {
+                if (ManualMove(atlas, dx, dy, milliseconds, unitMilliseconds, true, cancellationToken))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         /// <summary>座標 target（マス）の近く（0.5 マス以内）まで、横→縦の順に 1 回ずつ動かす。着けば true。</summary>
@@ -832,8 +865,8 @@ namespace AutoGameApprication.Navigation
                     cancellationToken.ThrowIfCancellationRequested();
                     if (!ManualMoveEscaping(atlas, direction, 0, unitMilliseconds, longMilliseconds, cancellationToken))
                     {
-                        _log($"{(direction > 0 ? "右" : "左")}の端に着きました（座標 {ManualGrid.X:0.#}）。");
-                        break;
+                        _log($"座標 ({ManualGrid.X:0.#}, {ManualGrid.Y:0.#}) でアイコンのロックから抜け出せなかったので止めます。少し動かしてから続けてください。");
+                        return registered;
                     }
 
                     registered += SurveyHere(atlas, best, readEveryCell, unitMilliseconds, onRegistered, cancellationToken);
@@ -846,23 +879,16 @@ namespace AutoGameApprication.Navigation
                 }
 
                 _log($"{row + 2} 行目（縦 {rowY:0}）へ下がります。");
-                bool down = false;
                 while (ManualGrid.Y < rowY - 0.5)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     if (!ManualMoveEscaping(atlas, 0, 1, unitMilliseconds, longMilliseconds, cancellationToken))
                     {
-                        break;
+                        _log($"座標 ({ManualGrid.X:0.#}, {ManualGrid.Y:0.#}) でアイコンのロックから抜け出せなかったので止めます。少し動かしてから続けてください。");
+                        return registered;
                     }
 
-                    down = true;
                     registered += SurveyHere(atlas, best, readEveryCell, unitMilliseconds, onRegistered, cancellationToken);
-                }
-
-                if (!down)
-                {
-                    _log("下の端に着きました。");
-                    break;
                 }
             }
 

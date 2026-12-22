@@ -63,8 +63,16 @@ namespace AutoGameApprication.Navigation
             string.Equals(nameWithoutExtension, PlayerIconName, StringComparison.OrdinalIgnoreCase) ||
             CursorIconNames.Any(name => string.Equals(nameWithoutExtension, name, StringComparison.OrdinalIgnoreCase));
 
-        /// <summary>フォルダー内の PNG をすべて読み込む。フォルダーが無ければ空。</summary>
-        public static List<MapIconTemplate> LoadFrom(string directory)
+        /// <summary>そらをとぶ先になるアイコンか（fly*・pokecenter*）。それ以外（テラスタル・アジトなど）はカーソルが吸い付くだけ。</summary>
+        public static bool IsFlyTarget(string nameWithoutExtension) =>
+            nameWithoutExtension.StartsWith("fly", StringComparison.OrdinalIgnoreCase) ||
+            nameWithoutExtension.StartsWith("pokecenter", StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// フォルダー内の PNG を読み込む。フォルダーが無ければ空。
+        /// 既定ではそらをとぶ先（fly・pokecenter）だけ。allLockIcons なら、カーソルが吸い付くアイコン全部（プレイヤー・カーソル以外）。
+        /// </summary>
+        public static List<MapIconTemplate> LoadFrom(string directory, bool allLockIcons = false)
         {
             var templates = new List<MapIconTemplate>();
             if (!Directory.Exists(directory))
@@ -75,7 +83,8 @@ namespace AutoGameApprication.Navigation
             foreach (string path in Directory.EnumerateFiles(directory, "*.png").Order(StringComparer.Ordinal))
             {
                 // プレイヤーのアイコンはそらをとぶ場所ではないので、見本に入れない（MapReference が現在地探しに使う）。
-                if (IsSpecialIcon(Path.GetFileNameWithoutExtension(path)))
+                string name = Path.GetFileNameWithoutExtension(path);
+                if (IsSpecialIcon(name) || (!allLockIcons && !IsFlyTarget(name)))
                 {
                     continue;
                 }
@@ -94,8 +103,8 @@ namespace AutoGameApprication.Navigation
         }
 
         /// <summary>実行フォルダーの VisionTemplates/SV/MapIcons を読み込む。</summary>
-        public static List<MapIconTemplate> LoadDefault() =>
-            LoadFrom(Path.Combine(AutoGameApprication.Automation.Vision.ScreenTemplateCatalog.DefaultDirectory, DirectoryName));
+        public static List<MapIconTemplate> LoadDefault(bool allLockIcons = false) =>
+            LoadFrom(Path.Combine(AutoGameApprication.Automation.Vision.ScreenTemplateCatalog.DefaultDirectory, DirectoryName), allLockIcons);
     }
 
     /// <summary>

@@ -218,6 +218,7 @@ namespace AutoGameApprication.Navigation
 
         private MapLearning? _learning;
         private MapCursorTemplate? _cursorTemplate;
+        private List<MapIconTemplate>? _lockTemplates;
 
         private MapNavigator CreateNavigator()
         {
@@ -232,7 +233,11 @@ namespace AutoGameApprication.Navigation
                 Map.CursorY = 360;
             }
 
-            return new MapNavigator(new ControllerAdapter(this), Map, _iconTemplates, _log, WindowsOcrLabelReader.Shared, _learning, _cursorTemplate);
+            _lockTemplates ??= MapIconTemplate.LoadDefault(allLockIcons: true);
+            return new MapNavigator(new ControllerAdapter(this), Map, _iconTemplates, _log, WindowsOcrLabelReader.Shared, _learning, _cursorTemplate)
+            {
+                LockIcons = _lockTemplates
+            };
         }
 
         private void OpenMapAndZoom(CancellationToken cancellationToken)

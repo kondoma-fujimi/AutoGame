@@ -36,7 +36,7 @@
         </Grid.RowDefinitions>
 
         <TextBlock Grid.Row="0" TextWrapping="Wrap" Foreground="DimGray" Margin="0,0,0,6"
-                   Text="マップを開いて左上の端に合わせたら「座標をリセット」で (0, 0) にします。矢印は 1 回押すと 1 回だけ動かし、画面が止まるのを待ってから座標を更新します（通常の上下左右 1 回 = 1 マス。斜め・長め・アイコンへの寄せは小数になります）。アイコンに吸い付いて動かないときは「長め」を選んでください。画面が変わらなければ（ロック・端）座標は変えません。海の上など、画面は動いたのに量を測れないときは倒した時間の分だけ数えます。「端から端まで自動で登録」で地図全体を回って登録できます。そらをとぶ・ポケセンのアイコンに合わせて「札を読む」→「この位置を登録」で、座標と (0, 0) からの道順が覚えられます。" />
+                   Text="マップを開いて左上の端に合わせたら「座標をリセット」で (0, 0) にします。矢印は 1 回押すと 1 回だけ動かし、画面が止まるのを待ってから座標を更新します（通常の上下左右 1 回 = 1 マス。斜め・長め・アイコンへの寄せは小数になります）。アイコンに吸い付いて動かないときは「長め」を選んでください。カーソルがアイコン（テラスタルなど）にロックされて動かなかったときは座標を変えません。海の上など動いた量を測れないときは倒した時間の分だけ数えます。「端から端まで自動で登録」で地図全体を回って登録できます。そらをとぶ・ポケセンのアイコンに合わせて「札を読む」→「この位置を登録」で、座標と (0, 0) からの道順が覚えられます。" />
 
         <WrapPanel Grid.Row="1" Margin="0,0,0,6">
             <Button x:Name="ResetButton" Content="座標をリセット（ここを 0, 0 に）" Click="ResetButton_Click"
@@ -48,6 +48,10 @@
             <RadioButton x:Name="LongStepRadio" Content="長め" GroupName="StepLength" VerticalAlignment="Center" Margin="0,0,4,0" />
             <TextBox x:Name="LongStepMillisecondsTextBox" Text="100" Width="44" VerticalContentAlignment="Center" Margin="0,2,2,2"
                      ToolTip="アイコンに吸い付いて通常では動かないときの時間（ms）。動いた量を測って小数のマスで数えます" />
+            <TextBlock Text="ms" VerticalAlignment="Center" Margin="0,0,8,0" />
+            <TextBlock Text="間隔" VerticalAlignment="Center" Margin="0,0,4,0" />
+            <TextBox x:Name="GapMillisecondsTextBox" Text="200" Width="44" VerticalContentAlignment="Center" Margin="0,2,2,2"
+                     ToolTip="画面が止まってから次にスティックを倒すまで空ける時間（ms）。入力が早すぎて動かないときは長くしてください" />
             <TextBlock Text="ms" VerticalAlignment="Center" Margin="0,0,12,0" />
             <Button Content="直前の移動を取り消す" Click="UndoButton_Click"
                     ToolTip="カーソルが実際には動かなかったとき（アイコンに吸い付いた・海の上で動いたと数えたなど）に、直前の移動の記録（座標と道順）を取り消します。カーソルは動かしません" />

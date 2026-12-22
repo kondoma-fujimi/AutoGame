@@ -290,6 +290,11 @@ namespace AutoGameApprication
             }
 
             SwitchController controller = _controller!;
+            if (int.TryParse(GapMillisecondsTextBox.Text, out int gap) && gap is >= 0 and <= 3000)
+            {
+                _navigator!.ManualGapMilliseconds = gap;
+            }
+
             var cancellation = new CancellationTokenSource();
             _cancellation = cancellation;
             StopButton.IsEnabled = true;
