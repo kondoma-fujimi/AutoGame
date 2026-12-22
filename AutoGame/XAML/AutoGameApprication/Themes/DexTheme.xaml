@@ -90,6 +90,12 @@
         <GradientStop Offset="1" Color="{StaticResource DexShellDarkColor}" />
     </LinearGradientBrush>
 
+    <!-- ===================== ドット文字 =====================
+         ボタンや見出しなど短い文字用のドット（ピクセル）フォント。長い説明文や細かい文字には使わない。
+         DotGothic16 は 16px のマス目で作られているので、文字の大きさは 16 か 32 にするとくっきり見える。
+         太字は用意されていない（Bold にするとにじむ）ので FontWeight は Normal のまま使う。 -->
+    <FontFamily x:Key="DexPixelFont">pack://application:,,,/Fonts/#DotGothic16</FontFamily>
+
     <!-- ===================== ランプ ===================== -->
     <Style x:Key="DexLampCyanStyle" TargetType="Ellipse">
         <Setter Property="Width" Value="14" />
