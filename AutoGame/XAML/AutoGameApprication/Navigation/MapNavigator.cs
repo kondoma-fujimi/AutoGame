@@ -1006,7 +1006,7 @@ namespace AutoGameApprication.Navigation
         }
 
         /// <summary>(0, 0) から座標 grid までの道順（通常の時間で横→縦に 1 マスずつ）。着いた後は寄せと札で確かめる。</summary>
-        private static List<MapStep> GridRoute(Point2d grid, int unitMilliseconds)
+        public static List<MapStep> GridRoute(Point2d grid, int unitMilliseconds)
         {
             var route = new List<MapStep>();
             int stepsX = (int)Math.Round(grid.X);

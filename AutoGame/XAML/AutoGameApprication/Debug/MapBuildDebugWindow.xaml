@@ -2,8 +2,8 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="地図作成（手動） [DEBUG]"
-        Width="760"
-        Height="640"
+        Width="900"
+        Height="780"
         MinWidth="620"
         MinHeight="520"
         WindowStartupLocation="CenterOwner"
@@ -108,7 +108,32 @@
             </StackPanel>
         </Grid>
 
-        <ListBox x:Name="PlaceList" Grid.Row="3" Margin="0,0,0,6" />
+        <DockPanel Grid.Row="3" Margin="0,0,0,6">
+            <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+                <Button Content="プロジェクトの地図を開く..." Click="OpenMapFileButton_Click"
+                        ToolTip="作ったプロジェクトファイルの地図（登録した地点）を読み込んで、直したり足したりします。保存はそのファイルに書き戻します" />
+                <TextBlock x:Name="MapFileText" VerticalAlignment="Center" Foreground="DimGray" Margin="0,0,12,0" Text="（今のプロジェクトの地図）" />
+                <TextBlock Text="名前" VerticalAlignment="Center" Margin="0,0,4,0" />
+                <TextBox x:Name="AddNameTextBox" Width="150" VerticalContentAlignment="Center" Margin="0,2,6,2" />
+                <TextBlock Text="X" VerticalAlignment="Center" Margin="0,0,2,0" />
+                <TextBox x:Name="AddXTextBox" Width="44" VerticalContentAlignment="Center" Margin="0,2,6,2" />
+                <TextBlock Text="Y" VerticalAlignment="Center" Margin="0,0,2,0" />
+                <TextBox x:Name="AddYTextBox" Width="44" VerticalContentAlignment="Center" Margin="0,2,6,2" />
+                <Button Content="座標を入れて追加" Click="AddPlaceButton_Click" ToolTip="名前と座標（マス、小数可）を手で入れて地点を足します" />
+                <Button Content="選んだ地点を今の座標にする" Click="SetToCurrentButton_Click" ToolTip="一覧で選んだ地点の座標を、今のカーソルの座標に直します" />
+                <Button Content="選んだ地点を消す" Click="DeletePlaceButton_Click" />
+            </WrapPanel>
+            <DataGrid x:Name="PlaceList" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                      SelectionMode="Single" HeadersVisibility="Column" RowEditEnding="PlaceList_RowEditEnding">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="名前" Width="*" Binding="{Binding Name, UpdateSourceTrigger=LostFocus}" />
+                    <DataGridTextColumn Header="X（マス）" Width="80" Binding="{Binding GridX, TargetNullValue='', UpdateSourceTrigger=LostFocus}" />
+                    <DataGridTextColumn Header="Y（マス）" Width="80" Binding="{Binding GridY, TargetNullValue='', UpdateSourceTrigger=LostFocus}" />
+                    <DataGridTextColumn Header="道順（回）" Width="80" IsReadOnly="True" Binding="{Binding RouteFromOrigin.Count, Mode=OneWay}" />
+                    <DataGridTextColumn Header="種類" Width="80" IsReadOnly="True" Binding="{Binding Kind, Mode=OneWay}" />
+                </DataGrid.Columns>
+            </DataGrid>
+        </DockPanel>
 
         <TextBox x:Name="LogTextBox" Grid.Row="4" IsReadOnly="True" VerticalScrollBarVisibility="Auto" TextWrapping="Wrap" FontFamily="Consolas" />
     </Grid>

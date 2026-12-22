@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.IO;
+using Microsoft.Win32;
 using System.Windows;
 using System.Windows.Controls;
 using AutoGameApprication.Automation;
@@ -26,6 +28,9 @@ namespace AutoGameApprication
         private CancellationTokenSource? _cancellation;
         private IVisionAnalyzer? _analyzer;
         private bool _analyzerLoaded;
+
+        // 「プロジェクトの地図を開く」で開いたファイル（保存はここに地図だけ書き戻す）。null なら今のプロジェクト。
+        private string? _mapFilePath;
 
         public MapBuildDebugWindow(MainWindow mainWindow, Func<SwitchController?> controllerAccessor, Func<bool> isAutomationRunning)
         {
@@ -196,6 +201,152 @@ namespace AutoGameApprication
             });
         }
 
+        private int UnitMilliseconds => int.TryParse(StepMillisecondsTextBox.Text, out int value) && value is >= 1 and <= 3000 ? value : 50;
+
+        private void OpenMapFileButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (IsRunning)
+            {
+                AddLog("操作が終わるまで待ってください。");
+                return;
+            }
+
+            var dialog = new OpenFileDialog
+            {
+                Title = "地図を直すプロジェクトを開く",
+                Filter = ProjectStore.OpenFileFilter,
+                CheckFileExists = true
+            };
+            if (dialog.ShowDialog(this) != true)
+            {
+                return;
+            }
+
+            try
+            {
+                GameSettings file = ProjectStore.Load(dialog.FileName);
+                if (file.Navigation?.Atlas is not MapAtlas atlas)
+                {
+                    AddLog($"{Path.GetFileName(dialog.FileName)} には地図がありません。");
+                    return;
+                }
+
+                // この画面と移動の画面は、開いた地図をそのまま使う（直したものがすぐ試せる）。
+                Settings.Atlas = atlas;
+                _mapFilePath = dialog.FileName;
+                MapFileText.Text = $"開いている地図: {Path.GetFileName(dialog.FileName)}";
+                RefreshPlaces();
+                AddLog($"{Path.GetFileName(dialog.FileName)} の地図を開きました（名前のある地点 {atlas.NamedCount} 個）。一覧の名前・X・Y はそのまま書き換えられます。「プロジェクトに保存」でこのファイルに書き戻します。");
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidDataException)
+            {
+                AddLog($"開けませんでした: {exception.Message}");
+            }
+        }
+
+        /// <summary>一覧で書き換えた地点の道順を、新しい座標に合わせて作り直す。</summary>
+        private void PlaceList_RowEditEnding(object? sender, DataGridRowEditEndingEventArgs e)
+        {
+            if (e.EditAction != DataGridEditAction.Commit || e.Row.Item is not MapIcon icon)
+            {
+                return;
+            }
+
+            // 書き換えが MapIcon に入ってから直す。
+            Dispatcher.BeginInvoke(() =>
+            {
+                ApplyGrid(icon);
+                AddLog($"直しました: {icon}");
+            });
+        }
+
+        /// <summary>座標（マス）に合わせて、道順と地図の画素の位置をそろえる。</summary>
+        private void ApplyGrid(MapIcon icon)
+        {
+            if (icon.GridX is not double gx || icon.GridY is not double gy)
+            {
+                return;
+            }
+
+            icon.RouteFromOrigin = MapNavigator.GridRoute(new OpenCvSharp.Point2d(gx, gy), UnitMilliseconds);
+            if (Settings.Atlas is { GridPixelsX: double px, GridPixelsY: double py } atlas)
+            {
+                icon.X = Math.Round(gx * px, 1);
+                icon.Y = Math.Round(gy * py, 1);
+                icon.Block = atlas.BlockOf(icon.X, icon.Y);
+            }
+        }
+
+        private void AddPlaceButton_Click(object sender, RoutedEventArgs e)
+        {
+            string name = AddNameTextBox.Text.Trim();
+            if (name.Length == 0 ||
+                !double.TryParse(AddXTextBox.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out double x) ||
+                !double.TryParse(AddYTextBox.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out double y))
+            {
+                AddLog("名前と X・Y（マス。小数は 12.5 のように）を入れてください。");
+                return;
+            }
+
+            MapAtlas atlas = EnsureAtlas();
+            if (atlas.FindNamed(name) is MapIcon existing)
+            {
+                existing.GridX = x;
+                existing.GridY = y;
+                ApplyGrid(existing);
+                AddLog($"同じ名前があったので座標を直しました: {existing}");
+            }
+            else
+            {
+                var icon = new MapIcon
+                {
+                    Id = atlas.Icons.Count == 0 ? 1 : atlas.Icons.Max(other => other.Id) + 1,
+                    Kind = "manual",
+                    Seen = 1,
+                    Name = name,
+                    GridX = x,
+                    GridY = y
+                };
+                ApplyGrid(icon);
+                atlas.Icons.Add(icon);
+                AddLog($"追加しました: {icon}");
+            }
+
+            AddNameTextBox.Text = string.Empty;
+            RefreshPlaces();
+        }
+
+        private void SetToCurrentButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (PlaceList.SelectedItem is not MapIcon icon)
+            {
+                AddLog("一覧から地点を選んでください。");
+                return;
+            }
+
+            if (_navigator is not { ManualOriginKnown: true })
+            {
+                AddLog("今の座標が分かりません。先に「座標をリセット」してから動かしてください。");
+                return;
+            }
+
+            icon.GridX = _navigator.ManualGrid.X;
+            icon.GridY = _navigator.ManualGrid.Y;
+            ApplyGrid(icon);
+            AddLog($"今の座標に直しました: {icon}");
+            RefreshPlaces();
+        }
+
+        private void DeletePlaceButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (PlaceList.SelectedItem is MapIcon icon && Settings.Atlas is MapAtlas atlas)
+            {
+                atlas.Icons.Remove(icon);
+                AddLog($"消しました: {icon}");
+                RefreshPlaces();
+            }
+        }
+
         private void RemoveButton_Click(object sender, RoutedEventArgs e)
         {
             if (PlaceList.SelectedItem is MapIcon icon)
@@ -258,6 +409,25 @@ namespace AutoGameApprication
 
         private void SaveButton_Click(object sender, RoutedEventArgs e)
         {
+            PlaceList.CommitEdit(DataGridEditingUnit.Row, true);
+            if (_mapFilePath is not null)
+            {
+                // 開いたファイルには地図だけを書き戻す（ほかの設定はそのファイルのまま）。
+                try
+                {
+                    GameSettings file = ProjectStore.Load(_mapFilePath);
+                    (file.Navigation ??= new NavigationSettings()).Atlas = Settings.Atlas;
+                    ProjectStore.Save(file, _mapFilePath);
+                    AddLog($"地図を {Path.GetFileName(_mapFilePath)} に保存しました。");
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidDataException)
+                {
+                    AddLog($"保存できませんでした: {exception.Message}");
+                }
+
+                return;
+            }
+
             GameSettings settings = _mainWindow.Settings;
             string filePath = string.IsNullOrWhiteSpace(_mainWindow.ProjectFilePath)
                 ? ProjectStore.CreateDefaultFilePath(string.IsNullOrWhiteSpace(settings.ProjectName) ? settings.GameTitle : settings.ProjectName)
@@ -346,9 +516,11 @@ namespace AutoGameApprication
 
         private void RefreshPlaces()
         {
+            // 書き換え中の行があると一覧を入れ替えられないので、先に確定する。
+            PlaceList.CommitEdit(DataGridEditingUnit.Row, true);
             object? selected = PlaceList.SelectedItem;
             PlaceList.ItemsSource = Settings.Atlas?.Icons
-                .Where(icon => !string.IsNullOrWhiteSpace(icon.Name))
+                .Where(icon => !string.IsNullOrWhiteSpace(icon.Name) || icon.GridX is not null)
                 .OrderBy(icon => icon.Name, StringComparer.Ordinal)
                 .ToList();
             PlaceList.SelectedItem = selected;
