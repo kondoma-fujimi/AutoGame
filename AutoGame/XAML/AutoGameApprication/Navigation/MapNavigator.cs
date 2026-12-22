@@ -618,7 +618,54 @@ namespace AutoGameApprication.Navigation
         public int ManualGapMilliseconds { get; set; } = 200;
 
         /// <summary>カーソルの輪の中に、吸い付くアイコン（テラスタル・アジト・そらをとぶなど）があるか。</summary>
-        private bool LockIconUnderCursor(Frame frame) =>
+        private bool LockIconUnderCursor(Frame frame) => IconLikeUnderCursor(frame) || LockTemplateUnderCursor(frame);
+
+        /// <summary>
+        /// カーソルの輪の中（真ん中から 12px）に、アイコンらしいもの（白い縁と色の濃い部分）があるか。
+        /// テラスタルの 6 角形はカーソルが重なると見本と合いにくいので、形ではなく色で見る。海・陸・道はほぼ白が無いので当たらない。
+        /// </summary>
+        private bool IconLikeUnderCursor(Frame frame)
+        {
+            const int radius = 12;
+            var center = new Point((int)Math.Round(Cursor.X), (int)Math.Round(Cursor.Y));
+            var box = new Rect(center.X - radius, center.Y - radius, radius * 2 + 1, radius * 2 + 1)
+                .Intersect(new Rect(0, 0, frame.Bgr.Width, frame.Bgr.Height));
+            if (box.Width <= 0 || box.Height <= 0)
+            {
+                return false;
+            }
+
+            using var region = new Mat(frame.Bgr, box);
+            using var hsv = new Mat();
+            Cv2.CvtColor(region, hsv, ColorConversionCodes.BGR2HSV);
+            int total = 0, white = 0, saturated = 0;
+            for (int y = 0; y < box.Height; y++)
+            {
+                for (int x = 0; x < box.Width; x++)
+                {
+                    int ox = box.X + x - center.X, oy = box.Y + y - center.Y;
+                    if (ox * ox + oy * oy > radius * radius)
+                    {
+                        continue;
+                    }
+
+                    Vec3b pixel = hsv.At<Vec3b>(y, x);
+                    total++;
+                    if (pixel.Item1 < 40 && pixel.Item2 > 200)
+                    {
+                        white++;
+                    }
+                    else if (pixel.Item1 > 120)
+                    {
+                        saturated++;
+                    }
+                }
+            }
+
+            return total > 0 && white >= total * 0.04 && saturated >= total * 0.12;
+        }
+
+        private bool LockTemplateUnderCursor(Frame frame) =>
             // アイコンの種類が多いので、カーソルの周りだけを探す。
             MapVision.DetectIcons(frame.Bgr, LockIcons ?? _icons,
                     new Rect((int)Cursor.X - 70, (int)Cursor.Y - 70, 140, 140).Intersect(new Rect(0, 0, NavigationImages.BaseWidth, NavigationImages.BaseHeight)),
