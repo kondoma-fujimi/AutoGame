@@ -317,6 +317,9 @@ namespace AutoGameApprication.Navigation
 
         public double? GridPixelsY { get; set; }
 
+        /// <summary>1 マスに倒す時間（ms）。地図作成で使った「通常」の時間。</summary>
+        public int GridStepMilliseconds { get; set; } = 50;
+
         /// <summary>札の名前を読んだアイコンの数。</summary>
         public int NamedCount => Icons.Count(icon => !string.IsNullOrWhiteSpace(icon.Name));
 

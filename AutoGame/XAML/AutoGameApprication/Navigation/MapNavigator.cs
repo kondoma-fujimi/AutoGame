@@ -804,6 +804,7 @@ namespace AutoGameApprication.Navigation
                 grid = new Point2d(dx, dy);
                 if (atlas is not null)
                 {
+                    atlas.GridStepMilliseconds = unitMilliseconds;
                     LearnGridPixels(atlas, dx != 0 ? Math.Abs(delta.X) : null, dy != 0 ? Math.Abs(delta.Y) : null);
                 }
             }
@@ -1282,6 +1283,26 @@ namespace AutoGameApprication.Navigation
             {
                 CalibrateCursor(current);
                 var position = new Point2d(target.X, target.Y);
+                if (target is { GridX: not null, GridY: not null } && atlas is { GridPixelsX: not null, GridPixelsY: not null } && _labels is not null)
+                {
+                    // 今のカーソルから: 近くのマークの札で今の座標（マス）を知り、そこから 1 マスずつ目的地へ動かす。
+                    _manualFrame = current;
+                    try
+                    {
+                        if (AlignByGridFromHere(atlas, target, destinationName, cancellationToken))
+                        {
+                            return 1.0;
+                        }
+                    }
+                    finally
+                    {
+                        current = _manualFrame ?? Frame.Capture(_io, cancellationToken);
+                        _manualFrame = null;
+                    }
+
+                    _log("今のカーソルからは合わせられなかったので、左上の原点から向かいます。");
+                }
+
                 if (target.RouteFromOrigin is { Count: > 0 } route && atlas.CornerViewX is not null && _labels is not null)
                 {
                     // 覚えた道順: 原点合わせの後、前に着いたときと同じ操作を流す。
@@ -1378,6 +1399,83 @@ namespace AutoGameApprication.Navigation
                 _overview = null;
                 _learning?.Save();
             }
+        }
+
+        /// <summary>
+        /// 今のカーソルの位置から目的地へ向かう（原点合わせをしない）。
+        /// 1. カーソルの近くのそらをとぶマークに寄せて札を読み、地図データのその地点の座標（マス）を今の座標にする
+        ///    （近くに無ければ、画面に見える一番近いマークへ 1 マスずつ動いてから読む）。
+        /// 2. 目的地の座標まで 1 マスずつ動かし（ロックされたら長めで抜け出す）、寄せて札で確かめる。
+        /// 3. 違う名前の札なら、その地点の座標で今の座標を直して向かい直す。合えば true、手がかりが無ければ false。
+        /// </summary>
+        private bool AlignByGridFromHere(MapAtlas atlas, MapIcon target, string destinationName, CancellationToken cancellationToken)
+        {
+            int unit = Math.Max(1, atlas.GridStepMilliseconds);
+            int longMilliseconds = unit * 2;
+            var targetGrid = new Point2d(target.GridX!.Value, target.GridY!.Value);
+            string? name = ReadNameNearHere(atlas, unit, longMilliseconds, cancellationToken);
+            for (int attempt = 0; attempt < 4; attempt++)
+            {
+                if (name is null)
+                {
+                    return false;
+                }
+
+                if (MapReference.NamesMatch(name, destinationName))
+                {
+                    _log($"札は「{name}」です。目的地に合いました。");
+                    return true;
+                }
+
+                if (atlas.FindNamed(name) is not { GridX: double kx, GridY: double ky })
+                {
+                    _log($"札は「{name}」でしたが、地図データに座標がありません。");
+                    return false;
+                }
+
+                ManualGrid = new Point2d(kx, ky);
+                ManualOriginKnown = true;
+                _log($"札は「{name}」なので、今は座標 ({kx:0.#}, {ky:0.#}) です。「{destinationName}」の ({targetGrid.X:0.#}, {targetGrid.Y:0.#}) へ 1 マスずつ動かします。");
+                if (!ManualGoToGrid(atlas, targetGrid, unit, longMilliseconds, cancellationToken))
+                {
+                    _log("ロックから抜け出せず、目的地まで動かせませんでした。");
+                }
+
+                Frame current = _manualFrame ?? Frame.Capture(_io, cancellationToken);
+                SnapToNearbyIcon(ref current, null, cancellationToken);
+                name = ReadPopup(ref current, cancellationToken);
+                _manualFrame = current;
+            }
+
+            return false;
+        }
+
+        /// <summary>カーソルの近くのマークに寄せて札を読む。近くに無ければ、画面に見える一番近いマークへ 1 マスずつ動いてから読む。</summary>
+        private string? ReadNameNearHere(MapAtlas atlas, int unit, int longMilliseconds, CancellationToken cancellationToken)
+        {
+            Frame current = _manualFrame ?? Frame.Capture(_io, cancellationToken);
+            bool snapped = SnapToNearbyIcon(ref current, null, cancellationToken);
+            if (!snapped && atlas.GridPixelsX is double gx && atlas.GridPixelsY is double gy &&
+                Detect(current).OrderBy(icon => MapVision.Distance(icon.Center, Cursor)).Cast<DetectedIcon?>().FirstOrDefault() is DetectedIcon nearest)
+            {
+                // 仮に今を (0, 0) として、見えたマークのところまでマスで動く。
+                _manualFrame = current;
+                ManualGrid = new Point2d();
+                var offset = new Point2d((nearest.Center.X - Cursor.X) / gx, (nearest.Center.Y - Cursor.Y) / gy);
+                _log("カーソルの近くにマークが無いので、画面に見える一番近いマークへ動いてから札を読みます。");
+                ManualGoToGrid(atlas, RoundGrid(offset), unit, longMilliseconds, cancellationToken);
+                current = _manualFrame ?? Frame.Capture(_io, cancellationToken);
+                snapped = SnapToNearbyIcon(ref current, null, cancellationToken);
+            }
+
+            string? name = snapped ? ReadPopup(ref current, cancellationToken) : null;
+            _manualFrame = current;
+            if (name is null)
+            {
+                _log("近くのマークの札を読めませんでした。");
+            }
+
+            return name;
         }
 
         private List<(Point2d Position, string Label)> BuildCandidates(MapDestination destination, MapAtlas? atlas, Frame current)
