@@ -662,7 +662,8 @@ namespace AutoGameApprication.Navigation
                 }
             }
 
-            return total > 0 && white >= total * 0.04 && saturated >= total * 0.12;
+            // 色の濃いテラスタル（炎・水など）は白い縁が細く、灰色・黒のテラスタル（悪・鋼・岩・ノーマルなど）は白い部分が多い。
+            return total > 0 && (white >= total * 0.10 || (white >= total * 0.04 && saturated >= total * 0.12));
         }
 
         private bool LockTemplateUnderCursor(Frame frame) =>
@@ -768,7 +769,8 @@ namespace AutoGameApprication.Navigation
             // そのときに画面が変わらなければ「位置が変わっていない」として、座標は変えず、道順にも入れない。
             // アイコンが無ければ（海の上など、画面がほとんど変わらない所も）動いたものとして数える。
             bool screenSame = change < _options.StillThreshold * 0.5 && !cursorMoved && Math.Abs(delta.X) < 3 && Math.Abs(delta.Y) < 3;
-            if (screenSame && (locked || LockIconUnderCursor(current)))
+            bool lockedAfter = LockIconUnderCursor(current);
+            if (screenSame && (locked || lockedAfter))
             {
                 _view = before - Cursor;
                 _log($"{pixels}: アイコンにロックされて動きませんでした。座標はそのまま ({ManualGrid.X:0.#}, {ManualGrid.Y:0.#}) です。" +
@@ -796,8 +798,9 @@ namespace AutoGameApprication.Navigation
                 return true;
             }
 
-            if (straight && milliseconds == unitMilliseconds)
+            if (straight && milliseconds == unitMilliseconds && !locked && !lockedAfter)
             {
+                // アイコンに関わらない普通の 1 回 = ちょうど 1 マス。
                 grid = new Point2d(dx, dy);
                 if (atlas is not null)
                 {
@@ -806,7 +809,12 @@ namespace AutoGameApprication.Navigation
             }
             else
             {
+                // アイコンに吸い寄せられた・抜け出した・斜め・長め: 1 マスちょうどではないので、地図が実際に動いた量から小数で数える。
                 grid = ToGrid(atlas, delta) ?? nominal;
+                if (lockedAfter && !locked)
+                {
+                    _log("アイコンに吸い寄せられたので、実際に動いた量で座標を数えます。");
+                }
             }
 
             ManualGrid = RoundGrid(ManualGrid + grid);
@@ -947,12 +955,12 @@ namespace AutoGameApprication.Navigation
         private int SurveyHere(MapAtlas atlas, Dictionary<string, double> best, bool readEveryCell, int unitMilliseconds, Action? onRegistered, CancellationToken cancellationToken)
         {
             Frame current = _manualFrame ?? Frame.Capture(_io, cancellationToken);
-            double? iconDistance = MapVision.DetectIcons(current.Bgr, _icons, ShiftArea, _options.IconMatchThreshold, _options.IconScales)
-                .Select(icon => MapVision.Distance(icon.Center, Cursor))
-                .Where(distance => distance <= _options.CursorRingRadius)
-                .Cast<double?>()
-                .Min();
-            if (iconDistance is null && !readEveryCell)
+            DetectedIcon? mark = MapVision.DetectIcons(current.Bgr, _icons, ShiftArea, _options.IconMatchThreshold, _options.IconScales)
+                .Where(icon => MapVision.Distance(icon.Center, Cursor) <= _options.CursorRingRadius)
+                .OrderBy(icon => MapVision.Distance(icon.Center, Cursor))
+                .Cast<DetectedIcon?>()
+                .FirstOrDefault();
+            if (mark is null && !readEveryCell)
             {
                 _manualFrame = current;
                 return 0;
@@ -965,16 +973,34 @@ namespace AutoGameApprication.Navigation
                 return 0;
             }
 
-            string key = MapReference.NormalizeLabel(name);
-            double distance = iconDistance ?? _options.CursorRingRadius;
-            if (best.TryGetValue(key, out double previous) && previous <= distance)
+            // マークそのものの座標（カーソルからのずれを 1 マスの量で割って足す）。
+            Point2d markGrid = ManualGrid;
+            if (mark is DetectedIcon found && atlas.GridPixelsX is double gx && atlas.GridPixelsY is double gy)
             {
+                markGrid = RoundGrid(ManualGrid + new Point2d((found.Center.X - Cursor.X) / gx, (found.Center.Y - Cursor.Y) / gy));
+            }
+
+            string key = MapReference.NormalizeLabel(name);
+            double distance = mark is DetectedIcon near ? MapVision.Distance(near.Center, Cursor) : _options.CursorRingRadius;
+            if (best.ContainsKey(key))
+            {
+                // 前の行で登録したマークにまた来た: 登録した座標とのずれ（吸い寄せなどで溜まったもの）を直す。
+                if (atlas.FindNamed(name) is { GridX: double kx, GridY: double ky })
+                {
+                    var gap = new Point2d(kx - markGrid.X, ky - markGrid.Y);
+                    if (Math.Abs(gap.X) <= 1.5 && Math.Abs(gap.Y) <= 1.5 && (Math.Abs(gap.X) >= 0.2 || Math.Abs(gap.Y) >= 0.2))
+                    {
+                        ManualGrid = RoundGrid(ManualGrid + gap);
+                        _log($"登録済みの「{name}」の座標に合わせて、今の座標を ({ManualGrid.X:0.#}, {ManualGrid.Y:0.#}) に直しました。");
+                    }
+                }
+
                 return 0;
             }
 
             best[key] = distance;
-            _log($"札「{name}」が座標 ({ManualGrid.X:0.#}, {ManualGrid.Y:0.#}) で出ました（マークまで {distance:F0}px）。");
-            ManualRegister(atlas, name, GridRoute(ManualGrid, unitMilliseconds));
+            _log($"札「{name}」が出ました。マークの座標は ({markGrid.X:0.#}, {markGrid.Y:0.#}) です（カーソルは ({ManualGrid.X:0.#}, {ManualGrid.Y:0.#})）。");
+            ManualRegister(atlas, name, GridRoute(markGrid, unitMilliseconds), markGrid);
             onRegistered?.Invoke();
             return 1;
         }
@@ -1082,8 +1108,11 @@ namespace AutoGameApprication.Navigation
         /// </summary>
         public MapIcon ManualRegister(MapAtlas atlas, string name) => ManualRegister(atlas, name, null);
 
-        /// <summary>route を渡せば、それを (0, 0) からの道順として覚える（渡さなければリセット後の操作をそのまま）。</summary>
-        public MapIcon ManualRegister(MapAtlas atlas, string name, List<MapStep>? route)
+        /// <summary>
+        /// route を渡せば、それを (0, 0) からの道順として覚える（渡さなければリセット後の操作をそのまま）。
+        /// grid を渡せば、それを座標として覚える（渡さなければ今のカーソルの座標）。
+        /// </summary>
+        public MapIcon ManualRegister(MapAtlas atlas, string name, List<MapStep>? route, Point2d? grid = null)
         {
             Point2d here = ManualPosition;
             MapIcon? icon = atlas.Icons.Where(existing => existing.DistanceTo(here.X, here.Y) <= 30).MinBy(existing => existing.DistanceTo(here.X, here.Y));
@@ -1107,8 +1136,8 @@ namespace AutoGameApprication.Navigation
             icon.RouteFromOrigin = route ?? (ManualOriginKnown && ManualSteps.Count > 0 ? new List<MapStep>(ManualSteps) : icon.RouteFromOrigin);
             if (ManualOriginKnown)
             {
-                icon.GridX = ManualGrid.X;
-                icon.GridY = ManualGrid.Y;
+                icon.GridX = (grid ?? ManualGrid).X;
+                icon.GridY = (grid ?? ManualGrid).Y;
             }
 
             _log($"登録しました: {icon}" + (ManualOriginKnown ? $"（(0, 0) からの道順 {icon.RouteFromOrigin?.Count ?? 0} 回の操作）" : "（座標リセットの前なので座標と道順は覚えていません）"));
