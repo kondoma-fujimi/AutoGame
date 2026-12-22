@@ -224,13 +224,15 @@ namespace AutoGameApprication
                 return;
             }
 
+            // 画面の部品は別のスレッドから触れないので、先に値を取り出しておく。
+            bool readEveryCell = ReadEveryCellCheckBox.IsChecked == true;
             MapAtlas atlas = EnsureAtlas();
             Run("端から端まで自動で登録", token => _navigator!.ManualSurvey(
                 atlas,
                 width,
                 height,
                 rowSpacing,
-                ReadEveryCellCheckBox.IsChecked == true,
+                readEveryCell,
                 unitMilliseconds,
                 longMilliseconds,
                 () => Dispatcher.BeginInvoke(() =>

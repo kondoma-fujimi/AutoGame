@@ -224,6 +224,14 @@ namespace AutoGameApprication.Navigation
             _iconTemplates ??= MapIconTemplate.LoadDefault();
             _learning ??= MapLearning.Load(MapLearning.DefaultPath);
             _cursorTemplate ??= MapCursorTemplate.LoadDefault();
+            if (Map.CursorX <= 0 || Map.CursorY <= 0 || Map.CursorX >= NavigationImages.BaseWidth || Map.CursorY >= NavigationImages.BaseHeight)
+            {
+                // 古いプロジェクトなどで 0 になっていると、カーソルを探す場所も座標もずれるので、画面の真ん中に戻す。
+                _log($"マップのカーソル位置の設定が ({Map.CursorX}, {Map.CursorY}) になっていたので、画面の真ん中 (640, 360) に直します。");
+                Map.CursorX = 640;
+                Map.CursorY = 360;
+            }
+
             return new MapNavigator(new ControllerAdapter(this), Map, _iconTemplates, _log, WindowsOcrLabelReader.Shared, _learning, _cursorTemplate);
         }
 
