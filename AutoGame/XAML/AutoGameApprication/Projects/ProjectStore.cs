@@ -43,6 +43,23 @@ namespace AutoGameApprication.Projects
             "AutoGame",
             "Projects");
 
+        /// <summary>プロジェクトを開く・保存するダイアログで最初に開くフォルダー（無ければ作る。作れなければドキュメント）。</summary>
+        public static string DialogInitialDirectory
+        {
+            get
+            {
+                try
+                {
+                    Directory.CreateDirectory(DefaultProjectDirectory);
+                    return DefaultProjectDirectory;
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                {
+                    return Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+                }
+            }
+        }
+
         private static string RecentProjectsFilePath => Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "AutoGame",

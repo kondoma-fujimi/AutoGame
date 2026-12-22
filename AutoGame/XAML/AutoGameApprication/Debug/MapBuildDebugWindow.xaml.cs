@@ -215,7 +215,8 @@ namespace AutoGameApprication
             {
                 Title = "地図を直すプロジェクトを開く",
                 Filter = ProjectStore.OpenFileFilter,
-                CheckFileExists = true
+                CheckFileExists = true,
+                InitialDirectory = ProjectStore.DialogInitialDirectory
             };
             if (dialog.ShowDialog(this) != true)
             {
