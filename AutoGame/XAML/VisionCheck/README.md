@@ -14,6 +14,11 @@ dotnet run -- eval samples/SV
 # 画像（またはフォルダー内の全画像）を判定して、各画面の一致度を表示する
 dotnet run -- classify path\to\screenshot.png
 
+# ボックス画面のカーソル位置（黄色いマス）・ポケモンのいる欄・色違いマークの値を表示する
+dotnet run -- box samples/SV/Box
+# 見本のアイコン（マス 1 つ分を切り出した画像）を渡すと、各マスの似ている度合いを表示する
+dotnet run -- box samples/SV/Box/sv_box_party.jpg icon.png
+
 # 新しいテンプレート画像を切り出す（座標は 1280x720 に合わせた画像上の値）
 dotnet run -- crop path\to\screenshot.png 885 115 150 38 ..\AutoGameApprication\VisionTemplates\SV\mainmenu_header.png
 

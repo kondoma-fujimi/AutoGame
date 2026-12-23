@@ -1,0 +1,154 @@
+using AutoGameApprication.Controller;
+
+namespace AutoGameApprication.EggHatching
+{
+    /// <summary>
+    /// 自動孵化の各工程で使う設定（Debug の「孵化ステップ実行」画面で入力し、プロジェクトに保存する）。
+    /// 親・孵化ポケモンとボックスは EggHatchSettings（孵化メニュー）の値を使う。
+    /// 手持ちの位置・ボックスの位置は画面の表示どおり 1 始まりで持つ。
+    /// </summary>
+    public sealed class HatchStepSettings
+    {
+        // ---- 共通 ----
+
+        /// <summary>メインメニュー（X）での「ボックス」の位置（上から 0 始まり）。</summary>
+        public int MenuBoxIndex { get; set; } = 1;
+
+        /// <summary>メインメニュー（X）での「ピクニック」の位置（上から 0 始まり）。</summary>
+        public int MenuPicnicIndex { get; set; } = 2;
+
+        /// <summary>ボタンを押した後に待つ時間（ミリ秒）。</summary>
+        public int ButtonWaitMilliseconds { get; set; } = 450;
+
+        /// <summary>ボックスでカーソルを 1 マス動かした後に待つ時間（ミリ秒）。右上の名前の表示が変わるまでの時間も含む。</summary>
+        public int CursorWaitMilliseconds { get; set; } = 350;
+
+        /// <summary>ポケモンをつかむボタン（ボックスの「いれかえ」）。</summary>
+        public SwitchButton GrabButton { get; set; } = SwitchButton.Y;
+
+        /// <summary>つかんだポケモンを置くボタン。</summary>
+        public SwitchButton DropButton { get; set; } = SwitchButton.A;
+
+        // ---- 1. 親1・親2を手持ちに加える ----
+
+        /// <summary>親1を入れる手持ちの位置（1〜6）。そこにいたポケモンはボックスの親1がいたマスへ入れかわる。</summary>
+        public int Parent1PartySlot { get; set; } = 2;
+
+        /// <summary>親2を入れる手持ちの位置（1〜6）。</summary>
+        public int Parent2PartySlot { get; set; } = 3;
+
+        /// <summary>
+        /// 親1の見本のアイコン（ゲーム画面のボックスのマスから切り出した PNG）。あれば似ているマスから先に名前を確かめる。
+        /// 無くても全部のマスを名前で確かめるので見つけられる。
+        /// </summary>
+        public byte[] Parent1IconPng { get; set; } = Array.Empty<byte>();
+
+        /// <summary>親2の見本のアイコン。</summary>
+        public byte[] Parent2IconPng { get; set; } = Array.Empty<byte>();
+
+        /// <summary>指定したボックスに親がいなければ、ほかのボックスも順に探す。</summary>
+        public bool SearchAllBoxes { get; set; }
+
+        // ---- 2. 卵パワーを得る（レストラン） ----
+
+        /// <summary>
+        /// キャラクター移動に登録した目的地の名前（そらをとぶ → 着いた後のルートで店員の前まで行く）。
+        /// 空欄なら移動せず、店員の前に立っている前提で話しかける。
+        /// </summary>
+        public string RestaurantDestination { get; set; } = string.Empty;
+
+        /// <summary>注文する料理の位置（一覧の上から 0 始まり）。</summary>
+        public int DishIndex { get; set; }
+
+        /// <summary>話しかけてからメニューが出るまで A を押し続ける最大の時間（秒）。</summary>
+        public int RestaurantMenuTimeoutSeconds { get; set; } = 20;
+
+        /// <summary>注文した後、食事の会話を A で送り続ける時間（秒）。</summary>
+        public int EatingSeconds { get; set; } = 25;
+
+        // ---- 3. ピクニックを始める ----
+
+        /// <summary>ピクニック画面になるまで待つ最大の時間（秒）。</summary>
+        public int PicnicStartTimeoutSeconds { get; set; } = 20;
+
+        // ---- 4. 卵ができるのを待つ ----
+
+        /// <summary>バスケットを確かめるまでに待つ時間（分）。</summary>
+        public double EggWaitMinutes { get; set; } = 3;
+
+        /// <summary>待った後にバスケットの前まで歩くルート（キャラクター移動で記録したルート名）。空欄なら歩かない。</summary>
+        public string BasketRoute { get; set; } = string.Empty;
+
+        /// <summary>バスケットを調べるために A を押す回数（受け取りの会話も A で送る）。</summary>
+        public int BasketAPresses { get; set; } = 12;
+
+        /// <summary>待つ・受け取るを繰り返す回数（1 回の受け取りで集める目安の回数）。</summary>
+        public int BasketCycles { get; set; } = 1;
+
+        // ---- 5. 手持ちを整理する（親をボックスへ戻す） ----
+
+        /// <summary>親を戻すボックス（1 始まり。0 なら孵化メニューで選んだ親のボックス）。</summary>
+        public int ParentReturnBox { get; set; }
+
+        // ---- 6. 孵化の準備 / 9. タマゴの補充 ----
+
+        /// <summary>タマゴが入っているボックス（1 始まり）。ピクニックで受け取ったタマゴは空いているボックスに入る。</summary>
+        public int EggBox { get; set; } = 1;
+
+        /// <summary>タマゴを入れる手持ちの最初の位置（1〜6。ほのおのからだのポケモンを 1 番目に置く前提で既定は 2）。</summary>
+        public int EggFirstPartySlot { get; set; } = 2;
+
+        /// <summary>1 回に手持ちへ入れるタマゴの数（最大 5）。</summary>
+        public int EggsPerBatch { get; set; } = 5;
+
+        // ---- 7. 孵化（走り回る） ----
+
+        /// <summary>ピクニック画面のままなら、ピクニックを終わるボタン（画面左下の案内）。</summary>
+        public SwitchButton PicnicQuitButton { get; set; } = SwitchButton.Y;
+
+        /// <summary>孵化を待つ最大の時間（分）。</summary>
+        public double HatchTimeoutMinutes { get; set; } = 10;
+
+        /// <summary>ぐるぐる走るとき、スティックの向きを変える間隔（ミリ秒）。小さいほど小さな円になる。</summary>
+        public int CircleStepMilliseconds { get; set; } = 120;
+
+        /// <summary>「おや？」「うまれた」の会話を読む範囲を確かめる間隔（ミリ秒）。</summary>
+        public int DialogCheckMilliseconds { get; set; } = 1500;
+
+        // ---- 8. 色違いの確認 ----
+
+        /// <summary>色違いのマーク（右上の名前の右のキラキラ）を探す範囲（1280x720 の座標）。</summary>
+        public int ShinyMarkX { get; set; } = 1105;
+
+        public int ShinyMarkY { get; set; } = 55;
+        public int ShinyMarkWidth { get; set; } = 70;
+        public int ShinyMarkHeight { get; set; } = 40;
+
+        /// <summary>範囲の中の白い画素の割合がこの値以上なら色違い候補とする。</summary>
+        public double ShinyMarkThreshold { get; set; } = 0.03;
+
+        /// <summary>色違いでなかったポケモンを、孵化メニューで選んだ「孵化ポケモン」のボックスへ移す。</summary>
+        public bool MoveHatchedToBox { get; set; } = true;
+
+        /// <summary>古いプロジェクトファイルなどの範囲外の値を直す。</summary>
+        public void Normalize()
+        {
+            Parent1PartySlot = Math.Clamp(Parent1PartySlot, 1, 6);
+            Parent2PartySlot = Math.Clamp(Parent2PartySlot, 1, 6);
+            EggFirstPartySlot = Math.Clamp(EggFirstPartySlot, 1, 6);
+            EggsPerBatch = Math.Clamp(EggsPerBatch, 1, 7 - EggFirstPartySlot);
+            EggBox = Math.Max(1, EggBox);
+            ParentReturnBox = Math.Max(0, ParentReturnBox);
+            BasketCycles = Math.Max(1, BasketCycles);
+            BasketAPresses = Math.Max(1, BasketAPresses);
+            ButtonWaitMilliseconds = Math.Max(50, ButtonWaitMilliseconds);
+            CursorWaitMilliseconds = Math.Max(50, CursorWaitMilliseconds);
+            CircleStepMilliseconds = Math.Max(30, CircleStepMilliseconds);
+            DialogCheckMilliseconds = Math.Max(300, DialogCheckMilliseconds);
+            RestaurantDestination ??= string.Empty;
+            Parent1IconPng ??= Array.Empty<byte>();
+            Parent2IconPng ??= Array.Empty<byte>();
+            BasketRoute ??= string.Empty;
+        }
+    }
+}
