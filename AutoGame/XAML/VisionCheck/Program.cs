@@ -27,6 +27,8 @@ try
         "refmap-areas" => MapReferenceCheck.Areas(DefaultTemplates, args.Length >= 2 ? args[1] : null),
         "refmap-locate" when args.Length >= 2 => MapReferenceCheck.Locate(DefaultTemplates, args[1], args.Length >= 3 ? double.Parse(args[2]) : null),
         "refmap-player" when args.Length >= 2 => MapReferenceCheck.Player(DefaultTemplates, args[1]),
+        "atlas-simulate" => MapReferenceCheck.Simulate("samples/SV/Map", DefaultTemplates,
+            args.Length >= 2 ? int.Parse(args[1]) : 1, 2.2, 2.2, atlasMode: true),
         "refmap-simulate" => MapReferenceCheck.Simulate("samples/SV/Map", DefaultTemplates,
             args.Length >= 2 ? int.Parse(args[1]) : 1, args.Length >= 3 ? double.Parse(args[2]) : 2.2,
             args.Length >= 4 ? double.Parse(args[3]) : 4.4),
@@ -36,7 +38,7 @@ try
 }
 catch (Exception exception)
 {
-    Console.Error.WriteLine($"エラー: {exception.Message}");
+    Console.Error.WriteLine($"エラー: {exception.Message}"); if (Environment.GetEnvironmentVariable("SIM_TRUTH") == "1") Console.Error.WriteLine(exception);
     return 2;
 }
 
@@ -68,6 +70,7 @@ static void PrintUsage()
           refmap-simulate [seed] [倍率] [仕上げの倍率]
               地図画像を拡大したマップで、地図画像の目的地へカーソルを合わせる動きを確かめます。
               既定は 2 番目の縮尺（2.2）で地名を確かめながら動かし、近くで 3 番目（4.4）に拡大して合わせます。
+          atlas-simulate [seed]   地図作成（左上で原点合わせ・札の名前読み）と、その地図の名前で向かう流れを試す
         テンプレートフォルダーの既定値: ../AutoGameApprication/VisionTemplates/SV
         """);
 }

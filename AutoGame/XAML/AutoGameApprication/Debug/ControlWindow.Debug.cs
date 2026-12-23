@@ -8,6 +8,7 @@ namespace AutoGameApprication
     // ゲーム操作画面に「Debug」メニューを追加し、ログ画面・AI解析デバッグ・孵化ステップ実行を開けるようにする。
     public partial class ControlWindow
     {
+        private MapBuildDebugWindow? _mapBuildDebugWindow;
         private LogWindow? _logWindow;
         private VisionDebugWindow? _visionDebugWindow;
         private HatchStepDebugWindow? _hatchStepDebugWindow;
@@ -24,6 +25,7 @@ namespace AutoGameApprication
             debugMenu.Items.Add(CreateMenuItem("ログ出力...", ShowLogWindow));
             debugMenu.Items.Add(new Separator());
             debugMenu.Items.Add(CreateMenuItem("AI解析デバッグ...", ShowVisionDebugWindow));
+            debugMenu.Items.Add(CreateMenuItem("地図作成（手動・8 方向に 1 回ずつ）...", ShowMapBuildDebugWindow));
             debugMenu.Items.Add(CreateMenuItem("孵化ステップ実行...", ShowHatchStepDebugWindow));
             MainMenu.Items.Add(debugMenu);
             Title += "  [DEBUG]";
@@ -35,6 +37,7 @@ namespace AutoGameApprication
         {
             _hatchStepDebugWindow?.Close();
             _visionDebugWindow?.Close();
+            _mapBuildDebugWindow?.Close();
         }
 
         private static MenuItem CreateMenuItem(string header, Action action)
@@ -54,6 +57,14 @@ namespace AutoGameApprication
         {
             _visionDebugWindow ??= CreateOwnedWindow(new VisionDebugWindow(_mainWindow), () => _visionDebugWindow = null);
             ShowOrActivate(_visionDebugWindow);
+        }
+
+        private void ShowMapBuildDebugWindow()
+        {
+            _mapBuildDebugWindow ??= CreateOwnedWindow(
+                new MapBuildDebugWindow(_mainWindow, () => ManualController, () => IsAutomationRunning),
+                () => _mapBuildDebugWindow = null);
+            ShowOrActivate(_mapBuildDebugWindow);
         }
 
         private void ShowHatchStepDebugWindow()

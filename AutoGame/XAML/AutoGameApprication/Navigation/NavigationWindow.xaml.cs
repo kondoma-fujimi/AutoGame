@@ -328,6 +328,33 @@ namespace AutoGameApprication.Navigation
             });
         }
 
+        private void NameAtlasButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (Settings.Atlas is not MapAtlas atlas)
+            {
+                ShowMessage("まだ地図がありません。「▶ 地図を作る」で作ってください。");
+                return;
+            }
+
+            bool onlyMissing = atlas.NamedCount > 0 &&
+                MessageBox.Show(this, $"名前のあるアイコン（{atlas.NamedCount} 個）は飛ばして、名前の無いものだけ読みますか？\n「いいえ」で全部読み直します。",
+                    "札の名前を読む", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
+            Run("札の名前を読む", (runner, token) =>
+            {
+                runner.NameAtlas(atlas, onlyMissing, token);
+                Dispatcher.Invoke(() =>
+                {
+                    foreach (MapIcon icon in atlas.Icons)
+                    {
+                        AddLog($"  {icon}");
+                    }
+
+                    AddLog("札の名前を書き込みました。「プロジェクトに保存」で残ります。");
+                    UpdateAtlasText();
+                });
+            });
+        }
+
         private void ApplyAtlas(MapAtlas atlas)
         {
             Settings.Atlas = atlas;

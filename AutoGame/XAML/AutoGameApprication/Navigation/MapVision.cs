@@ -55,8 +55,24 @@ namespace AutoGameApprication.Navigation
         /// <summary>MapIcons の中のプレイヤーのアイコン（player.png）。そらをとぶのアイコンとしては使わない。</summary>
         public const string PlayerIconName = "player";
 
-        /// <summary>フォルダー内の PNG をすべて読み込む。フォルダーが無ければ空。</summary>
-        public static List<MapIconTemplate> LoadFrom(string directory)
+        /// <summary>MapIcons の中のカーソルの見本（cursol.png / cursor.png）。そらをとぶのアイコンとしては使わない。</summary>
+        public static readonly string[] CursorIconNames = { "cursol", "cursor" };
+
+        /// <summary>そらをとぶアイコンの見本に入れないファイル名か（プレイヤー・カーソル）。</summary>
+        public static bool IsSpecialIcon(string nameWithoutExtension) =>
+            string.Equals(nameWithoutExtension, PlayerIconName, StringComparison.OrdinalIgnoreCase) ||
+            CursorIconNames.Any(name => string.Equals(nameWithoutExtension, name, StringComparison.OrdinalIgnoreCase));
+
+        /// <summary>そらをとぶ先になるアイコンか（fly*・pokecenter*）。それ以外（テラスタル・アジトなど）はカーソルが吸い付くだけ。</summary>
+        public static bool IsFlyTarget(string nameWithoutExtension) =>
+            nameWithoutExtension.StartsWith("fly", StringComparison.OrdinalIgnoreCase) ||
+            nameWithoutExtension.StartsWith("pokecenter", StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// フォルダー内の PNG を読み込む。フォルダーが無ければ空。
+        /// 既定ではそらをとぶ先（fly・pokecenter）だけ。allLockIcons なら、カーソルが吸い付くアイコン全部（プレイヤー・カーソル以外）。
+        /// </summary>
+        public static List<MapIconTemplate> LoadFrom(string directory, bool allLockIcons = false)
         {
             var templates = new List<MapIconTemplate>();
             if (!Directory.Exists(directory))
@@ -67,7 +83,8 @@ namespace AutoGameApprication.Navigation
             foreach (string path in Directory.EnumerateFiles(directory, "*.png").Order(StringComparer.Ordinal))
             {
                 // プレイヤーのアイコンはそらをとぶ場所ではないので、見本に入れない（MapReference が現在地探しに使う）。
-                if (string.Equals(Path.GetFileNameWithoutExtension(path), PlayerIconName, StringComparison.OrdinalIgnoreCase))
+                string name = Path.GetFileNameWithoutExtension(path);
+                if (IsSpecialIcon(name) || (!allLockIcons && !IsFlyTarget(name)))
                 {
                     continue;
                 }
@@ -86,8 +103,160 @@ namespace AutoGameApprication.Navigation
         }
 
         /// <summary>実行フォルダーの VisionTemplates/SV/MapIcons を読み込む。</summary>
-        public static List<MapIconTemplate> LoadDefault() =>
-            LoadFrom(Path.Combine(AutoGameApprication.Automation.Vision.ScreenTemplateCatalog.DefaultDirectory, DirectoryName));
+        public static List<MapIconTemplate> LoadDefault(bool allLockIcons = false) =>
+            LoadFrom(Path.Combine(AutoGameApprication.Automation.Vision.ScreenTemplateCatalog.DefaultDirectory, DirectoryName), allLockIcons);
+    }
+
+    /// <summary>
+    /// マップのカーソル（虫めがねの形）の見本。MapIcons/cursol.png（または cursor.png）。
+    /// 見本の周りの海の色は合わせに使わない（色の違う輪・顔だけで合わせる）。中心がカーソルの指す点。
+    /// </summary>
+    public sealed class MapCursorTemplate : IDisposable
+    {
+        private readonly Mat _image;
+        private readonly Mat _mask;
+
+        // 輪と顔だけの見本（外側の色の弧を除く）。全体図ではカーソルに色の弧が無い。
+        private readonly Mat _innerMask;
+
+        private MapCursorTemplate(Mat image, Mat mask)
+        {
+            _image = image;
+            _mask = mask;
+            _innerMask = mask.Clone();
+            // 輪の中心（見本の幅の半分、高さの 52%）から見本の幅の 1/3 より外を除く。
+            var center = new Point(image.Width / 2, (int)(image.Height * 0.52));
+            int radius = image.Width / 3;
+            using var keep = new Mat(mask.Size(), MatType.CV_8UC1, Scalar.All(0));
+            Cv2.Circle(keep, center, radius, Scalar.All(255), -1);
+            Cv2.BitwiseAnd(_innerMask, keep, _innerMask);
+        }
+
+        /// <summary>見本の画像（確認ツールでカーソルを描くのに使う）。</summary>
+        public Mat Image => _image;
+        public Mat Mask => _mask;
+
+        /// <summary>見本を何倍にして探すか。cursol.png は 1280x720 より小さい画面から切り出したので 1.3 倍くらいで合う。</summary>
+        public double[] Scales { get; set; } = { 1.0, 1.1, 1.2, 1.25, 1.3, 1.35, 1.4, 1.5 };
+
+        /// <summary>前に一番よく合った倍率（次からはその前後だけ探す）。</summary>
+        public double? BestScale { get; private set; }
+
+        public static MapCursorTemplate? LoadFrom(string directory)
+        {
+            foreach (string name in MapIconTemplate.CursorIconNames)
+            {
+                string path = Path.Combine(directory, name + ".png");
+                if (!File.Exists(path))
+                {
+                    continue;
+                }
+
+                Mat image = Cv2.ImRead(path, ImreadModes.Color);
+                if (image.Empty())
+                {
+                    image.Dispose();
+                    continue;
+                }
+
+                return new MapCursorTemplate(image, BuildMask(image));
+            }
+
+            return null;
+        }
+
+        public static MapCursorTemplate? LoadDefault() =>
+            LoadFrom(Path.Combine(AutoGameApprication.Automation.Vision.ScreenTemplateCatalog.DefaultDirectory, MapIconTemplate.DirectoryName));
+
+        private static Mat BuildMask(Mat image)
+        {
+            // 縁の色（海など背景）の中央値から離れた色だけを使う。
+            var border = new List<Vec3b>();
+            var indexer = image.GetGenericIndexer<Vec3b>();
+            for (int x = 0; x < image.Width; x++)
+            {
+                border.Add(indexer[0, x]);
+                border.Add(indexer[image.Height - 1, x]);
+            }
+
+            for (int y = 0; y < image.Height; y++)
+            {
+                border.Add(indexer[y, 0]);
+                border.Add(indexer[y, image.Width - 1]);
+            }
+
+            double Median(Func<Vec3b, byte> channel)
+            {
+                List<byte> values = border.Select(channel).OrderBy(v => v).ToList();
+                return values[values.Count / 2];
+            }
+
+            double b = Median(c => c.Item0), g = Median(c => c.Item1), r = Median(c => c.Item2);
+            var mask = new Mat(image.Size(), MatType.CV_8UC1, Scalar.All(0));
+            var maskIndexer = mask.GetGenericIndexer<byte>();
+            for (int y = 0; y < image.Height; y++)
+            {
+                for (int x = 0; x < image.Width; x++)
+                {
+                    Vec3b c = indexer[y, x];
+                    double distance = Math.Sqrt((c.Item0 - b) * (c.Item0 - b) + (c.Item1 - g) * (c.Item1 - g) + (c.Item2 - r) * (c.Item2 - r));
+                    maskIndexer[y, x] = distance > 60 ? (byte)255 : (byte)0;
+                }
+            }
+
+            using Mat kernel = Cv2.GetStructuringElement(MorphShapes.Rect, new Size(3, 3));
+            Cv2.Dilate(mask, mask, kernel);
+            return mask;
+        }
+
+        /// <summary>
+        /// baseBgr（1280x720）の area の中でカーソルを探す。見つからなければ null。
+        /// </summary>
+        public (Point2d Center, double Score)? Find(Mat baseBgr, Rect area, double threshold = 0.6, bool innerOnly = false)
+        {
+            area = area.Intersect(new Rect(0, 0, baseBgr.Width, baseBgr.Height));
+            IEnumerable<double> scales = BestScale is double known
+                ? new[] { known * 0.95, known, known * 1.05 }
+                : Scales;
+            (Point2d Center, double Score, double Scale) best = (default, 0, 0);
+            using var region = new Mat(baseBgr, area);
+            foreach (double scale in scales)
+            foreach (Mat baseMask in innerOnly ? new[] { _innerMask } : new[] { _mask, _innerMask })
+            {
+                using var image = new Mat();
+                using var mask = new Mat();
+                Cv2.Resize(_image, image, new Size(), scale, scale, InterpolationFlags.Linear);
+                Cv2.Resize(baseMask, mask, new Size(), scale, scale, InterpolationFlags.Nearest);
+                if (image.Width >= region.Width || image.Height >= region.Height)
+                {
+                    continue;
+                }
+
+                using var result = new Mat();
+                Cv2.MatchTemplate(region, image, result, TemplateMatchModes.CCoeffNormed, mask);
+                Cv2.PatchNaNs(result, 0);
+                Cv2.MinMaxLoc(result, out _, out double max, out _, out Point location);
+                if (max <= 1.0 && max > best.Score)
+                {
+                    best = (new Point2d(area.X + location.X + image.Width / 2.0, area.Y + location.Y + image.Height / 2.0), max, scale);
+                }
+            }
+
+            if (best.Score < threshold)
+            {
+                return null;
+            }
+
+            BestScale = best.Scale;
+            return (best.Center, best.Score);
+        }
+
+        public void Dispose()
+        {
+            _image.Dispose();
+            _mask.Dispose();
+            _innerMask.Dispose();
+        }
     }
 
     /// <summary>画面上で見つけたアイコン（1280x720 基準の中心座標）。</summary>

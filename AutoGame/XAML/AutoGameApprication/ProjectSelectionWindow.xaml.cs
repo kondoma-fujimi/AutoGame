@@ -126,9 +126,7 @@ namespace AutoGameApprication
                 Title = "プロジェクトを開く",
                 Filter = ProjectStore.OpenFileFilter,
                 CheckFileExists = true,
-                InitialDirectory = Directory.Exists(ProjectStore.DefaultProjectDirectory)
-                    ? ProjectStore.DefaultProjectDirectory
-                    : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)
+                InitialDirectory = ProjectStore.DialogInitialDirectory
             };
 
             if (dialog.ShowDialog(this) == true)

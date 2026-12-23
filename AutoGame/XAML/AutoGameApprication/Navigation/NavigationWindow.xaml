@@ -126,6 +126,8 @@
                      ToolTip="地図画像（map_clickable.png）の 1px がマップ画面（1280x720 基準）の何 px か。縮尺そろえ ZL*4, ZR（左から 2 番目、地名が出る）で約 2.2、ZL*4, ZR*2 で約 4.4。2.2 のときは目的地の近くで 1 段拡大（4.4）して合わせます" />
             <Button x:Name="ScanMapButton" Content="▶ 地図を作る" Style="{StaticResource DexMainButtonStyle}" Padding="8,2" Margin="0,2,4,2" Click="ScanMapButton_Click"
                     ToolTip="フィールドから始めます。マップを開いて縮尺をそろえ、左上から順に動かして、そらをとぶアイコンの場所を全部記録します" />
+            <Button Content="札の名前を読む" Padding="8,2" Margin="0,2,4,2" Click="NameAtlasButton_Click"
+                    ToolTip="フィールドから始めます。作った地図のアイコンに順にカーソルを合わせ、札（名前の吹き出し）の文字を読んで地図に書き込みます。名前のある目的地は、この地図の座標で向かいます" />
             <Button Content="地図の画像を保存" Padding="8,2" Margin="0,2,12,2" Click="SaveAtlasImageButton_Click"
                     ToolTip="作った地図に、ブロック（九等分）の線とアイコン番号を描いた画像を保存します。記録漏れの確認に使います" />
             <Button x:Name="StopButton" Content="■ 停止" Padding="12,2" Margin="0,2,4,2" IsEnabled="False" Click="StopButton_Click" />

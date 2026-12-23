@@ -21,7 +21,7 @@ namespace AutoGameApprication.Navigation
     /// </summary>
     public sealed class NavigationRunner
     {
-        private readonly SwitchController _controller;
+        private SwitchController _controller;
         private readonly LatestFrameCopier _copyLatestFrame;
         private readonly IVisionAnalyzer? _analyzer;
         private readonly NavigationSettings _settings;
@@ -68,6 +68,16 @@ namespace AutoGameApprication.Navigation
 
         public void FlyTo(MapDestination destination, CancellationToken cancellationToken)
         {
+            if (UsableAtlas() is { } namedAtlas && namedAtlas.FindNamed(destination.Name) is { } namedIcon)
+            {
+                // 地図作成で札の名前を読んだ地図があれば、それを使う（左上を原点にした座標で向かい、札で確かめる）。
+                _log($"「{destination.Name}」へ向かいます（地図の {namedIcon}）。");
+                OpenMapAndZoom(cancellationToken);
+                CreateNavigator().AlignByAtlasName(namedAtlas, destination.Name, cancellationToken);
+                ConfirmFly(destination.Name, cancellationToken);
+                return;
+            }
+
             if (!destination.HasReferencePosition &&
                 MapReference.GetShared(out _) is { } guessReference &&
                 guessReference.GuessPosition(destination.Name) is { } guess)
@@ -116,6 +126,12 @@ namespace AutoGameApprication.Navigation
                 CreateNavigator().AlignToDestination(destination, template, atlas, cancellationToken);
             }
 
+            ConfirmFly(destination.Name, cancellationToken);
+        }
+
+        /// <summary>カーソルを合わせた後、そらをとぶを決定して着くのを待つ。</summary>
+        private void ConfirmFly(string destinationName, CancellationToken cancellationToken)
+        {
             _log("カーソルを合わせました。そらをとぶを決定します。");
             foreach (TimedButton button in Map.ConfirmSequence)
             {
@@ -129,7 +145,7 @@ namespace AutoGameApprication.Navigation
             }
 
             Sleep(Map.ArrivalWaitMilliseconds, cancellationToken);
-            _log($"「{destination.Name}」に着きました。");
+            _log($"「{destinationName}」に着きました。");
         }
 
         /// <summary>
@@ -140,9 +156,36 @@ namespace AutoGameApprication.Navigation
         {
             _log("地図を作ります（マップ全体を動かして、そらをとぶアイコンを記録します）。");
             OpenMapAndZoom(cancellationToken);
-            MapAtlas atlas = CreateNavigator().Scan(zoomSequence, cancellationToken);
+            MapNavigator navigator = CreateNavigator();
+            MapAtlas atlas = navigator.Scan(zoomSequence, cancellationToken);
+            if (WindowsOcrLabelReader.Shared.IsAvailable)
+            {
+                _log("続けて、地図のアイコンに順にカーソルを合わせて札の名前を読みます。");
+                try
+                {
+                    navigator.NameAtlasIcons(atlas, cancellationToken);
+                }
+                catch (NavigationException exception)
+                {
+                    _log($"札の名前を読む途中で止まりました: {exception.Message}（「札の名前を読む」でやり直せます）");
+                }
+            }
+            else
+            {
+                _log("文字認識が使えないので、札の名前は読みません。");
+            }
+
             Press(SwitchButton.B, 100, 800, cancellationToken);
             return atlas;
+        }
+
+        /// <summary>今の地図のアイコンに順にカーソルを合わせ、札の名前を読み直す（名前の無いものだけにもできる）。</summary>
+        public int NameAtlas(MapAtlas atlas, bool onlyMissing, CancellationToken cancellationToken)
+        {
+            OpenMapAndZoom(cancellationToken);
+            int named = CreateNavigator().NameAtlasIcons(atlas, cancellationToken, onlyMissing);
+            Press(SwitchButton.B, 100, 800, cancellationToken);
+            return named;
         }
 
         /// <summary>縮尺そろえが地図を作ったときと同じなら地図を返す。違えば使わない。</summary>
@@ -164,10 +207,59 @@ namespace AutoGameApprication.Navigation
             return atlas;
         }
 
+        /// <summary>Debug の手動地図作成用: マップを開いて縮尺をそろえる。</summary>
+        public void PrepareMap(CancellationToken cancellationToken) => OpenMapAndZoom(cancellationToken);
+
+        /// <summary>
+        /// 今の画面がマップでなければ、マップを開いて縮尺をそろえる。開いたら true。
+        /// 既にマップなら何もしない（画面判定テンプレートが無いと確かめられないので、そのまま進める）。
+        /// </summary>
+        public bool EnsureMapOpen(CancellationToken cancellationToken)
+        {
+            if (_analyzer is null)
+            {
+                _log("画面判定テンプレートが無いため、マップ画面かどうか確かめずに進めます。");
+                return false;
+            }
+
+            if (CurrentScreen(cancellationToken) == GameScreen.Map)
+            {
+                return false;
+            }
+
+            _log("マップ画面ではないので、マップを開きます。");
+            OpenMapAndZoom(cancellationToken);
+            return true;
+        }
+
+        /// <summary>Debug の手動地図作成用: 操作を続けて使う MapNavigator を作る。</summary>
+        public MapNavigator CreateNavigatorForDebug() => CreateNavigator();
+
+        /// <summary>COM を開き直したときなど、新しいコントローラーに差し替える（地図の位置などはそのまま）。</summary>
+        public void UseController(SwitchController controller) => _controller = controller;
+
+        private MapLearning? _learning;
+        private MapCursorTemplate? _cursorTemplate;
+        private List<MapIconTemplate>? _lockTemplates;
+
         private MapNavigator CreateNavigator()
         {
             _iconTemplates ??= MapIconTemplate.LoadDefault();
-            return new MapNavigator(new ControllerAdapter(this), Map, _iconTemplates, _log, WindowsOcrLabelReader.Shared);
+            _learning ??= MapLearning.Load(MapLearning.DefaultPath);
+            _cursorTemplate ??= MapCursorTemplate.LoadDefault();
+            if (Map.CursorX <= 0 || Map.CursorY <= 0 || Map.CursorX >= NavigationImages.BaseWidth || Map.CursorY >= NavigationImages.BaseHeight)
+            {
+                // 古いプロジェクトなどで 0 になっていると、カーソルを探す場所も座標もずれるので、画面の真ん中に戻す。
+                _log($"マップのカーソル位置の設定が ({Map.CursorX}, {Map.CursorY}) になっていたので、画面の真ん中 (640, 360) に直します。");
+                Map.CursorX = 640;
+                Map.CursorY = 360;
+            }
+
+            _lockTemplates ??= MapIconTemplate.LoadDefault(allLockIcons: true);
+            return new MapNavigator(new ControllerAdapter(this), Map, _iconTemplates, _log, WindowsOcrLabelReader.Shared, _learning, _cursorTemplate)
+            {
+                LockIcons = _lockTemplates
+            };
         }
 
         private void OpenMapAndZoom(CancellationToken cancellationToken)
@@ -194,6 +286,8 @@ namespace AutoGameApprication.Navigation
             public void Release() => _runner._controller.ReleaseAutomaticInputs();
 
             public void Wait(int milliseconds, CancellationToken cancellationToken) => Sleep(milliseconds, cancellationToken);
+
+            public long NowMilliseconds => Environment.TickCount64;
 
             public Mat CaptureFrame(CancellationToken cancellationToken) => _runner.WaitFrame(cancellationToken);
 

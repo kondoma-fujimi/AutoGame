@@ -1,0 +1,144 @@
+<Window x:Class="AutoGameApprication.MapBuildDebugWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="地図作成（手動） [DEBUG]"
+        Width="940"
+        Height="850"
+        MinWidth="660"
+        MinHeight="590"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="CanResize"
+        Style="{DynamicResource DexWindowStyle}"
+        Tag="MAP BUILD">
+    <!-- 見た目は Themes/DexTheme.xaml（赤い図鑑風）に合わせる。テーマが無いときも動くよう、名前付きの見た目は DynamicResource で参照する -->
+    <Window.Resources>
+        <!-- 色と形はテーマのボタン。この画面では余白だけ変える -->
+        <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Padding" Value="8,3" />
+            <Setter Property="Margin" Value="0,2,6,2" />
+        </Style>
+        <Style x:Key="ArrowButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Width" Value="44" />
+            <Setter Property="Height" Value="36" />
+            <Setter Property="Margin" Value="2" />
+            <Setter Property="FontSize" Value="16" />
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="4">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="150" />
+        </Grid.RowDefinitions>
+
+        <TextBlock Grid.Row="0" TextWrapping="Wrap" Foreground="{DynamicResource DexScreenSubTextBrush}" Margin="0,0,0,6"
+                   Text="マップを開いて左上の端に合わせたら「座標をリセット」で (0, 0) にします。矢印は 1 回押すと 1 回だけ動かし、画面が止まるのを待ってから座標を更新します（通常の上下左右 1 回 = 1 マス。斜め・長め・アイコンへの寄せは小数になります）。アイコンに吸い付いて動かないときは「長め」を選んでください。カーソルがアイコン（テラスタルなど）にロックされて動かなかったときは座標を変えません。海の上など動いた量を測れないときは倒した時間の分だけ数えます。「端から端まで自動で登録」で地図全体を回って登録できます。そらをとぶ・ポケセンのアイコンに合わせて「札を読む」→「この位置を登録」で、座標と (0, 0) からの道順が覚えられます。" />
+
+        <WrapPanel Grid.Row="1" Margin="0,0,0,6">
+            <Button x:Name="ResetButton" Content="座標をリセット（ここを 0, 0 に）" Click="ResetButton_Click"
+                    ToolTip="今のカーソルの場所を (0, 0) にして、道順の記録を最初からにします" />
+            <RadioButton x:Name="NormalStepRadio" Content="通常" IsChecked="True" GroupName="StepLength" VerticalAlignment="Center" Margin="6,0,4,0" />
+            <TextBox x:Name="StepMillisecondsTextBox" Text="50" Width="44" VerticalContentAlignment="Center" Margin="0,2,2,2"
+                     ToolTip="通常の 1 回に倒す時間（ms）。この時間の上下左右 1 回が 1 マスです。1 フレームは約 17ms" />
+            <TextBlock Text="ms" VerticalAlignment="Center" Margin="0,0,8,0" />
+            <RadioButton x:Name="LongStepRadio" Content="長め" GroupName="StepLength" VerticalAlignment="Center" Margin="0,0,4,0" />
+            <TextBox x:Name="LongStepMillisecondsTextBox" Text="100" Width="44" VerticalContentAlignment="Center" Margin="0,2,2,2"
+                     ToolTip="アイコンに吸い付いて通常では動かないときの時間（ms）。動いた量を測って小数のマスで数えます" />
+            <TextBlock Text="ms" VerticalAlignment="Center" Margin="0,0,8,0" />
+            <TextBlock Text="間隔" VerticalAlignment="Center" Margin="0,0,4,0" />
+            <TextBox x:Name="GapMillisecondsTextBox" Text="200" Width="44" VerticalContentAlignment="Center" Margin="0,2,2,2"
+                     ToolTip="画面が止まってから次にスティックを倒すまで空ける時間（ms）。入力が早すぎて動かないときは長くしてください" />
+            <TextBlock Text="ms" VerticalAlignment="Center" Margin="0,0,12,0" />
+            <Button Content="直前の移動を取り消す" Click="UndoButton_Click"
+                    ToolTip="カーソルが実際には動かなかったとき（アイコンに吸い付いた・海の上で動いたと数えたなど）に、直前の移動の記録（座標と道順）を取り消します。カーソルは動かしません" />
+            <Button x:Name="StopButton" Content="■ 停止" IsEnabled="False" Click="StopButton_Click" />
+            <Button Content="プロジェクトに保存" Click="SaveButton_Click" />
+        </WrapPanel>
+
+        <Grid Grid.Row="2" Margin="0,0,0,6">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <UniformGrid x:Name="ArrowGrid" Grid.Column="0" Rows="3" Columns="3" Margin="0,0,12,0">
+                <Button Content="↖" Style="{StaticResource ArrowButton}" Tag="-1,-1" Click="ArrowButton_Click" ToolTip="左斜め上" />
+                <Button Content="↑" Style="{StaticResource ArrowButton}" Tag="0,-1" Click="ArrowButton_Click" ToolTip="上" />
+                <Button Content="↗" Style="{StaticResource ArrowButton}" Tag="1,-1" Click="ArrowButton_Click" ToolTip="右斜め上" />
+                <Button Content="←" Style="{StaticResource ArrowButton}" Tag="-1,0" Click="ArrowButton_Click" ToolTip="左" />
+                <Button Content="◎" Style="{StaticResource ArrowButton}" Click="SnapButton_Click" ToolTip="カーソルの近くのそらをとぶアイコンに合わせる" />
+                <Button Content="→" Style="{StaticResource ArrowButton}" Tag="1,0" Click="ArrowButton_Click" ToolTip="右" />
+                <Button Content="↙" Style="{StaticResource ArrowButton}" Tag="-1,1" Click="ArrowButton_Click" ToolTip="左斜め下" />
+                <Button Content="↓" Style="{StaticResource ArrowButton}" Tag="0,1" Click="ArrowButton_Click" ToolTip="下" />
+                <Button Content="↘" Style="{StaticResource ArrowButton}" Tag="1,1" Click="ArrowButton_Click" ToolTip="右斜め下" />
+            </UniformGrid>
+
+            <StackPanel Grid.Column="1">
+                <TextBlock x:Name="PositionText" FontSize="14" Margin="0,0,0,6" Text="座標: まだリセットしていません" />
+                <WrapPanel>
+                    <Button Content="札を読む" Click="ReadNameButton_Click" />
+                    <TextBlock Text="名前" VerticalAlignment="Center" Margin="6,0,4,0" />
+                    <TextBox x:Name="NameTextBox" Width="200" VerticalContentAlignment="Center" Margin="0,2,6,2" />
+                    <Button Content="この位置を登録" Click="RegisterButton_Click"
+                            ToolTip="今のカーソルの位置を、この名前の地点として地図に登録します（近くのアイコンがあればそれを直します）。座標リセットの後なら座標と道順も覚えます" />
+                </WrapPanel>
+                <WrapPanel>
+                    <Button Content="▶ 端から端まで自動で登録" Style="{DynamicResource DexMainButtonStyle}" Margin="0,2,6,2" Click="SurveyButton_Click"
+                            ToolTip="座標をリセットした左上 (0, 0) から 1 行ずつ、右端まで→1 つ下→左端まで…と往復し、カーソルがそらをとぶのマークに合わさって名前が出たら、その名前と座標を登録します。ロックされたら長めで抜け出します。「■ 停止」で止められます" />
+                    <TextBlock Text="横" VerticalAlignment="Center" Margin="6,0,2,0" />
+                    <TextBox x:Name="SurveyWidthTextBox" Text="65" Width="36" VerticalContentAlignment="Center" Margin="0,2,6,2" />
+                    <TextBlock Text="縦" VerticalAlignment="Center" Margin="0,0,2,0" />
+                    <TextBox x:Name="SurveyHeightTextBox" Text="66" Width="36" VerticalContentAlignment="Center" Margin="0,2,6,2" />
+                    <TextBlock Text="行の間隔" VerticalAlignment="Center" Margin="0,0,2,0" />
+                    <TextBox x:Name="SurveyRowTextBox" Text="1" Width="30" VerticalContentAlignment="Center" Margin="0,2,2,2"
+                             ToolTip="端まで進んだら何マス下がるか（1 なら全部のマスを通ります）" />
+                    <TextBlock Text="マス" VerticalAlignment="Center" Margin="0,0,8,0" />
+                    <CheckBox x:Name="ReadEveryCellCheckBox" Content="毎マス札を読む（遅いが見落としなし）" VerticalAlignment="Center"
+                              ToolTip="オフのときは、カーソルの輪の中にそらをとぶ・ポケセンのマークが見えたマスだけ札を読みます" />
+                </WrapPanel>
+                <WrapPanel>
+                    <Button Content="▶ 選んだ地点へ移動（現在地から）" Style="{DynamicResource DexMainButtonStyle}" Margin="0,2,6,2" Click="GoFromHereButton_Click"
+                            ToolTip="今のカーソルの近くのマークの札で今の座標を知り、そこから 1 マスずつ選んだ地点へ動かします（左上には戻りません）。マップでなければ開いてから動きます。決定はしません" />
+                    <Button Content="選んだ地点へ移動（左上からの道順）" Click="GoButton_Click"
+                            ToolTip="一覧で選んだ地点へ、覚えた道順（無ければ座標）でカーソルを合わせます。決定はしません" />
+                    <Button Content="選んだ地点の名前を外す" Click="RemoveButton_Click" />
+                </WrapPanel>
+            </StackPanel>
+        </Grid>
+
+        <DockPanel Grid.Row="3" Margin="0,0,0,6">
+            <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+                <Button Content="プロジェクトの地図を開く..." Click="OpenMapFileButton_Click"
+                        ToolTip="作ったプロジェクトファイルの地図（登録した地点）を読み込んで、直したり足したりします。保存はそのファイルに書き戻します" />
+                <TextBlock x:Name="MapFileText" VerticalAlignment="Center" Foreground="{DynamicResource DexScreenSubTextBrush}" Margin="0,0,12,0" Text="（今のプロジェクトの地図）" />
+                <TextBlock Text="名前" VerticalAlignment="Center" Margin="0,0,4,0" />
+                <TextBox x:Name="AddNameTextBox" Width="150" VerticalContentAlignment="Center" Margin="0,2,6,2" />
+                <TextBlock Text="X" VerticalAlignment="Center" Margin="0,0,2,0" />
+                <TextBox x:Name="AddXTextBox" Width="44" VerticalContentAlignment="Center" Margin="0,2,6,2" />
+                <TextBlock Text="Y" VerticalAlignment="Center" Margin="0,0,2,0" />
+                <TextBox x:Name="AddYTextBox" Width="44" VerticalContentAlignment="Center" Margin="0,2,6,2" />
+                <Button Content="座標を入れて追加" Click="AddPlaceButton_Click" ToolTip="名前と座標（マス、小数可）を手で入れて地点を足します" />
+                <Button Content="選んだ地点を今の座標にする" Click="SetToCurrentButton_Click" ToolTip="一覧で選んだ地点の座標を、今のカーソルの座標に直します" />
+                <Button Content="選んだ地点を消す" Click="DeletePlaceButton_Click" />
+            </WrapPanel>
+            <!-- 一覧は白い面（テーマのカード）の上に置く -->
+            <Border Style="{DynamicResource DexCardStyle}" Padding="2">
+            <DataGrid x:Name="PlaceList" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                      SelectionMode="Single" HeadersVisibility="Column" RowEditEnding="PlaceList_RowEditEnding">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="名前" Width="*" Binding="{Binding Name, UpdateSourceTrigger=LostFocus}" />
+                    <DataGridTextColumn Header="X（マス）" Width="80" Binding="{Binding GridX, TargetNullValue='', UpdateSourceTrigger=LostFocus}" />
+                    <DataGridTextColumn Header="Y（マス）" Width="80" Binding="{Binding GridY, TargetNullValue='', UpdateSourceTrigger=LostFocus}" />
+                    <DataGridTextColumn Header="道順（回）" Width="80" IsReadOnly="True" Binding="{Binding RouteFromOrigin.Count, Mode=OneWay}" />
+                    <DataGridTextColumn Header="種類" Width="80" IsReadOnly="True" Binding="{Binding Kind, Mode=OneWay}" />
+                </DataGrid.Columns>
+            </DataGrid>
+            </Border>
+        </DockPanel>
+
+        <TextBox x:Name="LogTextBox" Grid.Row="4" Style="{DynamicResource DexLogTextBoxStyle}" IsReadOnly="True" VerticalScrollBarVisibility="Auto" TextWrapping="Wrap" FontFamily="Consolas" />
+    </Grid>
+</Window>
