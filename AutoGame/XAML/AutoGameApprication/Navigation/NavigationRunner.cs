@@ -210,6 +210,28 @@ namespace AutoGameApprication.Navigation
         /// <summary>Debug の手動地図作成用: マップを開いて縮尺をそろえる。</summary>
         public void PrepareMap(CancellationToken cancellationToken) => OpenMapAndZoom(cancellationToken);
 
+        /// <summary>
+        /// 今の画面がマップでなければ、マップを開いて縮尺をそろえる。開いたら true。
+        /// 既にマップなら何もしない（画面判定テンプレートが無いと確かめられないので、そのまま進める）。
+        /// </summary>
+        public bool EnsureMapOpen(CancellationToken cancellationToken)
+        {
+            if (_analyzer is null)
+            {
+                _log("画面判定テンプレートが無いため、マップ画面かどうか確かめずに進めます。");
+                return false;
+            }
+
+            if (CurrentScreen(cancellationToken) == GameScreen.Map)
+            {
+                return false;
+            }
+
+            _log("マップ画面ではないので、マップを開きます。");
+            OpenMapAndZoom(cancellationToken);
+            return true;
+        }
+
         /// <summary>Debug の手動地図作成用: 操作を続けて使う MapNavigator を作る。</summary>
         public MapNavigator CreateNavigatorForDebug() => CreateNavigator();
 

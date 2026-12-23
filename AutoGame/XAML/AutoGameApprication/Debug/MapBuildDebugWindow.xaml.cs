@@ -192,12 +192,30 @@ namespace AutoGameApprication
             }
 
             MapAtlas atlas = EnsureAtlas();
-            Run($"「{name}」へ移動", token =>
+            Run($"「{name}」へ移動（左上から）", token =>
             {
+                _runner!.EnsureMapOpen(token);
                 // 道順で向かう処理は自分で画面を取り直すので、手動の画面はいったん手放す。
                 _navigator!.ManualEnd();
                 _navigator.AlignByAtlasName(atlas, name, token);
                 _navigator.ManualContinueAt(icon, token);
+            });
+        }
+
+        private void GoFromHereButton_Click(object sender, RoutedEventArgs e)
+        {
+            PlaceList.CommitEdit(DataGridEditingUnit.Row, true);
+            if (PlaceList.SelectedItem is not MapIcon { Name: string name })
+            {
+                AddLog("一覧から地点を選んでください。");
+                return;
+            }
+
+            MapAtlas atlas = EnsureAtlas();
+            Run($"「{name}」へ移動（現在地から）", token =>
+            {
+                _runner!.EnsureMapOpen(token);
+                _navigator!.AlignFromHere(atlas, name, token);
             });
         }
 

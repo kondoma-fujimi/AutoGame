@@ -101,7 +101,9 @@
                               ToolTip="オフのときは、カーソルの輪の中にそらをとぶ・ポケセンのマークが見えたマスだけ札を読みます" />
                 </WrapPanel>
                 <WrapPanel>
-                    <Button Content="選んだ地点へ移動（覚えた道順）" Click="GoButton_Click"
+                    <Button Content="選んだ地点へ移動（現在地から）" Click="GoFromHereButton_Click"
+                            ToolTip="今のカーソルの近くのマークの札で今の座標を知り、そこから 1 マスずつ選んだ地点へ動かします（左上には戻りません）。マップでなければ開いてから動きます。決定はしません" />
+                    <Button Content="選んだ地点へ移動（左上からの道順）" Click="GoButton_Click"
                             ToolTip="一覧で選んだ地点へ、覚えた道順（無ければ座標）でカーソルを合わせます。決定はしません" />
                     <Button Content="選んだ地点の名前を外す" Click="RemoveButton_Click" />
                 </WrapPanel>

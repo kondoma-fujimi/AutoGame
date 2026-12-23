@@ -1402,6 +1402,52 @@ namespace AutoGameApprication.Navigation
         }
 
         /// <summary>
+        /// 地図作成の画面用: 今のカーソルから、名前 destinationName の地点へ 1 マスずつ向かう（原点合わせをしない）。
+        /// 着いたら、その地点の座標から手動の操作を続けられる。合えば true。
+        /// </summary>
+        public bool AlignFromHere(MapAtlas atlas, string destinationName, CancellationToken cancellationToken)
+        {
+            RequireIcons();
+            MapIcon target = atlas.FindNamed(destinationName)
+                ?? throw new NavigationException($"地図に「{destinationName}」という名前の地点がありません。");
+            if (target.GridX is null || target.GridY is null)
+            {
+                throw new NavigationException($"「{destinationName}」にマスの座標がありません。一覧で X・Y を入れてください。");
+            }
+
+            if (atlas.GridPixelsX is null || atlas.GridPixelsY is null)
+            {
+                throw new NavigationException("1 マスの量をまだ覚えていません。地図作成で通常の上下左右を 1 回動かしてください。");
+            }
+
+            if (_labels is null)
+            {
+                throw new NavigationException("文字認識が使えないので札を読めません。");
+            }
+
+            // マップを開き直したかもしれないので、画面を取り直す。
+            _manualFrame?.Dispose();
+            _manualFrame = Frame.Capture(_io, cancellationToken);
+            CalibrateCursor(_manualFrame);
+            ManualSteps.Clear();
+            _manualHistory.Clear();
+            bool arrived = AlignByGridFromHere(atlas, target, destinationName, cancellationToken);
+            if (arrived)
+            {
+                ManualGrid = new Point2d(target.GridX.Value, target.GridY.Value);
+                ManualOriginKnown = true;
+            }
+            else
+            {
+                _log($"「{destinationName}」に合わせられませんでした。");
+            }
+
+            // 現在地から動いたので、(0, 0) からの道順は分からない。
+            ManualSteps.Clear();
+            return arrived;
+        }
+
+        /// <summary>
         /// 今のカーソルの位置から目的地へ向かう（原点合わせをしない）。
         /// 1. カーソルの近くのそらをとぶマークに寄せて札を読み、地図データのその地点の座標（マス）を今の座標にする
         ///    （近くに無ければ、画面に見える一番近いマークへ 1 マスずつ動いてから読む）。
