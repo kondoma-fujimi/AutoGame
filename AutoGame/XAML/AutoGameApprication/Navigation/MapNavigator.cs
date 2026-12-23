@@ -138,7 +138,16 @@ namespace AutoGameApprication.Navigation
                 return;
             }
 
-            _log("カーソルが見つからないので（マップを開いた直後はプレイヤーの上の照準になっています）、スティックを右・左に少し倒していつものカーソルにします。");
+            var around = new Rect(_options.CursorX - 200, _options.CursorY - 200, 400, 400);
+            if (_cursorTemplate.FindOnPlayer(current.Bgr, around) is { } aim)
+            {
+                _log($"照準がプレイヤーの上にあります（見本との一致 {aim.Score:F2}）。スティックを右・左に少し倒していつものカーソルにします。");
+            }
+            else
+            {
+                _log("カーソルが見つからないので（マップを開いた直後はプレイヤーの上の照準になっています）、スティックを右・左に少し倒していつものカーソルにします。");
+            }
+
             foreach (byte x in new byte[] { 255, 1 })
             {
                 _io.SetLeftStick(x, 128);

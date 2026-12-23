@@ -58,9 +58,13 @@ namespace AutoGameApprication.Navigation
         /// <summary>MapIcons の中のカーソルの見本（cursol.png / cursor.png）。そらをとぶのアイコンとしては使わない。</summary>
         public static readonly string[] CursorIconNames = { "cursol", "cursor" };
 
-        /// <summary>そらをとぶアイコンの見本に入れないファイル名か（プレイヤー・カーソル）。</summary>
+        /// <summary>MapIcons の中の、マップを開いた直後のプレイヤーの上の照準の見本。</summary>
+        public const string CursorOnPlayerIconName = "cursol_on_player";
+
+        /// <summary>そらをとぶアイコンの見本に入れないファイル名か（プレイヤー・カーソル・プレイヤーの上の照準）。</summary>
         public static bool IsSpecialIcon(string nameWithoutExtension) =>
             string.Equals(nameWithoutExtension, PlayerIconName, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(nameWithoutExtension, CursorOnPlayerIconName, StringComparison.OrdinalIgnoreCase) ||
             CursorIconNames.Any(name => string.Equals(nameWithoutExtension, name, StringComparison.OrdinalIgnoreCase));
 
         /// <summary>そらをとぶ先になるアイコンか（fly*・pokecenter*）。それ以外（テラスタル・アジトなど）はカーソルが吸い付くだけ。</summary>
@@ -159,7 +163,9 @@ namespace AutoGameApprication.Navigation
                     continue;
                 }
 
-                return new MapCursorTemplate(image, BuildMask(image));
+                var template = new MapCursorTemplate(image, BuildMask(image));
+                template.LoadOnPlayer(directory);
+                return template;
             }
 
             return null;
@@ -251,11 +257,105 @@ namespace AutoGameApprication.Navigation
             return (best.Center, best.Score);
         }
 
+        // マップを開いた直後のプレイヤーの上の照準（MapIcons/cursol_on_player.png）。色の弧だけで合わせる。
+        private Mat? _onPlayerImage;
+        private Mat? _onPlayerMask;
+
+        /// <summary>プレイヤーの上の照準の見本があるか。</summary>
+        public bool HasOnPlayer => _onPlayerImage is not null;
+
+        /// <summary>プレイヤーの上の照準の見本を読み込む（無ければ何もしない）。</summary>
+        public void LoadOnPlayer(string directory)
+        {
+            string path = Path.Combine(directory, MapIconTemplate.CursorOnPlayerIconName + ".png");
+            if (!File.Exists(path))
+            {
+                return;
+            }
+
+            Mat image = Cv2.ImRead(path, ImreadModes.Color);
+            if (image.Empty())
+            {
+                image.Dispose();
+                return;
+            }
+
+            _onPlayerImage?.Dispose();
+            _onPlayerMask?.Dispose();
+            _onPlayerImage = image;
+            _onPlayerMask = BuildArcMask(image);
+        }
+
+        /// <summary>
+        /// 照準の周りの色の弧（上の緑・左の黄・右の水色・下の赤）だけの見本。
+        /// 真ん中（プレイヤーの顔や地名の札）は場所で変わるので使わない。
+        /// </summary>
+        private static Mat BuildArcMask(Mat image)
+        {
+            using var hsv = new Mat();
+            Cv2.CvtColor(image, hsv, ColorConversionCodes.BGR2HSV);
+            var mask = new Mat(image.Size(), MatType.CV_8UC1, Scalar.All(0));
+            var hsvIndexer = hsv.GetGenericIndexer<Vec3b>();
+            var maskIndexer = mask.GetGenericIndexer<byte>();
+            double cx = image.Width / 2.0, cy = image.Height / 2.0;
+            double inner = Math.Min(image.Width, image.Height) * 0.3;
+            for (int y = 0; y < image.Height; y++)
+            {
+                for (int x = 0; x < image.Width; x++)
+                {
+                    Vec3b c = hsvIndexer[y, x];
+                    double r = Math.Sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy));
+                    maskIndexer[y, x] = c.Item1 > 110 && c.Item2 > 170 && r >= inner ? (byte)255 : (byte)0;
+                }
+            }
+
+            return mask;
+        }
+
+        /// <summary>
+        /// baseBgr（1280x720）の area の中で、プレイヤーの上の照準（マップを開いた直後の見た目）を探す。見つからなければ null。
+        /// </summary>
+        public (Point2d Center, double Score)? FindOnPlayer(Mat baseBgr, Rect area, double threshold = 0.55)
+        {
+            if (_onPlayerImage is null || _onPlayerMask is null)
+            {
+                return null;
+            }
+
+            area = area.Intersect(new Rect(0, 0, baseBgr.Width, baseBgr.Height));
+            (Point2d Center, double Score) best = (default, 0);
+            using var region = new Mat(baseBgr, area);
+            foreach (double scale in Scales)
+            {
+                using var image = new Mat();
+                using var mask = new Mat();
+                Cv2.Resize(_onPlayerImage, image, new Size(), scale, scale, InterpolationFlags.Linear);
+                Cv2.Resize(_onPlayerMask, mask, new Size(), scale, scale, InterpolationFlags.Nearest);
+                if (image.Width >= region.Width || image.Height >= region.Height)
+                {
+                    continue;
+                }
+
+                using var result = new Mat();
+                Cv2.MatchTemplate(region, image, result, TemplateMatchModes.CCoeffNormed, mask);
+                Cv2.PatchNaNs(result, 0);
+                Cv2.MinMaxLoc(result, out _, out double max, out _, out Point location);
+                if (max <= 1.0 && max > best.Score)
+                {
+                    best = (new Point2d(area.X + location.X + image.Width / 2.0, area.Y + location.Y + image.Height / 2.0), max);
+                }
+            }
+
+            return best.Score >= threshold ? best : null;
+        }
+
         public void Dispose()
         {
             _image.Dispose();
             _mask.Dispose();
             _innerMask.Dispose();
+            _onPlayerImage?.Dispose();
+            _onPlayerMask?.Dispose();
         }
     }
 
