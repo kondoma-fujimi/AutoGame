@@ -127,6 +127,41 @@ namespace AutoGameApprication.Navigation
             return _cursorTemplate.Find(frame.Bgr, around, _options.CursorMatchThreshold);
         }
 
+        /// <summary>
+        /// マップを開いた直後は、照準がプレイヤーの上に合っていてカーソルの見た目が違う（スティックを動かすといつものカーソルになる）。
+        /// 画面でカーソルが見つからなければ、スティックを右・左に 1 回ずつ短く倒して（行って戻る）、いつものカーソルにする。
+        /// </summary>
+        private void WakeCursor(ref Frame current, CancellationToken cancellationToken)
+        {
+            if (_cursorTemplate is null || FindCursor(current) is not null)
+            {
+                return;
+            }
+
+            _log("カーソルが見つからないので（マップを開いた直後はプレイヤーの上の照準になっています）、スティックを右・左に少し倒していつものカーソルにします。");
+            foreach (byte x in new byte[] { 255, 1 })
+            {
+                _io.SetLeftStick(x, 128);
+                try
+                {
+                    _io.Wait(50, cancellationToken);
+                }
+                finally
+                {
+                    _io.Release();
+                }
+
+                _io.Wait(450, cancellationToken);
+            }
+
+            current.Dispose();
+            current = Frame.Capture(_io, cancellationToken);
+            if (FindCursor(current) is null)
+            {
+                _log("それでもカーソルが見つかりませんでした。");
+            }
+        }
+
         /// <summary>最初に 1 回、カーソルの本当の位置を調べる（設定から 3px 以上ずれていればそれを使う）。</summary>
         private void CalibrateCursor(Frame frame)
         {
@@ -1149,7 +1184,9 @@ namespace AutoGameApprication.Navigation
         public void ManualRefreshFrame(CancellationToken cancellationToken)
         {
             _manualFrame?.Dispose();
-            _manualFrame = Frame.Capture(_io, cancellationToken);
+            Frame fresh = Frame.Capture(_io, cancellationToken);
+            WakeCursor(ref fresh, cancellationToken);
+            _manualFrame = fresh;
         }
 
         /// <summary>覚えた道順で icon に着いた後、そこから手動の操作を続ける（座標と道順は icon のものを引き継ぐ）。</summary>
@@ -1288,6 +1325,7 @@ namespace AutoGameApprication.Navigation
             Frame current = Frame.Capture(_io, cancellationToken);
             try
             {
+                WakeCursor(ref current, cancellationToken);
                 CalibrateCursor(current);
                 var position = new Point2d(target.X, target.Y);
                 if (target is { GridX: not null, GridY: not null } && atlas is { GridPixelsX: not null, GridPixelsY: not null } && _labels is not null)
@@ -1434,7 +1472,9 @@ namespace AutoGameApprication.Navigation
 
             // マップを開き直したかもしれないので、画面を取り直す。
             _manualFrame?.Dispose();
-            _manualFrame = Frame.Capture(_io, cancellationToken);
+            Frame fresh = Frame.Capture(_io, cancellationToken);
+            WakeCursor(ref fresh, cancellationToken);
+            _manualFrame = fresh;
             CalibrateCursor(_manualFrame);
             ManualSteps.Clear();
             _manualHistory.Clear();
@@ -1797,6 +1837,7 @@ namespace AutoGameApprication.Navigation
             string? targetArea = destination.Area ?? reference.AreaAt(targetOnReference.X, targetOnReference.Y);
             Frame current = Frame.Capture(_io, cancellationToken);
             _atFinalZoom = false;
+            WakeCursor(ref current, cancellationToken);
             CalibrateCursor(current);
             double configuredScale = _options.ReferenceScale > 0 ? _options.ReferenceScale : 4.4;
             LearnedMotion? learnedMotion = _learning?.FindMotion(configuredScale);
