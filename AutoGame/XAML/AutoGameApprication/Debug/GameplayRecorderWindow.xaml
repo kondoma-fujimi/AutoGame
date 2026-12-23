@@ -1,0 +1,103 @@
+<Window x:Class="AutoGameApprication.GameplayRecorderWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="画面と操作の記録（AI学習用） [DEBUG]"
+        Width="560"
+        SizeToContent="Height"
+        MinWidth="480"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="CanResize"
+        Background="White">
+    <Window.Resources>
+        <Style TargetType="Button">
+            <Setter Property="Background" Value="White" />
+            <Setter Property="BorderBrush" Value="Black" />
+            <Setter Property="Padding" Value="10,3" />
+            <Setter Property="Margin" Value="0,0,6,0" />
+        </Style>
+        <Style TargetType="TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+    </Window.Resources>
+
+    <StackPanel Margin="10">
+        <TextBlock TextWrapping="Wrap"
+                   Foreground="Gray"
+                   Margin="0,0,0,8"
+                   Text="ゲーム画面とその時のコントローラー入力をセットで保存します。Manual操作でも自動操作でも記録されます。後でAIに操作を覚えさせるためのお手本データになります。" />
+
+        <!-- 作業ラベル -->
+        <Grid Margin="0,0,0,6">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="90" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="作業：" />
+            <ComboBox x:Name="LabelComboBox"
+                      Grid.Column="1"
+                      SelectionChanged="LabelComboBox_SelectionChanged"
+                      ToolTip="今やっている作業を選びます。記録中に切り替えると、それ以降の画像に新しい作業名が付きます。" />
+        </Grid>
+        <TextBlock x:Name="LabelDescriptionText"
+                   Margin="90,0,0,8"
+                   Foreground="Gray"
+                   TextWrapping="Wrap" />
+
+        <!-- 設定 -->
+        <Grid Margin="0,0,0,6">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="90" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="画像：" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                <ComboBox x:Name="SizeComboBox" Width="170" Margin="0,0,6,0"
+                          ToolTip="保存する画像の大きさ。学習には 640×360 で十分なことが多く、容量も小さくなります。" />
+                <ComboBox x:Name="FpsComboBox" Width="110"
+                          ToolTip="1秒に何枚保存するか。" />
+            </StackPanel>
+        </Grid>
+        <CheckBox x:Name="SkipNoControllerCheck"
+                  Margin="90,0,0,8"
+                  IsChecked="True"
+                  Content="コントローラー未接続の間は保存しない" />
+
+        <Grid Margin="0,0,0,8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="90" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="保存先：" />
+            <TextBlock x:Name="FolderText" Grid.Column="1" TextTrimming="CharacterEllipsis" />
+            <Button Grid.Column="2" Content="フォルダを開く" Margin="6,0,0,0" Click="OpenFolderButton_Click" />
+        </Grid>
+
+        <!-- 開始・停止 -->
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+            <Button x:Name="StartStopButton"
+                    Content="● 記録開始"
+                    FontWeight="Bold"
+                    MinWidth="120"
+                    Click="StartStopButton_Click" />
+            <TextBlock x:Name="StateText" Margin="8,0,0,0" />
+        </StackPanel>
+
+        <!-- 区切り -->
+        <Border BorderBrush="Black" BorderThickness="1" Padding="8" Margin="0,0,0,8">
+            <StackPanel>
+                <TextBlock TextWrapping="Wrap"
+                           Foreground="Gray"
+                           Margin="0,0,0,6"
+                           Text="1回分の作業が終わったら押します（例: 卵を受け取った、ポケモンを捕まえた）。成功・失敗も一緒に残すと、後で良いお手本だけを選んで学習できます。" />
+                <StackPanel Orientation="Horizontal">
+                    <Button x:Name="SuccessButton" Content="成功で区切る" Click="SuccessButton_Click" IsEnabled="False" />
+                    <Button x:Name="FailureButton" Content="失敗で区切る" Click="FailureButton_Click" IsEnabled="False" />
+                    <Button x:Name="SplitButton" Content="区切るだけ" Click="SplitButton_Click" IsEnabled="False" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <TextBlock x:Name="StatsText" Foreground="Gray" TextWrapping="Wrap" />
+    </StackPanel>
+</Window>

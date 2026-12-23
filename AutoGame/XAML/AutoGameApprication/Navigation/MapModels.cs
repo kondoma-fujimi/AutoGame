@@ -82,6 +82,39 @@ namespace AutoGameApprication.Navigation
         /// <summary>スティックを倒した後、マップの動きが止まるまで待つ時間。</summary>
         public int SettleMilliseconds { get; set; } = 250;
 
+        /// <summary>
+        /// true なら、スティックを離した後、決まった時間（SettleMilliseconds）ではなく画面の動きが止まるまで待ってから位置を測る。
+        /// 入力・映像の遅れやマップの滑り込みで、動いている途中の画面を測らないようにする。
+        /// </summary>
+        public bool WaitUntilStill { get; set; } = true;
+
+        /// <summary>続けて取った 2 枚の画面の違い（ぼかした明るさの平均差）がこれ未満なら「止まった」とみなす。</summary>
+        public double StillThreshold { get; set; } = 0.8;
+
+        /// <summary>画面が止まるのを待つ最長の時間。</summary>
+        public int StillMaxMilliseconds { get; set; } = 1500;
+
+        /// <summary>カーソルの見本（MapIcons/cursol.png）との一致度がこの値以上なら、そこにカーソルがあるとみなす。</summary>
+        public double CursorMatchThreshold { get; set; } = 0.6;
+
+        /// <summary>カーソルの輪の内側の半径（1280x720 基準）。ゲームではアイコンがこの中に入れば選べ、名前の札が出る。</summary>
+        public double CursorRingRadius { get; set; } = 24;
+
+        /// <summary>カーソルの周りこの画素数以内にそらをとぶアイコンが見えれば、それにカーソルを合わせる。</summary>
+        public double CursorSnapRadius { get; set; } = 70;
+
+        /// <summary>目的地の近くで、札（アイコンの上に出る名前の吹き出し）の名前を確かめるアイコンの数の上限。0 なら確かめない。</summary>
+        public int NameCheckCandidates { get; set; } = 5;
+
+        /// <summary>カーソルをアイコンに合わせてから、札が出るのを待つ時間。</summary>
+        public int PopupWaitMilliseconds { get; set; } = 350;
+
+        /// <summary>札を読む範囲（カーソルからの位置、1280x720 基準）。SV では札はカーソルの上 100px ほどに出る。</summary>
+        public int PopupOffsetX { get; set; } = -260;
+        public int PopupOffsetY { get; set; } = -140;
+        public int PopupWidth { get; set; } = 520;
+        public int PopupHeight { get; set; } = 90;
+
         /// <summary>1 つの候補アイコンへカーソルを合わせる動きを何回まで繰り返すか。</summary>
         public int MaxIterations { get; set; } = 60;
 
@@ -272,6 +305,29 @@ namespace AutoGameApprication.Navigation
 
         public List<MapIcon> Icons { get; set; } = new();
 
+        /// <summary>
+        /// マップを左上の端まで動かしたときの View（地図座標 = 画面座標 + View）。原点合わせに使う。
+        /// 古い地図には無い（null）。
+        /// </summary>
+        public double? CornerViewX { get; set; }
+        public double? CornerViewY { get; set; }
+
+        /// <summary>手動の地図作成で、通常の 1 回の移動（1 マス）で地図が動く量（px）。小数のマスを出すのに使う。</summary>
+        public double? GridPixelsX { get; set; }
+
+        public double? GridPixelsY { get; set; }
+
+        /// <summary>1 マスに倒す時間（ms）。地図作成で使った「通常」の時間。</summary>
+        public int GridStepMilliseconds { get; set; } = 50;
+
+        /// <summary>札の名前を読んだアイコンの数。</summary>
+        public int NamedCount => Icons.Count(icon => !string.IsNullOrWhiteSpace(icon.Name));
+
+        /// <summary>名前が name と同じ（札の読み違いを少し許す）アイコン。無ければ null。</summary>
+        public MapIcon? FindNamed(string name) =>
+            Icons.FirstOrDefault(icon => icon.Name is { Length: > 0 } iconName && MapReference.NormalizeLabel(iconName) == MapReference.NormalizeLabel(name))
+            ?? Icons.FirstOrDefault(icon => icon.Name is { Length: > 0 } iconName && MapReference.NamesMatch(iconName, name));
+
         /// <summary>地図を九等分したブロック番号（1〜9、左上が 1、右下が 9）。</summary>
         public int BlockOf(double x, double y)
         {
@@ -290,10 +346,20 @@ namespace AutoGameApprication.Navigation
             string.Join(" ", Enumerable.Range(1, 9).Select(block => $"{block}:{Icons.Count(icon => icon.Block == block)}"));
 
         public override string ToString() =>
-            $"アイコン {Icons.Count} 個, {Width}x{Height}, {CreatedAt:yyyy/MM/dd HH:mm}";
+            $"アイコン {Icons.Count} 個（名前あり {NamedCount} 個）, {Width}x{Height}, {CreatedAt:yyyy/MM/dd HH:mm}";
     }
 
     /// <summary>地図上のそらをとぶアイコン 1 つ。</summary>
+    /// <summary>スティックを 1 回倒す操作（倒す向き 0〜255、0x80 が中央。倒す時間 ms）。</summary>
+    public sealed class MapStep
+    {
+        public byte X { get; set; } = 0x80;
+        public byte Y { get; set; } = 0x80;
+        public int Milliseconds { get; set; }
+
+        public override string ToString() => $"({X},{Y})×{Milliseconds}ms";
+    }
+
     public sealed class MapIcon
     {
         public int Id { get; set; }
@@ -309,8 +375,23 @@ namespace AutoGameApprication.Navigation
         /// <summary>走査中に何回見えたか。</summary>
         public int Seen { get; set; }
 
+        /// <summary>カーソルを合わせたときの札（名前の吹き出し）の文字。読んでいなければ null。手で直してもよい。</summary>
+        public string? Name { get; set; }
+
+        /// <summary>
+        /// 左上の原点からこのアイコンまでの操作手順（覚えた道順）。そらをとぶでここへ着いたとき・手動で登録したときに覚え、
+        /// 次からは原点合わせの後にこの手順をそのまま流して向かう。無ければ null。
+        /// </summary>
+        public List<MapStep>? RouteFromOrigin { get; set; }
+
+        /// <summary>手動の地図作成での座標（左上 = 0, 0。通常の 1 回の移動 = 1 マス。細かい位置は小数）。</summary>
+        public double? GridX { get; set; }
+
+        public double? GridY { get; set; }
+
         public double DistanceTo(double x, double y) => Math.Sqrt((X - x) * (X - x) + (Y - y) * (Y - y));
 
-        public override string ToString() => $"#{Id} ({X:F0}, {Y:F0}) ブロック{Block} {Kind}";
+        public override string ToString() => $"#{Id} ({X:F0}, {Y:F0}) ブロック{Block} {Kind}{(string.IsNullOrWhiteSpace(Name) ? "" : $" 「{Name}」")}" +
+                                             (GridX is double gx && GridY is double gy ? $" マス ({gx:0.#}, {gy:0.#})" : "");
     }
 }

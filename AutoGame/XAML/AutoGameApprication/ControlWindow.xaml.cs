@@ -121,7 +121,8 @@ namespace AutoGameApprication
             {
                 Title = "プロジェクトを開く",
                 Filter = ProjectStore.OpenFileFilter,
-                CheckFileExists = true
+                CheckFileExists = true,
+                InitialDirectory = ProjectStore.DialogInitialDirectory
             };
 
             if (dialog.ShowDialog(this) != true)
@@ -180,7 +181,8 @@ namespace AutoGameApprication
                 DefaultExt = ProjectStore.FileExtension,
                 AddExtension = true,
                 FileName = $"{ProjectStore.MakeSafeFileName(GetProjectName())}{ProjectStore.FileExtension}",
-                OverwritePrompt = true
+                OverwritePrompt = true,
+                InitialDirectory = ProjectStore.DialogInitialDirectory
             };
 
             if (dialog.ShowDialog(this) == true)

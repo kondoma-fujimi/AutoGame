@@ -359,6 +359,40 @@ namespace AutoGameApprication.Navigation
         /// 画面で読んだ文字が、どのエリアの名前（または町の名前などの別名）か。分からなければ null。
         /// 文字認識の読み違いを 1 文字まで許す（4 文字以上の名前のみ）。
         /// </summary>
+        /// <summary>
+        /// 札で読んだ名前と目的地の名前が同じか。※・かっこ・空白の違い、どちらかがもう一方を含む（3 文字以上）、
+        /// 読み違い 1 文字（5 文字以上のとき）は同じとみなす。
+        /// </summary>
+        public static bool NamesMatch(string read, string name)
+        {
+            static string Clean(string text) => new(NormalizeLabel(text)
+                .Where(c => c is not ('※' or '(' or ')' or '（' or '）' or '「' or '」' or '[' or ']' or ' ' or '　' or '・'))
+                .ToArray());
+
+            string a = Clean(read);
+            string b = Clean(name);
+            if (a.Length < 2 || b.Length < 2)
+            {
+                return false;
+            }
+
+            // 「テーブルシティ：南」と「テーブルシティ：西」のように、コロンの後ろが違うものは別の地点。
+            int colonA = a.IndexOf(':');
+            int colonB = b.IndexOf(':');
+            if (colonA >= 0 && colonB >= 0 && a[(colonA + 1)..] != b[(colonB + 1)..])
+            {
+                return false;
+            }
+
+            if (a == b || (Math.Min(a.Length, b.Length) >= 3 && (a.Contains(b, StringComparison.Ordinal) || b.Contains(a, StringComparison.Ordinal))))
+            {
+                return true;
+            }
+
+            // 文字認識の読み違い: 5 文字以上なら 1 文字まで。
+            return Math.Min(a.Length, b.Length) >= 5 && Math.Abs(a.Length - b.Length) <= 1 && EditDistance(a, b) <= 1;
+        }
+
         public string? MatchLabel(string text)
         {
             string normalized = NormalizeLabel(text);

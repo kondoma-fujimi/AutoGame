@@ -106,6 +106,11 @@ internal sealed class MapSimulation : IMapController, IDisposable
     public Mat? PlayerIcon { get; set; }
     public Point2d? PlayerPosition { get; set; }
 
+    /// <summary>カーソルの絵（cursol.png を 1.3 倍）と、描く所の形。あれば丸の代わりに描き、全体図にも（色の弧なしで）描く。</summary>
+    public Mat? CursorIcon { get; set; }
+    public Mat? CursorMask { get; set; }
+    public Mat? CursorInnerMask { get; set; }
+
     /// <summary>今の縮尺の倍率（SetZoomLevels で縮尺を作ったときだけ意味がある）。</summary>
     public double CurrentScale => _levels is null ? 1 : _levels[_level].Scale;
 
@@ -244,6 +249,11 @@ internal sealed class MapSimulation : IMapController, IDisposable
                 Paste(frame, PlayerIcon, at);
             }
 
+            if (CursorIcon is not null && CursorInnerMask is not null)
+            {
+                PasteMasked(frame, CursorIcon, CursorInnerMask, new Point2d(MapLeft - worldX + CursorWorld.X, MapTop - worldY + CursorWorld.Y));
+            }
+
             using var overviewNoise = new Mat(frame.Size(), MatType.CV_8UC3);
             Cv2.Randn(overviewNoise, Scalar.All(0), Scalar.All(2));
             Cv2.Add(frame, overviewNoise, frame);
@@ -251,9 +261,16 @@ internal sealed class MapSimulation : IMapController, IDisposable
         }
 
         // カーソル。
-        Cv2.Circle(frame, new Point(_cursorX, _cursorY), 30, new Scalar(80, 60, 170), 6);
-        Cv2.Circle(frame, new Point(_cursorX - 9, _cursorY - 38), 7, new Scalar(230, 200, 60), 3);
-        Cv2.Circle(frame, new Point(_cursorX + 9, _cursorY - 38), 7, new Scalar(230, 200, 60), 3);
+        if (CursorIcon is not null && CursorMask is not null)
+        {
+            PasteMasked(frame, CursorIcon, CursorMask, new Point2d(_cursorX, _cursorY - 2));
+        }
+        else
+        {
+            Cv2.Circle(frame, new Point(_cursorX, _cursorY), 30, new Scalar(80, 60, 170), 6);
+            Cv2.Circle(frame, new Point(_cursorX - 9, _cursorY - 38), 7, new Scalar(230, 200, 60), 3);
+            Cv2.Circle(frame, new Point(_cursorX + 9, _cursorY - 38), 7, new Scalar(230, 200, 60), 3);
+        }
         int near = Icons.FindIndex(icon => MapVision.Distance(icon.Position, CursorWorld) <= 12);
         if (near >= 0)
         {
@@ -274,51 +291,121 @@ internal sealed class MapSimulation : IMapController, IDisposable
         return frame;
     }
 
-    // ---- IMapController ----
-
-    public void SetLeftStick(byte x, byte y)
+    private static void PasteMasked(Mat frame, Mat image, Mat mask, Point2d center)
     {
-        if (x != _stickX || y != _stickY)
-        {
-            _heldMilliseconds = 0;
-        }
-
-        _stickX = x;
-        _stickY = y;
-    }
-
-    public void Release()
-    {
-        _stickX = 0x80;
-        _stickY = 0x80;
-        _heldMilliseconds = 0;
-    }
-
-    public void Wait(int milliseconds, CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        VirtualMilliseconds += milliseconds;
-        double vx = (_stickX - 128) / 127.0;
-        double vy = (_stickY - 128) / 127.0;
-        if (vx == 0 && vy == 0)
+        var rect = new Rect((int)Math.Round(center.X - image.Width / 2.0), (int)Math.Round(center.Y - image.Height / 2.0), image.Width, image.Height);
+        Rect clipped = rect.Intersect(new Rect(0, 0, frame.Width, frame.Height));
+        if (clipped.Width <= 0 || clipped.Height <= 0)
         {
             return;
         }
 
+        var local = new Rect(clipped.X - rect.X, clipped.Y - rect.Y, clipped.Width, clipped.Height);
+        using var target = new Mat(frame, clipped);
+        using var source = new Mat(image, local);
+        using var sourceMask = new Mat(mask, local);
+        source.CopyTo(target, sourceMask);
+    }
+
+    // ---- IMapController ----
+
+    /// <summary>スティックを倒してからマップが動き始めるまでの遅れ（ms、コントローラー → ゲーム → キャプチャ）。</summary>
+    public int InputLagMilliseconds { get; set; }
+
+    /// <summary>スティックを離した後、マップが滑り続ける時間（ms、だんだん遅くなる）。</summary>
+    public int SlideMilliseconds { get; set; }
+
+    /// <summary>1 枚取るのにかかる時間（ms、キャプチャの 1 コマ）。</summary>
+    public int CaptureMilliseconds { get; set; }
+
+    // 入力の履歴（遅れを作るため）。
+    private readonly List<(long Time, byte X, byte Y)> _inputs = new() { (0, 0x80, 0x80) };
+    private byte _effectiveX = 0x80;
+    private byte _effectiveY = 0x80;
+    private Point2d _lastVelocity;
+    private double _slideElapsed = double.MaxValue;
+
+    public void SetLeftStick(byte x, byte y)
+    {
+        _stickX = x;
+        _stickY = y;
+        _inputs.Add((VirtualMilliseconds, x, y));
+    }
+
+    public void Release() => SetLeftStick(0x80, 0x80);
+
+    public long NowMilliseconds => VirtualMilliseconds;
+
+    public void Wait(int milliseconds, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        Advance(milliseconds);
+    }
+
+    private void Advance(int milliseconds)
+    {
         for (int t = 0; t < milliseconds; t += 5)
         {
-            // 倒し始めは少し遅く、だんだん速くなる。速さは毎回少しぶれる。
-            double ramp = Math.Min(1.0, 0.5 + _heldMilliseconds / 600.0);
-            double jitter = 1 + (_random.NextDouble() - 0.5) * 0.06;
-            double step = _speed * ramp * jitter * 5;
-            double x = Math.Clamp(CursorWorld.X + vx * step, 0, _world.Width - 1);
-            double y = Math.Clamp(CursorWorld.Y + vy * step, 0, _world.Height - 1);
+            VirtualMilliseconds += Math.Min(5, milliseconds - t);
+            // 遅れの分だけ前の入力が今効いている。
+            long effectiveTime = VirtualMilliseconds - InputLagMilliseconds;
+            (long _, byte ex, byte ey) = _inputs.LastOrDefault(input => input.Time <= effectiveTime, (0, _effectiveX, _effectiveY));
+            if (ex != _effectiveX || ey != _effectiveY)
+            {
+                _heldMilliseconds = 0;
+                _effectiveX = ex;
+                _effectiveY = ey;
+            }
+
+            double vx = (_effectiveX - 128) / 127.0;
+            double vy = (_effectiveY - 128) / 127.0;
+            Point2d velocity;
+            if (vx != 0 || vy != 0)
+            {
+                // 倒し始めは少し遅く、だんだん速くなる。速さは毎回少しぶれる。
+                double ramp = Math.Min(1.0, 0.5 + _heldMilliseconds / 600.0);
+                double jitter = 1 + (_random.NextDouble() - 0.5) * 0.06;
+                velocity = new Point2d(vx, vy) * (_speed * ramp * jitter);
+                _lastVelocity = velocity;
+                _slideElapsed = 0;
+                _heldMilliseconds += 5;
+            }
+            else if (_slideElapsed < SlideMilliseconds)
+            {
+                // 離した後も少し滑る。
+                velocity = _lastVelocity * (1 - _slideElapsed / SlideMilliseconds);
+                _slideElapsed += 5;
+            }
+            else
+            {
+                continue;
+            }
+
+            double x = Math.Clamp(CursorWorld.X + velocity.X * 5, 0, _world.Width - 1);
+            double y = Math.Clamp(CursorWorld.Y + velocity.Y * 5, 0, _world.Height - 1);
             CursorWorld = new Point2d(x, y);
-            _heldMilliseconds += 5;
+        }
+
+        if (_inputs.Count > 64)
+        {
+            _inputs.RemoveRange(0, _inputs.Count - 32);
         }
     }
 
-    public Mat CaptureFrame(CancellationToken cancellationToken) => Render();
+    private int _captures;
+
+    public Mat CaptureFrame(CancellationToken cancellationToken)
+    {
+        Advance(CaptureMilliseconds);
+        // 部分行列（frame[rect]）の後始末はファイナライザー頼みなので、ときどき GC を回して画素のメモリを返す。
+        if (++_captures % 64 == 0)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+        }
+
+        return Render();
+    }
 
     public void Press(SwitchButton button, int pressMilliseconds, int waitAfterMilliseconds, CancellationToken cancellationToken)
     {

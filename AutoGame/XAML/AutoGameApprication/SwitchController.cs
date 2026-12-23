@@ -41,6 +41,13 @@ namespace AutoGameApprication
         /// </summary>
         public event EventHandler<byte[]>? ManualReportSent;
 
+        /// <summary>
+        /// どの SwitchController からでも、コントローラーへレポートを送るたびに呼ばれる（Manual・自動操作の両方）。
+        /// 送ったスレッド（UI スレッドまたは自動操作のスレッド）でそのまま呼ばれるので、重い処理はしないこと。
+        /// 接続を閉じたときは Report が null で呼ばれる。AI 学習用の記録（Dataset/GameplayRecorder）に使う。
+        /// </summary>
+        public static event EventHandler<ControllerReportEventArgs>? AnyReportSent;
+
         /// <summary>自動操作中（Manual の入力を送っていない）かどうか。</summary>
         public bool IsAutomaticMode => _automaticMode;
 
@@ -131,6 +138,7 @@ namespace AutoGameApprication
                 }
 
                 _serialPort.Write(report, 0, report.Length);
+                RaiseAnyReportSent(report, _automaticMode);
                 if (_lastLoggedReport is null || !_lastLoggedReport.SequenceEqual(report))
                 {
                     AppLog.Write($"コントローラー信号 ({_portName}): {Convert.ToHexString(report)}");
@@ -208,9 +216,23 @@ namespace AutoGameApprication
             return (GetAsyncKeyState(virtualKey) & 0x8000) != 0;
         }
 
+        private void RaiseAnyReportSent(byte[]? report, bool automatic)
+        {
+            try
+            {
+                AnyReportSent?.Invoke(this, new ControllerReportEventArgs(report, automatic));
+            }
+            catch (Exception exception)
+            {
+                // 記録側の失敗でコントローラー操作を止めない
+                AppLog.Write($"入力記録エラー: {exception.Message}");
+            }
+        }
+
         public void Dispose()
         {
             _timer.Stop();
+            RaiseAnyReportSent(null, false);
             if (_serialPort.IsOpen)
             {
                 _serialPort.Close();
@@ -226,5 +248,21 @@ namespace AutoGameApprication
 
         [DllImport("user32.dll")]
         private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
+    }
+
+    /// <summary>SwitchController.AnyReportSent の内容。</summary>
+    public sealed class ControllerReportEventArgs : EventArgs
+    {
+        public ControllerReportEventArgs(byte[]? report, bool isAutomatic)
+        {
+            Report = report;
+            IsAutomatic = isAutomatic;
+        }
+
+        /// <summary>送った 8 バイトのレポート。接続を閉じたときは null。</summary>
+        public byte[]? Report { get; }
+
+        /// <summary>自動操作（AUTO・キャラクター移動・ステップ実行など）が送ったレポートなら true。</summary>
+        public bool IsAutomatic { get; }
     }
 }
