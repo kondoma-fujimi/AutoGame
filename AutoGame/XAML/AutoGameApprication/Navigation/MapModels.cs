@@ -30,6 +30,18 @@ namespace AutoGameApprication.Navigation
         /// </summary>
         public List<TimedButton> ZoomSequence { get; set; } = new();
 
+        /// <summary>
+        /// 実際に押す縮尺そろえ。設定が空なら、SV で左から 2 番目の縮尺になる「ZL*4, ZR」（全体図まで縮小してから 1 段拡大）。
+        /// </summary>
+        [JsonIgnore]
+        public List<TimedButton> EffectiveZoomSequence => ZoomSequence.Count > 0 ? ZoomSequence : DefaultZoomSequence();
+
+        /// <summary>SV の左から 2 番目の縮尺にする既定の並び（ZL*4, ZR）。</summary>
+        public static List<TimedButton> DefaultZoomSequence() =>
+            Enumerable.Repeat(SwitchButton.ZL, 4).Append(SwitchButton.ZR)
+                .Select(button => new TimedButton { Button = button, PressMilliseconds = 100, WaitAfterMilliseconds = 350 })
+                .ToList();
+
         /// <summary>マップのカーソル（選んでいる場所）の位置。SV はカーソルが画面中央に固定され、マップの方が動く想定。</summary>
         public int CursorX { get; set; } = 640;
         public int CursorY { get; set; } = 360;

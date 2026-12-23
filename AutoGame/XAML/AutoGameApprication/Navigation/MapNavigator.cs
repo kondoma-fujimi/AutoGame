@@ -1145,6 +1145,13 @@ namespace AutoGameApprication.Navigation
             return icon;
         }
 
+        /// <summary>マップを開き直したり縮尺を変えたりした後に、手動の操作で使う画面を取り直す（座標はそのまま）。</summary>
+        public void ManualRefreshFrame(CancellationToken cancellationToken)
+        {
+            _manualFrame?.Dispose();
+            _manualFrame = Frame.Capture(_io, cancellationToken);
+        }
+
         /// <summary>覚えた道順で icon に着いた後、そこから手動の操作を続ける（座標と道順は icon のものを引き継ぐ）。</summary>
         public void ManualContinueAt(MapIcon icon, CancellationToken cancellationToken)
         {
@@ -2451,7 +2458,7 @@ namespace AutoGameApprication.Navigation
             finally
             {
                 // 縮尺そろえ（例: ZL*4, ZR）の最後の ZR と同じ回数だけ拡大すれば、元の縮尺に戻る。
-                List<TimedButton> zoomBack = _options.ZoomSequence
+                List<TimedButton> zoomBack = _options.EffectiveZoomSequence
                     .AsEnumerable().Reverse().TakeWhile(button => button.Button == AutoGameApprication.Controller.SwitchButton.ZR).ToList();
                 foreach (TimedButton button in zoomBack.Count > 0 ? zoomBack : _options.ReferenceOverviewReturn)
                 {

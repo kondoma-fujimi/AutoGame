@@ -38,8 +38,10 @@
                    Text="マップを開いて左上の端に合わせたら「座標をリセット」で (0, 0) にします。矢印は 1 回押すと 1 回だけ動かし、画面が止まるのを待ってから座標を更新します（通常の上下左右 1 回 = 1 マス。斜め・長め・アイコンへの寄せは小数になります）。アイコンに吸い付いて動かないときは「長め」を選んでください。カーソルがアイコン（テラスタルなど）にロックされて動かなかったときは座標を変えません。海の上など動いた量を測れないときは倒した時間の分だけ数えます。「端から端まで自動で登録」で地図全体を回って登録できます。そらをとぶ・ポケセンのアイコンに合わせて「札を読む」→「この位置を登録」で、座標と (0, 0) からの道順が覚えられます。" />
 
         <WrapPanel Grid.Row="1" Margin="0,0,0,6">
+            <Button Content="縮尺をそろえる" Click="ZoomButton_Click"
+                    ToolTip="マップでなければ開いてから、縮尺そろえ（設定が無ければ ZL*4, ZR で左から 2 番目）を押します。座標リセット・自動登録・移動の前にも自動でそろえます" />
             <Button x:Name="ResetButton" Content="座標をリセット（ここを 0, 0 に）" Click="ResetButton_Click"
-                    ToolTip="今のカーソルの場所を (0, 0) にして、道順の記録を最初からにします" />
+                    ToolTip="縮尺をそろえてから、今のカーソルの場所を (0, 0) にして、道順の記録を最初からにします" />
             <RadioButton x:Name="NormalStepRadio" Content="通常" IsChecked="True" GroupName="StepLength" VerticalAlignment="Center" Margin="6,0,4,0" />
             <TextBox x:Name="StepMillisecondsTextBox" Text="50" Width="44" VerticalContentAlignment="Center" Margin="0,2,2,2"
                      ToolTip="通常の 1 回に倒す時間（ms）。この時間の上下左右 1 回が 1 マスです。1 フレームは約 17ms" />

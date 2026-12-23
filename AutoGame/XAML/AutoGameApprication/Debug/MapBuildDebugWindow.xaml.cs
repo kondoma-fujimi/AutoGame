@@ -117,7 +117,22 @@ namespace AutoGameApprication
         private void ResetButton_Click(object sender, RoutedEventArgs e)
         {
             MapAtlas atlas = EnsureAtlas();
-            Run(null, token => _navigator!.ManualReset(atlas, token));
+            Run(null, token =>
+            {
+                // 座標は縮尺ごとに違うので、リセットの前に縮尺をそろえる（マップでなければ開く）。
+                _runner!.EnsureMapOpen(token);
+                _navigator!.ManualRefreshFrame(token);
+                _navigator.ManualReset(atlas, token);
+            });
+        }
+
+        private void ZoomButton_Click(object sender, RoutedEventArgs e)
+        {
+            Run("マップの縮尺をそろえる", token =>
+            {
+                _runner!.EnsureMapOpen(token);
+                _navigator!.ManualRefreshFrame(token);
+            });
         }
 
         private void ArrowButton_Click(object sender, RoutedEventArgs e)
@@ -397,7 +412,11 @@ namespace AutoGameApprication
             // 画面の部品は別のスレッドから触れないので、先に値を取り出しておく。
             bool readEveryCell = ReadEveryCellCheckBox.IsChecked == true;
             MapAtlas atlas = EnsureAtlas();
-            Run("端から端まで自動で登録", token => _navigator!.ManualSurvey(
+            Run("端から端まで自動で登録", token =>
+            {
+                _runner!.EnsureMapOpen(token);
+                _navigator!.ManualRefreshFrame(token);
+                _navigator.ManualSurvey(
                 atlas,
                 width,
                 height,
@@ -410,7 +429,8 @@ namespace AutoGameApprication
                     RefreshPlaces();
                     UpdatePosition();
                 }),
-                token));
+                token);
+            });
         }
 
         private void UndoButton_Click(object sender, RoutedEventArgs e)
