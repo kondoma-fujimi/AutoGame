@@ -8,11 +8,12 @@
         MinHeight="500"
         WindowStartupLocation="CenterOwner"
         ResizeMode="CanResize"
-        Background="White">
+        Style="{DynamicResource DexWindowStyle}"
+        Tag="HATCH STEP">
+    <!-- 見た目は Themes/DexTheme.xaml（赤い図鑑風）に合わせる。テーマが無いときも動くよう、名前付きの見た目は DynamicResource で参照する -->
     <Window.Resources>
-        <Style TargetType="Button">
-            <Setter Property="Background" Value="White" />
-            <Setter Property="BorderBrush" Value="Black" />
+        <!-- 色と形はテーマのボタン。この画面では余白だけ変える -->
+        <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
             <Setter Property="Padding" Value="10,3" />
             <Setter Property="Margin" Value="0,0,6,0" />
         </Style>
@@ -40,14 +41,14 @@
                     <!-- 左：工程の一覧 -->
                     <DockPanel Grid.Column="0" Margin="0,0,6,0">
                         <TextBlock DockPanel.Dock="Top" Text="工程（上から順に実行）" FontWeight="Bold" Margin="0,0,0,4" />
-                        <ListBox x:Name="StepListBox" BorderBrush="Black" SelectionChanged="StepListBox_SelectionChanged" />
+                        <ListBox x:Name="StepListBox" SelectionChanged="StepListBox_SelectionChanged" />
                     </DockPanel>
 
                     <!-- 中央：選んだ工程の設定 -->
-                    <Border Grid.Column="1" BorderBrush="Black" BorderThickness="1" Padding="8" Margin="0,0,6,0">
+                    <Border Grid.Column="1" Style="{DynamicResource DexCardStyle}" Padding="8" Margin="0,0,6,0">
                         <DockPanel>
                             <TextBlock x:Name="StepTitleText" DockPanel.Dock="Top" FontWeight="Bold" FontSize="14" />
-                            <TextBlock x:Name="StepDescriptionText" DockPanel.Dock="Top" Margin="0,4,0,6" TextWrapping="Wrap" Foreground="#444444" />
+                            <TextBlock x:Name="StepDescriptionText" DockPanel.Dock="Top" Margin="0,4,0,6" TextWrapping="Wrap" Foreground="{DynamicResource DexInkSubBrush}" />
                             <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,6,0,0">
                                 <Button Content="プロジェクトに保存" Click="SaveStepSettingsButton_Click"
                                         ToolTip="この画面の設定と孵化メニューの内容をプロジェクトファイルに保存します" />
@@ -55,7 +56,7 @@
                                         ToolTip="ゲームのボックス名に合わせて、ボックス名の一覧を編集します（孵化メニューの「編集」と同じ一覧）" />
                                 <Button Content="画面から読み込む" Click="ReadBoxNamesButton_Click"
                                         ToolTip="今ゲームで表示しているボックスから R で 1 つずつ切りかえ、32 個のボックス名を文字認識で読んでその順で一覧にします。先に 1 番目にしたいボックスを表示しておいてください（最後に確認・修正できます。コントローラーの接続が必要です）" />
-                                <TextBlock x:Name="SettingsMessageText" VerticalAlignment="Center" Foreground="#C0392B" TextWrapping="Wrap" />
+                                <TextBlock x:Name="SettingsMessageText" VerticalAlignment="Center" Foreground="{DynamicResource DexErrorBrush}" TextWrapping="Wrap" />
                             </StackPanel>
                             <ScrollViewer VerticalScrollBarVisibility="Auto">
                                 <Grid x:Name="StepSettingsGrid">
@@ -69,7 +70,7 @@
                     </Border>
 
                     <!-- 右：判定と実行 -->
-                    <Border Grid.Column="2" BorderBrush="Black" BorderThickness="1" Padding="8">
+                    <Border Grid.Column="2" Style="{DynamicResource DexCardStyle}" Padding="8">
                         <DockPanel>
                             <StackPanel DockPanel.Dock="Top">
                                 <TextBlock Text="今の画面の判定" FontWeight="Bold" />
@@ -89,13 +90,13 @@
                                             ToolTip="選んだ工程から順に、完了か止まるまで続けます" />
                                     <Button x:Name="StopRunButton" Content="■ 停止" Margin="0,0,6,4" IsEnabled="False" Click="StopRunButton_Click" />
                                 </WrapPanel>
-                                <Border Background="#FFF7D6" BorderBrush="#CC9900" BorderThickness="1" Padding="6" Margin="0,4,0,0">
+                                <Border Style="{DynamicResource DexLcdStyle}" Margin="0,4,0,0">
                                     <StackPanel>
-                                        <TextBlock Text="次に送る操作" Foreground="Gray" />
+                                        <TextBlock Text="次に送る操作" Foreground="{DynamicResource DexInkSubBrush}" />
                                         <TextBlock x:Name="PendingOperationText" FontFamily="Consolas" TextWrapping="Wrap" Text="（なし）" />
                                         <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
                                             <Button x:Name="SendOperationButton" Content="送る" IsEnabled="False"
-                                                    Background="#2D6CDF" Foreground="White" BorderBrush="#1B4FAE"
+                                                    Style="{DynamicResource DexMainButtonStyle}" Margin="0,0,6,0"
                                                     Click="SendOperationButton_Click" />
                                             <Button x:Name="SkipOperationButton" Content="送らずに次へ" IsEnabled="False"
                                                     ToolTip="この操作は送らずに工程を続けます（会話送りなどを手で済ませたとき用）"
@@ -152,17 +153,17 @@
                     </WrapPanel>
 
                     <!-- 状態遷移 -->
-                    <Border Grid.Row="1" BorderBrush="Black" BorderThickness="1" Padding="8" Margin="0,0,0,6">
+                    <Border Grid.Row="1" Style="{DynamicResource DexCardStyle}" Padding="8" Margin="0,0,0,6">
                         <StackPanel>
                             <WrapPanel x:Name="FlowPanel" />
                             <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                                <TextBlock Text="開始位置：" VerticalAlignment="Center" Foreground="Gray" />
+                                <TextBlock Text="開始位置：" VerticalAlignment="Center" Foreground="{DynamicResource DexInkSubBrush}" />
                                 <ComboBox x:Name="StartStateComboBox" Width="180" Margin="0,0,6,0" />
                                 <Button Content="ここからやり直す" Click="ResetButton_Click" />
                                 <TextBlock x:Name="FaultText"
                                            Margin="12,0,0,0"
                                            VerticalAlignment="Center"
-                                           Foreground="#C0392B"
+                                           Foreground="{DynamicResource DexErrorBrush}"
                                            FontWeight="Bold"
                                            TextWrapping="Wrap" />
                             </StackPanel>
@@ -176,10 +177,10 @@
                         </Grid.ColumnDefinitions>
 
                         <!-- 左：今回の判定と上書き -->
-                        <Border Grid.Column="0" BorderBrush="Black" BorderThickness="1" Padding="8" Margin="0,0,6,0">
+                        <Border Grid.Column="0" Style="{DynamicResource DexCardStyle}" Padding="8" Margin="0,0,6,0">
                             <DockPanel>
                                 <TextBlock DockPanel.Dock="Top" Text="今回の判定（VisionResult）" FontWeight="Bold" />
-                                <GroupBox DockPanel.Dock="Bottom" Header="判定の上書き（まだ判定できない項目の代わり）" BorderBrush="Gray" Margin="0,6,0,0">
+                                <GroupBox DockPanel.Dock="Bottom" Header="判定の上書き（まだ判定できない項目の代わり）" Margin="0,6,0,0">
                                     <WrapPanel Margin="4">
                                         <CheckBox x:Name="OverrideEggPowerCheck" Content="孵化パワーあり" Margin="0,3,12,3" />
                                         <CheckBox x:Name="OverrideHatchedCheck" Content="孵化完了" Margin="0,3,12,3" />
@@ -195,16 +196,15 @@
                         </Border>
 
                         <!-- 右：次の操作 -->
-                        <Border Grid.Column="1" BorderBrush="Black" BorderThickness="1" Padding="8">
+                        <Border Grid.Column="1" Style="{DynamicResource DexCardStyle}" Padding="8">
                             <DockPanel>
                                 <TextBlock DockPanel.Dock="Top" Text="次に送る操作" FontWeight="Bold" />
                                 <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
                                     <Button x:Name="LoopButton" Content="▶ 判定を開始" Click="LoopButton_Click" />
                                     <Button x:Name="StepButton"
                                             Content="▶ 1ステップ実行"
-                                            Background="#2D6CDF"
-                                            Foreground="White"
-                                            BorderBrush="#1B4FAE"
+                                            Style="{DynamicResource DexMainButtonStyle}"
+                                            Margin="0,0,6,0"
                                             IsEnabled="False"
                                             Click="StepButton_Click" />
                                     <Button x:Name="SkipButton"
@@ -214,11 +214,11 @@
                                             Click="SkipButton_Click" />
                                 </StackPanel>
                                 <StackPanel>
-                                    <Border Background="#FFF7D6" BorderBrush="#CC9900" BorderThickness="1" Padding="6" Margin="0,6,0,0">
+                                    <Border Style="{DynamicResource DexLcdStyle}" Margin="0,6,0,0">
                                         <TextBlock x:Name="NextCommandText" FontFamily="Consolas" TextWrapping="Wrap" Text="（なし）" />
                                     </Border>
                                     <TextBlock x:Name="NextTransitionText" Margin="0,6,0,0" TextWrapping="Wrap" />
-                                    <TextBlock x:Name="ControllerText" Margin="0,6,0,0" Foreground="Gray" TextWrapping="Wrap" />
+                                    <TextBlock x:Name="ControllerText" Margin="0,6,0,0" Foreground="{DynamicResource DexInkSubBrush}" TextWrapping="Wrap" />
                                 </StackPanel>
                             </DockPanel>
                         </Border>
@@ -230,7 +230,7 @@
         <ListBox x:Name="DebugLogList"
                  Grid.Row="1"
                  Margin="0,8,0,0"
-                 BorderBrush="Black"
+                 Style="{DynamicResource DexLogListBoxStyle}"
                  FontFamily="Consolas"
                  FontSize="12"
                  ScrollViewer.HorizontalScrollBarVisibility="Auto" />
