@@ -107,6 +107,8 @@
                     <Button Content="選んだ地点へ移動（左上からの道順）" Click="GoButton_Click"
                             ToolTip="一覧で選んだ地点へ、覚えた道順（無ければ座標）でカーソルを合わせます。決定はしません" />
                     <Button Content="選んだ地点の名前を外す" Click="RemoveButton_Click" />
+                    <Button Content="▶ 一覧の全地点へ順に移動（テスト）" Margin="0,2,6,2" Click="TestAllButton_Click"
+                            ToolTip="下の一覧に今並んでいる順番で、座標のある地点すべてへ現在地から移動して、合ったかどうかを md ファイルにまとめます（決定はしません）" />
                 </WrapPanel>
             </StackPanel>
         </Grid>
@@ -125,6 +127,12 @@
                 <Button Content="座標を入れて追加" Click="AddPlaceButton_Click" ToolTip="名前と座標（マス、小数可）を手で入れて地点を足します" />
                 <Button Content="選んだ地点を今の座標にする" Click="SetToCurrentButton_Click" ToolTip="一覧で選んだ地点の座標を、今のカーソルの座標に直します" />
                 <Button Content="選んだ地点を消す" Click="DeletePlaceButton_Click" />
+                <TextBlock Text="並び順" VerticalAlignment="Center" Margin="12,0,4,0" />
+                <ComboBox x:Name="SortComboBox" Width="110" Margin="0,2,6,2" SelectedIndex="0" SelectionChanged="SortComboBox_SelectionChanged">
+                    <ComboBoxItem Content="名前" />
+                    <ComboBoxItem Content="X 座標（→ Y）" />
+                    <ComboBoxItem Content="Y 座標（→ X）" />
+                </ComboBox>
             </WrapPanel>
             <!-- 一覧は白い面（テーマのカード）の上に置く -->
             <Border Style="{DynamicResource DexCardStyle}" Padding="2">

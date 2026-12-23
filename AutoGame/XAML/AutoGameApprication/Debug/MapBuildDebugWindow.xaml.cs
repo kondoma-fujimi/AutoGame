@@ -558,10 +558,16 @@ namespace AutoGameApprication
             // 書き換え中の行があると一覧を入れ替えられないので、先に確定する。
             PlaceList.CommitEdit(DataGridEditingUnit.Row, true);
             object? selected = PlaceList.SelectedItem;
-            PlaceList.ItemsSource = Settings.Atlas?.Icons
-                .Where(icon => !string.IsNullOrWhiteSpace(icon.Name) || icon.GridX is not null)
-                .OrderBy(icon => icon.Name, StringComparer.Ordinal)
-                .ToList();
+            IEnumerable<MapIcon> places = Settings.Atlas?.Icons
+                .Where(icon => !string.IsNullOrWhiteSpace(icon.Name) || icon.GridX is not null) ?? Enumerable.Empty<MapIcon>();
+            // 座標の無い地点は X・Y の並びでは最後にする。
+            places = (SortComboBox?.SelectedIndex ?? 0) switch
+            {
+                1 => places.OrderBy(icon => icon.GridX ?? double.MaxValue).ThenBy(icon => icon.GridY ?? double.MaxValue).ThenBy(icon => icon.Name, StringComparer.Ordinal),
+                2 => places.OrderBy(icon => icon.GridY ?? double.MaxValue).ThenBy(icon => icon.GridX ?? double.MaxValue).ThenBy(icon => icon.Name, StringComparer.Ordinal),
+                _ => places.OrderBy(icon => icon.Name, StringComparer.Ordinal),
+            };
+            PlaceList.ItemsSource = places.ToList();
             PlaceList.SelectedItem = selected;
         }
 
@@ -578,6 +584,122 @@ namespace AutoGameApprication
             {
                 AddLog($"画面判定テンプレートを読み込めませんでした（{error}）。画面の確認をせずに動きます。");
             }
+        }
+
+        private void SortComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (IsLoaded)
+            {
+                RefreshPlaces();
+            }
+        }
+
+        /// <summary>
+        /// 一覧に今並んでいる順番で、座標のある地点すべてへ現在地から移動して、合ったかを md ファイルにまとめる。
+        /// </summary>
+        private void TestAllButton_Click(object sender, RoutedEventArgs e)
+        {
+            PlaceList.CommitEdit(DataGridEditingUnit.Row, true);
+            // 見出しで並べ替えていてもその順番になるよう、表示の並び（Items）から取る。
+            List<(string Name, double X, double Y)> targets = PlaceList.Items.OfType<MapIcon>()
+                .Where(icon => !string.IsNullOrWhiteSpace(icon.Name) && icon.GridX is not null && icon.GridY is not null)
+                .Select(icon => (icon.Name!, icon.GridX!.Value, icon.GridY!.Value))
+                .ToList();
+            if (targets.Count == 0)
+            {
+                AddLog("座標のある地点が一覧にありません。");
+                return;
+            }
+
+            MapAtlas atlas = EnsureAtlas();
+            string source = _mapFilePath is not null ? Path.GetFileName(_mapFilePath) : "今のプロジェクト";
+            Run($"一覧の全地点（{targets.Count} か所）へ順に移動", token =>
+            {
+                DateTime started = DateTime.Now;
+                var results = new List<(int No, string Name, double X, double Y, string Result, string? Label, double Seconds, string? Note)>();
+                string WriteReport(bool finished)
+                {
+                    return WriteMoveTestReport(source, started, targets.Count, results, finished);
+                }
+
+                try
+                {
+                    _runner!.EnsureMapOpen(token);
+                    for (int i = 0; i < targets.Count; i++)
+                    {
+                        token.ThrowIfCancellationRequested();
+                        (string name, double x, double y) = targets[i];
+                        Dispatcher.BeginInvoke(() => AddLog($"[{i + 1}/{targets.Count}] 「{name}」({x:0.#}, {y:0.#}) へ移動します。"));
+                        var watch = System.Diagnostics.Stopwatch.StartNew();
+                        string result;
+                        string? note = null;
+                        try
+                        {
+                            result = _navigator!.AlignFromHere(atlas, name, token) ? "OK" : "NG";
+                        }
+                        catch (OperationCanceledException)
+                        {
+                            throw;
+                        }
+                        catch (Exception error)
+                        {
+                            result = "エラー";
+                            note = error.Message;
+                        }
+
+                        results.Add((i + 1, name, x, y, result, _navigator!.LastAlignName, watch.Elapsed.TotalSeconds, note));
+                    }
+                }
+                finally
+                {
+                    string path = WriteReport(results.Count == targets.Count);
+                    int ok = results.Count(r => r.Result == "OK");
+                    Dispatcher.BeginInvoke(() => AddLog($"結果: {ok} / {results.Count} か所で合いました（全 {targets.Count} か所）。{path} に書き出しました。"));
+                }
+            });
+        }
+
+        private static string WriteMoveTestReport(
+            string source,
+            DateTime started,
+            int total,
+            IReadOnlyList<(int No, string Name, double X, double Y, string Result, string? Label, double Seconds, string? Note)> results,
+            bool finished)
+        {
+            string directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "AutoGame", "Reports");
+            Directory.CreateDirectory(directory);
+            string path = Path.Combine(directory, $"map_move_test_{started:yyyyMMdd_HHmmss}.md");
+            static string Cell(string? text) => (text ?? "").Replace("|", "\\|").Replace("\r", " ").Replace("\n", " ");
+            int ok = results.Count(r => r.Result == "OK");
+            var builder = new System.Text.StringBuilder();
+            builder.AppendLine("# 地図の全地点への移動テスト");
+            builder.AppendLine();
+            builder.AppendLine($"- 地図: {source}");
+            builder.AppendLine($"- 開始: {started:yyyy-MM-dd HH:mm:ss}");
+            builder.AppendLine($"- 終了: {DateTime.Now:yyyy-MM-dd HH:mm:ss}{(finished ? "" : "（途中で止まりました）")}");
+            builder.AppendLine($"- 結果: {ok} / {results.Count} か所で合いました（全 {total} か所）");
+            builder.AppendLine();
+            builder.AppendLine("| # | 地点 | X | Y | 結果 | 最後に読んだ札 | 秒 | メモ |");
+            builder.AppendLine("|---:|---|---:|---:|---|---|---:|---|");
+            foreach (var r in results)
+            {
+                builder.AppendLine($"| {r.No} | {Cell(r.Name)} | {r.X:0.#} | {r.Y:0.#} | {r.Result} | {Cell(r.Label)} | {r.Seconds:0.0} | {Cell(r.Note)} |");
+            }
+
+            List<string> failed = results.Where(r => r.Result != "OK").Select(r => r.Name).ToList();
+            if (failed.Count > 0)
+            {
+                builder.AppendLine();
+                builder.AppendLine("## 合わなかった地点");
+                builder.AppendLine();
+                foreach (string name in failed)
+                {
+                    builder.AppendLine($"- {name}");
+                }
+            }
+
+            File.WriteAllText(path, builder.ToString(), new System.Text.UTF8Encoding(false));
+            return path;
         }
 
         private void AddLog(string message)

@@ -720,6 +720,9 @@ namespace AutoGameApprication.Navigation
         /// <summary>手動の地図作成での座標（座標リセットした所 = 0, 0。通常の 1 回の移動 = 1 マス）。</summary>
         public Point2d ManualGrid { get; private set; }
 
+        /// <summary>AlignFromHere で最後に読んだ札の名前（読めなければ null）。</summary>
+        public string? LastAlignName { get; private set; }
+
         /// <summary>手動の操作の履歴（取り消し用）: 足した道順の数、座標の変化、地図の画素の変化。</summary>
         private readonly Stack<(int Steps, Point2d Grid, Point2d View)> _manualHistory = new();
 
@@ -1461,6 +1464,7 @@ namespace AutoGameApprication.Navigation
         /// </summary>
         public bool AlignFromHere(MapAtlas atlas, string destinationName, CancellationToken cancellationToken)
         {
+            LastAlignName = null;
             RequireIcons();
             MapIcon target = atlas.FindNamed(destinationName)
                 ?? throw new NavigationException($"地図に「{destinationName}」という名前の地点がありません。");
@@ -1518,6 +1522,7 @@ namespace AutoGameApprication.Navigation
             string? name = ReadNameNearHere(atlas, unit, longMilliseconds, cancellationToken);
             for (int attempt = 0; attempt < 4; attempt++)
             {
+                LastAlignName = name;
                 if (name is null)
                 {
                     return false;
@@ -1549,6 +1554,7 @@ namespace AutoGameApprication.Navigation
                 _manualFrame = current;
             }
 
+            LastAlignName = name;
             return false;
         }
 
