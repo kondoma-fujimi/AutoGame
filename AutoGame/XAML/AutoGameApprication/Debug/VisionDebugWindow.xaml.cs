@@ -88,7 +88,8 @@ namespace AutoGameApprication
             _fileImage?.Dispose();
             _fileImage = image;
             FilePathText.Text = dialog.FileName;
-            FilePathText.Foreground = Brushes.Black;
+            // 黒い画面の上なので、テーマの明るい文字色（Themes/DexTheme.xaml）にする
+            FilePathText.Foreground = (Brush)FindResource("DexScreenTextBrush");
             FileRadio.IsChecked = true;
             RunAnalysis();
         }

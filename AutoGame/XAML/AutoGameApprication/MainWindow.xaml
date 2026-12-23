@@ -5,7 +5,9 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:AutoGameApprication"
         mc:Ignorable="d"
-        Title="AutoGame - Game Screen" SizeToContent="WidthAndHeight">
+        Title="AutoGame - Game Screen" SizeToContent="WidthAndHeight"
+        Style="{StaticResource DexWindowStyle}" Tag="GAME SCREEN">
+    <!-- 映像は 1200x560 のまま。SizeToContent なので、赤い額縁の分だけウィンドウのほうが大きくなる -->
     <Grid Background="Black">
         <Image x:Name="GameScreen"
                Width="1200"

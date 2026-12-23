@@ -2,13 +2,14 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="AutoGame - プロジェクト選択"
-        Width="560"
-        Height="380"
-        MinWidth="460"
-        MinHeight="320"
+        Width="590"
+        Height="435"
+        MinWidth="490"
+        MinHeight="375"
         WindowStartupLocation="CenterScreen"
-        Background="White">
-    <Grid Margin="24">
+        Style="{StaticResource DexWindowStyle}"
+        Tag="PROJECT SELECT">
+    <Grid Margin="12">
         <Grid.RowDefinitions>
             <RowDefinition Height="38" />
             <RowDefinition Height="*" />
@@ -18,9 +19,6 @@
         <Button Grid.Row="0"
                 Content="新規プロジェクト作成"
                 Click="NewProjectButton_Click"
-                Background="#F2F2F2"
-                BorderBrush="#888888"
-                BorderThickness="1"
                 FontSize="14" />
 
         <Grid Grid.Row="1" Margin="0,10">
@@ -31,8 +29,6 @@
 
             <ListBox x:Name="ProjectListBox"
                      Grid.Column="0"
-                     BorderBrush="#888888"
-                     BorderThickness="1"
                      HorizontalContentAlignment="Stretch"
                      SelectionChanged="ProjectListBox_SelectionChanged"
                      MouseDoubleClick="ProjectListBox_MouseDoubleClick">
@@ -41,14 +37,14 @@
                         <StackPanel Margin="2,3" ToolTip="{Binding FilePath}">
                             <DockPanel>
                                 <TextBlock DockPanel.Dock="Right"
-                                           Foreground="#777777"
+                                           Opacity="0.7"
                                            Text="{Binding LastOpenedText}" />
                                 <TextBlock FontSize="14"
                                            FontWeight="SemiBold"
                                            TextTrimming="CharacterEllipsis"
                                            Text="{Binding ProjectName}" />
                             </DockPanel>
-                            <TextBlock Foreground="#555555"
+                            <TextBlock Opacity="0.7"
                                        TextTrimming="CharacterEllipsis"
                                        Text="{Binding GameTitle}" />
                         </StackPanel>
@@ -62,7 +58,7 @@
                        HorizontalAlignment="Center"
                        VerticalAlignment="Center"
                        TextAlignment="Center"
-                       Foreground="#555555"
+                       Foreground="{StaticResource DexInkSubBrush}"
                        TextWrapping="Wrap"
                        IsHitTestVisible="False" />
 
@@ -72,17 +68,11 @@
                         Height="32"
                         IsEnabled="False"
                         Click="RemoveButton_Click"
-                        Background="#F2F2F2"
-                        BorderBrush="#888888"
-                        BorderThickness="1"
                         ToolTip="一覧から外します（プロジェクトファイルは削除しません）" />
                 <Button Content="参照..."
                         Height="32"
                         Margin="0,6,0,0"
                         Click="BrowseButton_Click"
-                        Background="#F2F2F2"
-                        BorderBrush="#888888"
-                        BorderThickness="1"
                         ToolTip="一覧にないプロジェクトファイル（*.auto_gprjct）を開きます" />
             </StackPanel>
         </Grid>
@@ -92,9 +82,7 @@
                 Content="プロジェクトを開く"
                 IsEnabled="False"
                 Click="OpenButton_Click"
-                Background="#F2F2F2"
-                BorderBrush="#888888"
-                BorderThickness="1"
+                Style="{StaticResource DexMainButtonStyle}"
                 FontSize="14" />
     </Grid>
 </Window>

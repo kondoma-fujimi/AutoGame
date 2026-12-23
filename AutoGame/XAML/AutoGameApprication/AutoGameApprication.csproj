@@ -30,6 +30,12 @@
     <Resource Include="Icon\ドットimage\**\*.png;Icon\ドットimage\**\*.gif" />
   </ItemGroup>
 
+  <!-- ドット文字のフォント（DotGothic16、SIL Open Font License 1.1、ライセンス文は Fonts\DotGothic16-OFL.txt）。exe に埋め込む。 -->
+  <ItemGroup>
+    <None Remove="Fonts\*.ttf" />
+    <Resource Include="Fonts\*.ttf" />
+  </ItemGroup>
+
   <!-- Debug フォルダー（ログ画面・AI解析デバッグ・孵化ステップ実行）は Debug ビルドのときだけ含める。
        リリースビルドの exe にはこれらの画面が入らない。ログのファイル保存（ファイル → ログを保存）はリリースでも使える。 -->
   <ItemGroup Condition="'$(Configuration)' != 'Debug'">
