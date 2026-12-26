@@ -689,6 +689,7 @@ namespace AutoGameApprication
                         try
                         {
                             result = _navigator!.AlignFromHere(atlas, name, token) ? "OK" : "NG";
+                            note = _navigator.LastAlignFailure;
                         }
                         catch (OperationCanceledException)
                         {
@@ -735,22 +736,30 @@ namespace AutoGameApprication
             builder.AppendLine();
             builder.AppendLine("終わった座標は、最後に読んだ札の地点の座標から数えた見込みです（NG のとき、地点の座標を直す手がかりにしてください）。");
             builder.AppendLine();
-            builder.AppendLine("| # | 地点 | X | Y | 結果 | 最後に読んだ札 | 終わった座標 | 秒 | メモ |");
+            builder.AppendLine("| # | 地点 | X | Y | 結果 | 最後に読んだ札 | 終わった座標 | 秒 | 原因 |");
             builder.AppendLine("|---:|---|---:|---:|---|---|---|---:|---|");
             foreach (var r in results)
             {
                 builder.AppendLine($"| {r.No} | {Cell(r.Name)} | {r.X:0.#} | {r.Y:0.#} | {r.Result} | {Cell(r.Label)} | {Cell(r.End)} | {r.Seconds:0.0} | {Cell(r.Note)} |");
             }
 
-            List<string> failed = results.Where(r => r.Result != "OK").Select(r => r.Name).ToList();
+            var failed = results.Where(r => r.Result != "OK").ToList();
             if (failed.Count > 0)
             {
                 builder.AppendLine();
-                builder.AppendLine("## 合わなかった地点");
+                builder.AppendLine("## 合わなかった地点と原因");
                 builder.AppendLine();
-                foreach (string name in failed)
+                foreach (var r in failed)
                 {
-                    builder.AppendLine($"- {name}");
+                    builder.AppendLine($"- {r.Name}（{r.X:0.#}, {r.Y:0.#}）: {r.Note ?? "原因不明"}");
+                }
+
+                builder.AppendLine();
+                builder.AppendLine("## 原因ごとの数");
+                builder.AppendLine();
+                foreach (var group in failed.GroupBy(r => r.Note ?? "原因不明").OrderByDescending(g => g.Count()))
+                {
+                    builder.AppendLine($"- {group.Key}: {group.Count()} か所");
                 }
             }
 

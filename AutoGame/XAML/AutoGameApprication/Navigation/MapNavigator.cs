@@ -746,6 +746,9 @@ namespace AutoGameApprication.Navigation
             return names;
         }
 
+        /// <summary>AlignFromHere で合わなかったときの原因（合ったら null）。</summary>
+        public string? LastAlignFailure { get; private set; }
+
         /// <summary>AlignFromHere で最後に読んだ札の名前（読めなければ null）。</summary>
         public string? LastAlignName { get; private set; }
 
@@ -1575,6 +1578,7 @@ namespace AutoGameApprication.Navigation
         {
             _namesAtlas = atlas;
             LastAlignName = null;
+            LastAlignFailure = null;
             RequireIcons();
             MapIcon target = atlas.FindNamed(destinationName)
                 ?? throw new NavigationException($"地図に「{destinationName}」という名前の地点がありません。");
@@ -1630,42 +1634,118 @@ namespace AutoGameApprication.Navigation
             int longMilliseconds = unit * 2;
             var targetGrid = new Point2d(target.GridX!.Value, target.GridY!.Value);
             string? name = ReadNameNearHere(atlas, unit, longMilliseconds, cancellationToken);
+            if (name is null)
+            {
+                LastAlignFailure = "動く前に、近くのマークの札を読めず、今の座標が分からなかった";
+                return false;
+            }
+
+            string? wrongPlace = null;
+            bool stuck = false;
             for (int attempt = 0; attempt < 4; attempt++)
             {
                 LastAlignName = name;
                 if (name is null)
                 {
+                    LastAlignFailure = stuck
+                        ? "ロックから抜け出せず、目的地まで動かせなかった（その後、札も読めなかった）"
+                        : "目的地の座標とその周り（±1 マス）で、そらをとぶの札が出なかった（座標のずれ・マークを見つけられない）";
                     return false;
                 }
 
                 if (MapReference.NamesMatch(name, destinationName))
                 {
                     _log($"札は「{name}」です。目的地に合いました。");
+                    LastAlignFailure = null;
                     return true;
                 }
 
                 if (atlas.FindNamed(name) is not { GridX: double kx, GridY: double ky })
                 {
                     _log($"札は「{name}」でしたが、地図データに座標がありません。");
+                    LastAlignFailure = $"札「{name}」の地点が地図に無いので、今の座標が分からなかった";
                     return false;
+                }
+
+                if (attempt > 0)
+                {
+                    wrongPlace = name;
                 }
 
                 ManualGrid = new Point2d(kx, ky);
                 ManualOriginKnown = true;
                 _log($"札は「{name}」なので、今は座標 ({kx:0.#}, {ky:0.#}) です。「{destinationName}」の ({targetGrid.X:0.#}, {targetGrid.Y:0.#}) へ 1 マスずつ動かします。");
-                if (!ManualGoToGrid(atlas, targetGrid, unit, longMilliseconds, cancellationToken))
+                stuck = !ManualGoToGrid(atlas, targetGrid, unit, longMilliseconds, cancellationToken);
+                if (stuck)
                 {
                     _log("ロックから抜け出せず、目的地まで動かせませんでした。");
                 }
 
-                Frame current = _manualFrame ?? Frame.Capture(_io, cancellationToken);
-                SnapToNearbyIcon(ref current, null, cancellationToken);
-                name = ReadPopup(ref current, cancellationToken);
-                _manualFrame = current;
+                name = ReadKnownNameAround(atlas, targetGrid, destinationName, unit, longMilliseconds, cancellationToken);
             }
 
             LastAlignName = name;
+            LastAlignFailure = wrongPlace is not null
+                ? $"目的地の座標に何度行っても、別の地点「{wrongPlace}」の札が出た（目的地か「{wrongPlace}」の座標がずれている見込み）"
+                : "4 回向かい直しても合わなかった";
             return false;
+        }
+
+        /// <summary>
+        /// 目的地の座標に着いた後、マークに寄せて札を読む。知っている名前が読めなければ、周り 1 マス（目的地に近い順に 8 か所）を
+        /// 1 か所ずつ動いて寄せて読む。目的地の札が読めたらすぐ返す。知っている名前が 1 つも読めなければ null。
+        /// </summary>
+        private string? ReadKnownNameAround(MapAtlas atlas, Point2d targetGrid, string destinationName, int unit, int longMilliseconds, CancellationToken cancellationToken)
+        {
+            string? ReadHere()
+            {
+                Frame current = _manualFrame ?? Frame.Capture(_io, cancellationToken);
+                SnapToNearbyIcon(ref current, null, cancellationToken);
+                string? read = ReadPopup(ref current, cancellationToken);
+                _manualFrame = current;
+                if (read is not null && !_lastPopupKnown)
+                {
+                    // 地名（エリア名など）を読んだだけ。そらをとぶの札ではない。
+                    _log($"「{read}」はそらをとぶの札ではなさそうです。");
+                    return null;
+                }
+
+                return read;
+            }
+
+            string? name = ReadHere();
+            if (name is not null)
+            {
+                return name;
+            }
+
+            _log("目的地の座標で札が出ないので、周り 1 マスを探します。");
+            string? other = null;
+            var offsets = new (int X, int Y)[] { (1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, 1), (1, -1), (-1, -1) };
+            foreach ((int ox, int oy) in offsets)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!ManualGoToGrid(atlas, targetGrid + new Point2d(ox, oy), unit, longMilliseconds, cancellationToken))
+                {
+                    continue;
+                }
+
+                name = ReadHere();
+                if (name is null)
+                {
+                    continue;
+                }
+
+                if (MapReference.NamesMatch(name, destinationName))
+                {
+                    _log($"目的地の座標から ({ox}, {oy}) マスずれた所で札「{name}」が出ました（地図の座標が少しずれています）。");
+                    return name;
+                }
+
+                other ??= name;
+            }
+
+            return other;
         }
 
         /// <summary>カーソルの近くのマークに寄せて札を読む。近くに無ければ、画面に見える一番近いマークへ 1 マスずつ動いてから読む。</summary>

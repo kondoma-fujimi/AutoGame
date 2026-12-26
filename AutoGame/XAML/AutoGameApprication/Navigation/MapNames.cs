@@ -83,6 +83,13 @@ namespace AutoGameApprication.Navigation
                 return int.MaxValue;
             }
 
+            // 「北3番エリア」と「南3番エリア」のように方角の字が違うものも別の地点。
+            static string Directions(string key) => new(key.Where(c => c is '東' or '西' or '南' or '北' or '中').ToArray());
+            if (Directions(a) != Directions(b))
+            {
+                return int.MaxValue;
+            }
+
             int colonA = a.IndexOf(':');
             int colonB = b.IndexOf(':');
             if (colonA >= 0 && colonB >= 0)
