@@ -901,7 +901,7 @@ namespace AutoGameApprication.Navigation
         /// 1 マス動かす。カーソルが吸い付くアイコンに当たっていれば、はじめから長め（longMilliseconds）で抜け出す。
         /// それでも動かなければ、倍・4 倍の時間で試す。どれでも動かなければ false。
         /// </summary>
-        private bool ManualMoveEscaping(MapAtlas atlas, int dx, int dy, int unitMilliseconds, int longMilliseconds, CancellationToken cancellationToken)
+        private bool ManualMoveEscaping(MapAtlas atlas, int dx, int dy, int unitMilliseconds, int longMilliseconds, CancellationToken cancellationToken, Point2d? target = null)
         {
             _manualFrame ??= Frame.Capture(_io, cancellationToken);
             bool locked = LockIconUnderCursor(_manualFrame);
@@ -910,33 +910,113 @@ namespace AutoGameApprication.Navigation
                 return ManualMove(atlas, dx, dy, unitMilliseconds, unitMilliseconds, false, cancellationToken);
             }
 
-            _log("カーソルがアイコンに当たっているので、長めに倒して抜け出します。");
+            // 目的地があれば、目的地に近づく向きで抜ける（逆に抜けると戻ってきて同じアイコンに吸い付き、ループする）。
+            List<(int X, int Y)> directions = target is Point2d goal ? EscapeDirections(goal, dx, dy) : new() { (dx, dy) };
+            _log($"カーソルがアイコンに当たっているので、長めに倒して抜け出します（向き {string.Join(" → ", directions.Select(DirectionName))}）。");
             foreach (int milliseconds in new[] { longMilliseconds, longMilliseconds * 2, longMilliseconds * 4 })
             {
-                if (ManualMove(atlas, dx, dy, milliseconds, unitMilliseconds, true, cancellationToken))
+                foreach ((int x, int y) in directions)
                 {
-                    return true;
+                    if (ManualMove(atlas, x, y, milliseconds, unitMilliseconds, true, cancellationToken))
+                    {
+                        return true;
+                    }
                 }
             }
 
             return false;
         }
 
+        /// <summary>
+        /// ロックから抜ける向きの候補（試す順）。目的地まで縦横どちらにも離れていれば斜め（両方に近づく）を先に、
+        /// 次に離れている方の軸、その次にもう一方の軸。目的地を通り過ぎる向き・離れる向きは使わない。
+        /// </summary>
+        private List<(int X, int Y)> EscapeDirections(Point2d target, int dx, int dy)
+        {
+            Point2d gap = target - ManualGrid;
+            int sx = Math.Abs(gap.X) > 0.5 ? Math.Sign(gap.X) : 0;
+            int sy = Math.Abs(gap.Y) > 0.5 ? Math.Sign(gap.Y) : 0;
+            var list = new List<(int X, int Y)>();
+            void Add(int x, int y)
+            {
+                if ((x != 0 || y != 0) && !list.Contains((x, y)))
+                {
+                    list.Add((x, y));
+                }
+            }
+
+            if (sx != 0 && sy != 0)
+            {
+                Add(sx, sy);
+            }
+
+            if (Math.Abs(gap.X) >= Math.Abs(gap.Y))
+            {
+                Add(sx, 0);
+                Add(0, sy);
+            }
+            else
+            {
+                Add(0, sy);
+                Add(sx, 0);
+            }
+
+            if (list.Count == 0)
+            {
+                Add(dx, dy);
+            }
+
+            return list;
+        }
+
+        private static string DirectionName((int X, int Y) direction) => direction switch
+        {
+            (1, 0) => "右",
+            (-1, 0) => "左",
+            (0, 1) => "下",
+            (0, -1) => "上",
+            (1, 1) => "右下",
+            (1, -1) => "右上",
+            (-1, 1) => "左下",
+            (-1, -1) => "左上",
+            _ => "?",
+        };
+
         /// <summary>座標 target（マス）の近く（0.5 マス以内）まで、横→縦の順に 1 回ずつ動かす。着けば true。</summary>
         private bool ManualGoToGrid(MapAtlas atlas, Point2d target, int unitMilliseconds, int longMilliseconds, CancellationToken cancellationToken)
         {
+            // 同じマスに何度も戻ってくる（アイコンに吸い寄せられて行ったり来たり）なら、縦を先に動かして別の道を通る。
+            var visits = new Dictionary<(int, int), int>();
+            bool verticalFirst = false;
             for (int guard = 0; guard < 400; guard++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 Point2d gap = target - ManualGrid;
-                int dx = Math.Abs(gap.X) > 0.5 ? Math.Sign(gap.X) : 0;
-                int dy = dx == 0 && Math.Abs(gap.Y) > 0.5 ? Math.Sign(gap.Y) : 0;
-                if (dx == 0 && dy == 0)
+                int sx = Math.Abs(gap.X) > 0.5 ? Math.Sign(gap.X) : 0;
+                int sy = Math.Abs(gap.Y) > 0.5 ? Math.Sign(gap.Y) : 0;
+                if (sx == 0 && sy == 0)
                 {
                     return true;
                 }
 
-                if (!ManualMoveEscaping(atlas, dx, dy, unitMilliseconds, longMilliseconds, cancellationToken))
+                var cell = ((int)Math.Round(ManualGrid.X), (int)Math.Round(ManualGrid.Y));
+                int count = visits.TryGetValue(cell, out int seen) ? seen + 1 : 1;
+                visits[cell] = count;
+                if (count == 3)
+                {
+                    verticalFirst = !verticalFirst;
+                    _log($"座標 ({cell.Item1}, {cell.Item2}) に何度も戻ってくるので、{(verticalFirst ? "縦" : "横")}を先に動かします。");
+                }
+                else if (count >= 6)
+                {
+                    _log($"座標 ({cell.Item1}, {cell.Item2}) の周りで行ったり来たりしているので止めます。");
+                    return false;
+                }
+
+                (int dx, int dy) = verticalFirst
+                    ? (sy == 0 ? sx : 0, sy)
+                    : (sx, sx == 0 ? sy : 0);
+                if (!ManualMoveEscaping(atlas, dx, dy, unitMilliseconds, longMilliseconds, cancellationToken, target))
                 {
                     return false;
                 }
