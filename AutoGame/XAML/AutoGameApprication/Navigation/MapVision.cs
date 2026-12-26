@@ -10,17 +10,77 @@ namespace AutoGameApprication.Navigation
     public sealed class MapIconTemplate : IDisposable
     {
         private readonly Dictionary<double, Mat> _scaled = new();
+        private readonly Dictionary<double, Mat> _scaledMasks = new();
 
-        public MapIconTemplate(string name, Mat bgr)
+        public MapIconTemplate(string name, Mat bgr, Mat? mask = null)
         {
             Name = name;
             Image = bgr;
+            Mask = mask;
         }
 
         public string Name { get; }
 
         /// <summary>BGR 3 チャンネルの画像。</summary>
         public Mat Image { get; }
+
+        /// <summary>
+        /// 見本の周りが透明な PNG のとき、アイコンの部分だけを 255 にした照合用のマスク（3 チャンネル）。透明な部分が無ければ null。
+        /// 透明な部分（地図が写っていた所）は照合に使わないので、どこの地図の上でも同じように合う。
+        /// </summary>
+        public Mat? Mask { get; }
+
+        /// <summary>Scaled と同じ倍率のマスク（Mask が無ければ null）。</summary>
+        public Mat? ScaledMask(double scale)
+        {
+            if (Mask is null || Math.Abs(scale - 1.0) < 0.001)
+            {
+                return Mask;
+            }
+
+            if (!_scaledMasks.TryGetValue(scale, out Mat? scaled))
+            {
+                scaled = new Mat();
+                Cv2.Resize(Mask, scaled, new Size(), scale, scale, InterpolationFlags.Nearest);
+                _scaledMasks[scale] = scaled;
+            }
+
+            return scaled;
+        }
+
+        /// <summary>
+        /// PNG を読む。アルファ（透明）があれば、透明でない部分をマスクにする。全部不透明ならマスクは null。
+        /// </summary>
+        public static (Mat Bgr, Mat? Mask) ReadWithMask(string path)
+        {
+            Mat raw = Cv2.ImRead(path, ImreadModes.Unchanged);
+            if (raw.Empty() || raw.Channels() != 4)
+            {
+                if (!raw.Empty() && raw.Channels() == 3)
+                {
+                    return (raw, null);
+                }
+
+                raw.Dispose();
+                return (Cv2.ImRead(path, ImreadModes.Color), null);
+            }
+
+            var bgr = new Mat();
+            Cv2.CvtColor(raw, bgr, ColorConversionCodes.BGRA2BGR);
+            using Mat alpha = raw.ExtractChannel(3);
+            raw.Dispose();
+            using var single = new Mat();
+            Cv2.Threshold(alpha, single, 127, 255, ThresholdTypes.Binary);
+            if (Cv2.CountNonZero(single) == single.Rows * single.Cols)
+            {
+                return (bgr, null);
+            }
+
+            // 照合はアイコンの部分（不透明な所）だけで行う。透明な所の色（元の地図）は残してあるが使わない。
+            var mask = new Mat();
+            Cv2.Merge(new[] { single, single, single }, mask);
+            return (bgr, mask);
+        }
 
         public Mat Scaled(double scale)
         {
@@ -42,12 +102,14 @@ namespace AutoGameApprication.Navigation
         public void Dispose()
         {
             Image.Dispose();
-            foreach (Mat scaled in _scaled.Values)
+            Mask?.Dispose();
+            foreach (Mat scaled in _scaled.Values.Concat(_scaledMasks.Values))
             {
                 scaled.Dispose();
             }
 
             _scaled.Clear();
+            _scaledMasks.Clear();
         }
 
         public const string DirectoryName = "MapIcons";
@@ -58,9 +120,13 @@ namespace AutoGameApprication.Navigation
         /// <summary>MapIcons の中のカーソルの見本（cursol.png / cursor.png）。そらをとぶのアイコンとしては使わない。</summary>
         public static readonly string[] CursorIconNames = { "cursol", "cursor" };
 
-        /// <summary>そらをとぶアイコンの見本に入れないファイル名か（プレイヤー・カーソル）。</summary>
+        /// <summary>MapIcons の中の、マップを開いた直後のプレイヤーの上の照準の見本。</summary>
+        public const string CursorOnPlayerIconName = "cursol_on_player";
+
+        /// <summary>そらをとぶアイコンの見本に入れないファイル名か（プレイヤー・カーソル・プレイヤーの上の照準）。</summary>
         public static bool IsSpecialIcon(string nameWithoutExtension) =>
             string.Equals(nameWithoutExtension, PlayerIconName, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(nameWithoutExtension, CursorOnPlayerIconName, StringComparison.OrdinalIgnoreCase) ||
             CursorIconNames.Any(name => string.Equals(nameWithoutExtension, name, StringComparison.OrdinalIgnoreCase));
 
         /// <summary>そらをとぶ先になるアイコンか（fly*・pokecenter*）。それ以外（テラスタル・アジトなど）はカーソルが吸い付くだけ。</summary>
@@ -89,14 +155,15 @@ namespace AutoGameApprication.Navigation
                     continue;
                 }
 
-                Mat image = Cv2.ImRead(path, ImreadModes.Color);
+                (Mat image, Mat? mask) = ReadWithMask(path);
                 if (image.Empty())
                 {
                     image.Dispose();
+                    mask?.Dispose();
                     continue;
                 }
 
-                templates.Add(new MapIconTemplate(Path.GetFileNameWithoutExtension(path), image));
+                templates.Add(new MapIconTemplate(Path.GetFileNameWithoutExtension(path), image, mask));
             }
 
             return templates;
@@ -159,7 +226,9 @@ namespace AutoGameApprication.Navigation
                     continue;
                 }
 
-                return new MapCursorTemplate(image, BuildMask(image));
+                var template = new MapCursorTemplate(image, BuildMask(image));
+                template.LoadOnPlayer(directory);
+                return template;
             }
 
             return null;
@@ -251,11 +320,105 @@ namespace AutoGameApprication.Navigation
             return (best.Center, best.Score);
         }
 
+        // マップを開いた直後のプレイヤーの上の照準（MapIcons/cursol_on_player.png）。色の弧だけで合わせる。
+        private Mat? _onPlayerImage;
+        private Mat? _onPlayerMask;
+
+        /// <summary>プレイヤーの上の照準の見本があるか。</summary>
+        public bool HasOnPlayer => _onPlayerImage is not null;
+
+        /// <summary>プレイヤーの上の照準の見本を読み込む（無ければ何もしない）。</summary>
+        public void LoadOnPlayer(string directory)
+        {
+            string path = Path.Combine(directory, MapIconTemplate.CursorOnPlayerIconName + ".png");
+            if (!File.Exists(path))
+            {
+                return;
+            }
+
+            Mat image = Cv2.ImRead(path, ImreadModes.Color);
+            if (image.Empty())
+            {
+                image.Dispose();
+                return;
+            }
+
+            _onPlayerImage?.Dispose();
+            _onPlayerMask?.Dispose();
+            _onPlayerImage = image;
+            _onPlayerMask = BuildArcMask(image);
+        }
+
+        /// <summary>
+        /// 照準の周りの色の弧（上の緑・左の黄・右の水色・下の赤）だけの見本。
+        /// 真ん中（プレイヤーの顔や地名の札）は場所で変わるので使わない。
+        /// </summary>
+        private static Mat BuildArcMask(Mat image)
+        {
+            using var hsv = new Mat();
+            Cv2.CvtColor(image, hsv, ColorConversionCodes.BGR2HSV);
+            var mask = new Mat(image.Size(), MatType.CV_8UC1, Scalar.All(0));
+            var hsvIndexer = hsv.GetGenericIndexer<Vec3b>();
+            var maskIndexer = mask.GetGenericIndexer<byte>();
+            double cx = image.Width / 2.0, cy = image.Height / 2.0;
+            double inner = Math.Min(image.Width, image.Height) * 0.3;
+            for (int y = 0; y < image.Height; y++)
+            {
+                for (int x = 0; x < image.Width; x++)
+                {
+                    Vec3b c = hsvIndexer[y, x];
+                    double r = Math.Sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy));
+                    maskIndexer[y, x] = c.Item1 > 110 && c.Item2 > 170 && r >= inner ? (byte)255 : (byte)0;
+                }
+            }
+
+            return mask;
+        }
+
+        /// <summary>
+        /// baseBgr（1280x720）の area の中で、プレイヤーの上の照準（マップを開いた直後の見た目）を探す。見つからなければ null。
+        /// </summary>
+        public (Point2d Center, double Score)? FindOnPlayer(Mat baseBgr, Rect area, double threshold = 0.55)
+        {
+            if (_onPlayerImage is null || _onPlayerMask is null)
+            {
+                return null;
+            }
+
+            area = area.Intersect(new Rect(0, 0, baseBgr.Width, baseBgr.Height));
+            (Point2d Center, double Score) best = (default, 0);
+            using var region = new Mat(baseBgr, area);
+            foreach (double scale in Scales)
+            {
+                using var image = new Mat();
+                using var mask = new Mat();
+                Cv2.Resize(_onPlayerImage, image, new Size(), scale, scale, InterpolationFlags.Linear);
+                Cv2.Resize(_onPlayerMask, mask, new Size(), scale, scale, InterpolationFlags.Nearest);
+                if (image.Width >= region.Width || image.Height >= region.Height)
+                {
+                    continue;
+                }
+
+                using var result = new Mat();
+                Cv2.MatchTemplate(region, image, result, TemplateMatchModes.CCoeffNormed, mask);
+                Cv2.PatchNaNs(result, 0);
+                Cv2.MinMaxLoc(result, out _, out double max, out _, out Point location);
+                if (max <= 1.0 && max > best.Score)
+                {
+                    best = (new Point2d(area.X + location.X + image.Width / 2.0, area.Y + location.Y + image.Height / 2.0), max);
+                }
+            }
+
+            return best.Score >= threshold ? best : null;
+        }
+
         public void Dispose()
         {
             _image.Dispose();
             _mask.Dispose();
             _innerMask.Dispose();
+            _onPlayerImage?.Dispose();
+            _onPlayerMask?.Dispose();
         }
     }
 
@@ -336,20 +499,40 @@ namespace AutoGameApprication.Navigation
                     using var result = new Mat();
                     Cv2.MatchTemplate(region, image, result, TemplateMatchModes.CCoeffNormed);
                     Cv2.PatchNaNs(result, 0);
+                    Mat? mask = template.ScaledMask(scale);
+                    // 周りが透明な見本は、まず全体で候補を拾い（低めのしきい値）、候補の所だけアイコンの部分で照合し直す。
+                    // （マスク付きの照合を画面全体にかけると 20 倍以上遅い。）
+                    double pickThreshold = mask is null ? threshold : Math.Max(0.35, threshold - MaskedPickMargin);
+                    int candidates = 0;
                     for (int i = 0; i < 64; i++)
                     {
                         Cv2.MinMaxLoc(result, out _, out double max, out _, out Point location);
-                        if (max < threshold)
+                        if (max < pickThreshold || (mask is not null && ++candidates > 24))
                         {
                             break;
                         }
 
-                        var center = new Point2d(area.X + location.X + image.Width / 2.0, area.Y + location.Y + image.Height / 2.0);
-                        found.Add((new DetectedIcon(center, template.Name, max), Math.Max(image.Width, image.Height) * 0.6));
                         // 同じアイコンの周りをもう一度拾わないよう消す。
                         Cv2.Rectangle(result,
                             new Rect(location.X - image.Width / 2, location.Y - image.Height / 2, image.Width, image.Height),
                             Scalar.All(0), -1);
+                        Point2d center;
+                        if (mask is not null)
+                        {
+                            if (MaskedScore(baseBgr, image, mask, new Point(area.X + location.X, area.Y + location.Y)) is not (double score, Point2d masked) || score < threshold)
+                            {
+                                continue;
+                            }
+
+                            max = score;
+                            center = masked;
+                        }
+                        else
+                        {
+                            center = new Point2d(area.X + location.X + image.Width / 2.0, area.Y + location.Y + image.Height / 2.0);
+                        }
+
+                        found.Add((new DetectedIcon(center, template.Name, max), Math.Max(image.Width, image.Height) * 0.6));
                     }
                 }
             }
@@ -364,6 +547,32 @@ namespace AutoGameApprication.Navigation
             }
 
             return kept.Select(item => item.Icon).ToList();
+        }
+
+        /// <summary>透明な所のある見本で、全体の照合の候補のしきい値をどれだけ下げるか。</summary>
+        private const double MaskedPickMargin = 0.2;
+
+        /// <summary>
+        /// 候補の左上 topLeft の周り（±4px）で、見本のアイコンの部分（mask）だけで照合する。一致度と中心。範囲外なら null。
+        /// </summary>
+        private static (double Score, Point2d Center)? MaskedScore(Mat baseBgr, Mat image, Mat mask, Point topLeft)
+        {
+            const int pad = 4;
+            var roi = new Rect(topLeft.X - pad, topLeft.Y - pad, image.Width + pad * 2, image.Height + pad * 2)
+                .Intersect(new Rect(0, 0, baseBgr.Width, baseBgr.Height));
+            if (roi.Width < image.Width || roi.Height < image.Height)
+            {
+                return null;
+            }
+
+            using var region = new Mat(baseBgr, roi);
+            using var result = new Mat();
+            Cv2.MatchTemplate(region, image, result, TemplateMatchModes.CCoeffNormed, mask);
+            Cv2.PatchNaNs(result, 0);
+            // マスク付きの照合は、平らな所で 1 を超える値や無限大が出ることがあるので消す。
+            Cv2.Threshold(result, result, 1.0, 0, ThresholdTypes.TozeroInv);
+            Cv2.MinMaxLoc(result, out _, out double max, out _, out Point location);
+            return (max, new Point2d(roi.X + location.X + image.Width / 2.0, roi.Y + location.Y + image.Height / 2.0));
         }
 
         public static double Distance(Point2d a, Point2d b) => Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y));
