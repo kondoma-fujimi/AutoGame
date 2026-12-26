@@ -586,6 +586,59 @@ namespace AutoGameApprication
             }
         }
 
+        /// <summary>登録した地点名の読み違いを、地点一覧（SVそらをとぶ地点一覧.md）の名前に直す。</summary>
+        private void FixNamesButton_Click(object sender, RoutedEventArgs e)
+        {
+            PlaceList.CommitEdit(DataGridEditingUnit.Row, true);
+            if (Settings.Atlas is not MapAtlas atlas)
+            {
+                AddLog("地図がありません。");
+                return;
+            }
+
+            IReadOnlyList<string> listNames = MapNames.DefaultListNames;
+            if (listNames.Count == 0)
+            {
+                AddLog("地点一覧（SVそらをとぶ地点一覧.md）が見つかりません。");
+                return;
+            }
+
+            int changed = 0;
+            var unknown = new List<string>();
+            foreach (MapIcon icon in atlas.Icons.Where(icon => !string.IsNullOrWhiteSpace(icon.Name)))
+            {
+                string name = icon.Name!;
+                if (MapNames.Best(name, listNames) is not string fixedName)
+                {
+                    unknown.Add(name);
+                    continue;
+                }
+
+                // 一覧表は「テーブルシティ 西門」のように空白で区切っていることがあるので、札と同じ「:」にする。
+                fixedName = fixedName.Replace('：', ':').Replace(' ', ':').Replace("::", ":");
+                static string Plain(string text) => new(MapReference.NormalizeLabel(text).Where(c => c is not (':' or '・' or '.')).ToArray());
+                if (Plain(fixedName) == Plain(name))
+                {
+                    continue;
+                }
+
+                if (atlas.Icons.Any(other => other != icon && other.Name is string otherName && MapReference.NormalizeLabel(otherName) == MapReference.NormalizeLabel(fixedName)))
+                {
+                    AddLog($"「{name}」→「{fixedName}」は、同じ名前の地点がもうあるので直しませんでした（どちらかが違う地点かもしれません）。");
+                    continue;
+                }
+
+                AddLog($"「{name}」→「{fixedName}」");
+                icon.Name = fixedName;
+                changed++;
+            }
+
+            AddLog($"{changed} か所の名前を直しました。" +
+                   (unknown.Count > 0 ? $"一覧表に無い名前（そのまま）: {string.Join("、", unknown)}。" : "") +
+                   (changed > 0 ? "「プロジェクトに保存」で保存してください。" : ""));
+            RefreshPlaces();
+        }
+
         private void SortComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (IsLoaded)
@@ -616,7 +669,7 @@ namespace AutoGameApprication
             Run($"一覧の全地点（{targets.Count} か所）へ順に移動", token =>
             {
                 DateTime started = DateTime.Now;
-                var results = new List<(int No, string Name, double X, double Y, string Result, string? Label, double Seconds, string? Note)>();
+                var results = new List<(int No, string Name, double X, double Y, string Result, string? Label, string? End, double Seconds, string? Note)>();
                 string WriteReport(bool finished)
                 {
                     return WriteMoveTestReport(source, started, targets.Count, results, finished);
@@ -647,7 +700,8 @@ namespace AutoGameApprication
                             note = error.Message;
                         }
 
-                        results.Add((i + 1, name, x, y, result, _navigator!.LastAlignName, watch.Elapsed.TotalSeconds, note));
+                        string? end = _navigator!.ManualOriginKnown ? $"({_navigator.ManualGrid.X:0.#}, {_navigator.ManualGrid.Y:0.#})" : null;
+                        results.Add((i + 1, name, x, y, result, _navigator.LastAlignName, end, watch.Elapsed.TotalSeconds, note));
                     }
                 }
                 finally
@@ -663,7 +717,7 @@ namespace AutoGameApprication
             string source,
             DateTime started,
             int total,
-            IReadOnlyList<(int No, string Name, double X, double Y, string Result, string? Label, double Seconds, string? Note)> results,
+            IReadOnlyList<(int No, string Name, double X, double Y, string Result, string? Label, string? End, double Seconds, string? Note)> results,
             bool finished)
         {
             string directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "AutoGame", "Reports");
@@ -679,11 +733,13 @@ namespace AutoGameApprication
             builder.AppendLine($"- 終了: {DateTime.Now:yyyy-MM-dd HH:mm:ss}{(finished ? "" : "（途中で止まりました）")}");
             builder.AppendLine($"- 結果: {ok} / {results.Count} か所で合いました（全 {total} か所）");
             builder.AppendLine();
-            builder.AppendLine("| # | 地点 | X | Y | 結果 | 最後に読んだ札 | 秒 | メモ |");
-            builder.AppendLine("|---:|---|---:|---:|---|---|---:|---|");
+            builder.AppendLine("終わった座標は、最後に読んだ札の地点の座標から数えた見込みです（NG のとき、地点の座標を直す手がかりにしてください）。");
+            builder.AppendLine();
+            builder.AppendLine("| # | 地点 | X | Y | 結果 | 最後に読んだ札 | 終わった座標 | 秒 | メモ |");
+            builder.AppendLine("|---:|---|---:|---:|---|---|---|---:|---|");
             foreach (var r in results)
             {
-                builder.AppendLine($"| {r.No} | {Cell(r.Name)} | {r.X:0.#} | {r.Y:0.#} | {r.Result} | {Cell(r.Label)} | {r.Seconds:0.0} | {Cell(r.Note)} |");
+                builder.AppendLine($"| {r.No} | {Cell(r.Name)} | {r.X:0.#} | {r.Y:0.#} | {r.Result} | {Cell(r.Label)} | {Cell(r.End)} | {r.Seconds:0.0} | {Cell(r.Note)} |");
             }
 
             List<string> failed = results.Where(r => r.Result != "OK").Select(r => r.Name).ToList();

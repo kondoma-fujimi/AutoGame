@@ -682,7 +682,7 @@ namespace AutoGameApprication.Navigation
             using var region = new Mat(frame.Bgr, box);
             using var hsv = new Mat();
             Cv2.CvtColor(region, hsv, ColorConversionCodes.BGR2HSV);
-            int total = 0, white = 0, saturated = 0;
+            int total = 0, white = 0, saturated = 0, olive = 0;
             for (int y = 0; y < box.Height; y++)
             {
                 for (int x = 0; x < box.Width; x++)
@@ -703,11 +703,18 @@ namespace AutoGameApprication.Navigation
                     {
                         saturated++;
                     }
+
+                    // アジト（hideout）の黄土色の四角。縁は白ではなくクリーム色なので、白では見つからない。
+                    if (pixel.Item0 is >= 18 and <= 34 && pixel.Item1 >= 110 && pixel.Item2 is >= 90 and <= 190)
+                    {
+                        olive++;
+                    }
                 }
             }
 
             // 色の濃いテラスタル（炎・水など）は白い縁が細く、灰色・黒のテラスタル（悪・鋼・岩・ノーマルなど）は白い部分が多い。
-            return total > 0 && (white >= total * 0.10 || (white >= total * 0.04 && saturated >= total * 0.12));
+            // アジトは黄土色が多い（地図の砂漠・道はもっと明るいので当たらない）。
+            return total > 0 && (white >= total * 0.10 || (white >= total * 0.04 && saturated >= total * 0.12) || olive >= total * 0.30);
         }
 
         private bool LockTemplateUnderCursor(Frame frame) =>
@@ -719,6 +726,25 @@ namespace AutoGameApprication.Navigation
 
         /// <summary>手動の地図作成での座標（座標リセットした所 = 0, 0。通常の 1 回の移動 = 1 マス）。</summary>
         public Point2d ManualGrid { get; private set; }
+
+        // 札の名前を直すのに使う地図（地図に登録した名前）。
+        private MapAtlas? _namesAtlas;
+
+        // 最後に ReadPopup で読んだ札が、知っている名前だったか。
+        private bool _lastPopupKnown;
+
+        /// <summary>札の読み直しに使う名前: 地図に登録した名前（先）と地点一覧の名前。</summary>
+        private List<string> KnownNames()
+        {
+            var names = new List<string>();
+            if (_namesAtlas is not null)
+            {
+                names.AddRange(_namesAtlas.Icons.Select(icon => icon.Name).OfType<string>().Where(name => name.Length > 0));
+            }
+
+            names.AddRange(MapNames.DefaultListNames);
+            return names;
+        }
 
         /// <summary>AlignFromHere で最後に読んだ札の名前（読めなければ null）。</summary>
         public string? LastAlignName { get; private set; }
@@ -938,6 +964,7 @@ namespace AutoGameApprication.Navigation
             Action? onRegistered,
             CancellationToken cancellationToken)
         {
+            _namesAtlas = atlas;
             if (!ManualOriginKnown)
             {
                 throw new InvalidOperationException("先にマップの左上の端で「座標をリセット」を押してください。");
@@ -1107,6 +1134,7 @@ namespace AutoGameApprication.Navigation
         /// <summary>カーソルの近くのそらをとぶアイコンに寄せる（寄せた操作も道順に入り、座標は小数で動く）。</summary>
         public bool ManualSnap(MapAtlas? atlas, CancellationToken cancellationToken)
         {
+            _namesAtlas = atlas ?? _namesAtlas;
             Frame current = _manualFrame ?? Frame.Capture(_io, cancellationToken);
             Point2d before = ManualPosition;
             var recording = new List<MapStep>();
@@ -1331,6 +1359,7 @@ namespace AutoGameApprication.Navigation
         /// </summary>
         public double AlignByAtlasName(MapAtlas atlas, string destinationName, CancellationToken cancellationToken)
         {
+            _namesAtlas = atlas;
             RequireIcons();
             MapIcon target = atlas.FindNamed(destinationName)
                 ?? throw new NavigationException($"地図に「{destinationName}」という名前のアイコンがありません。");
@@ -1464,6 +1493,7 @@ namespace AutoGameApprication.Navigation
         /// </summary>
         public bool AlignFromHere(MapAtlas atlas, string destinationName, CancellationToken cancellationToken)
         {
+            _namesAtlas = atlas;
             LastAlignName = null;
             RequireIcons();
             MapIcon target = atlas.FindNamed(destinationName)
@@ -1562,6 +1592,17 @@ namespace AutoGameApprication.Navigation
         private string? ReadNameNearHere(MapAtlas atlas, int unit, int longMilliseconds, CancellationToken cancellationToken)
         {
             Frame current = _manualFrame ?? Frame.Capture(_io, cancellationToken);
+            // もうマークの上にいる（前の地点に合わせた後など）と、マークがカーソルに隠れて見つからないことがある。先にそのまま札を読む。
+            if (LockIconUnderCursor(current) || IconUnderCursor(current))
+            {
+                string? here = ReadPopup(ref current, cancellationToken);
+                if (here is not null && _lastPopupKnown)
+                {
+                    _manualFrame = current;
+                    return here;
+                }
+            }
+
             bool snapped = SnapToNearbyIcon(ref current, null, cancellationToken);
             if (!snapped && atlas.GridPixelsX is double gx && atlas.GridPixelsY is double gy &&
                 Detect(current).OrderBy(icon => MapVision.Distance(icon.Center, Cursor)).Cast<DetectedIcon?>().FirstOrDefault() is DetectedIcon nearest)
@@ -1576,7 +1617,13 @@ namespace AutoGameApprication.Navigation
                 snapped = SnapToNearbyIcon(ref current, null, cancellationToken);
             }
 
-            string? name = snapped ? ReadPopup(ref current, cancellationToken) : null;
+            // 寄せられなかったときも、マークの上なら札が出ているので読んでみる（知っている名前のときだけ使う）。
+            string? name = ReadPopup(ref current, cancellationToken);
+            if (!snapped && !_lastPopupKnown)
+            {
+                name = null;
+            }
+
             _manualFrame = current;
             if (name is null)
             {
@@ -2166,6 +2213,7 @@ namespace AutoGameApprication.Navigation
         /// <summary>カーソルの上に出る札を読む。少し待ってから読み、読めなければ null。</summary>
         private string? ReadPopup(ref Frame current, CancellationToken cancellationToken)
         {
+            _lastPopupKnown = false;
             var popup = new Rect(_options.CursorX + _options.PopupOffsetX, _options.CursorY + _options.PopupOffsetY, _options.PopupWidth, _options.PopupHeight)
                 .Intersect(new Rect(0, 0, NavigationImages.BaseWidth, NavigationImages.BaseHeight));
             var expectedCenter = new Point2d(_options.CursorX, _options.CursorY + _options.PopupOffsetY + _options.PopupHeight / 2.0);
@@ -2185,14 +2233,30 @@ namespace AutoGameApprication.Navigation
                     return null;
                 }
 
-                MapLabel? best = labels
+                List<MapLabel> ordered = labels
                     .Where(label => MapReference.NormalizeLabel(label.Text).Length >= 2)
                     .OrderBy(label => MapVision.Distance(label.Center, expectedCenter))
-                    .Cast<MapLabel?>()
-                    .FirstOrDefault();
-                if (best is MapLabel found)
+                    .ToList();
+                // 知っている名前（地図に登録した名前・地点一覧の名前）に近ければ、その名前に読み直す（文字認識の読み違いを直す）。
+                List<string> known = KnownNames();
+                foreach (MapLabel label in ordered)
                 {
-                    return found.Text.Trim();
+                    if (MapNames.Best(label.Text, known) is string corrected)
+                    {
+                        if (MapReference.NormalizeLabel(corrected) != MapReference.NormalizeLabel(label.Text))
+                        {
+                            _log($"札「{label.Text.Trim()}」を「{corrected}」と読みました。");
+                        }
+
+                        _lastPopupKnown = true;
+                        return corrected;
+                    }
+                }
+
+                if (ordered.Count > 0 && attempt == 1)
+                {
+                    _lastPopupKnown = false;
+                    return ordered[0].Text.Trim();
                 }
             }
 

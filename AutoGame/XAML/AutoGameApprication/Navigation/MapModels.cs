@@ -338,7 +338,9 @@ namespace AutoGameApprication.Navigation
         /// <summary>名前が name と同じ（札の読み違いを少し許す）アイコン。無ければ null。</summary>
         public MapIcon? FindNamed(string name) =>
             Icons.FirstOrDefault(icon => icon.Name is { Length: > 0 } iconName && MapReference.NormalizeLabel(iconName) == MapReference.NormalizeLabel(name))
-            ?? Icons.FirstOrDefault(icon => icon.Name is { Length: > 0 } iconName && MapReference.NamesMatch(iconName, name));
+            ?? (MapNames.Best(name, Icons.Select(icon => icon.Name).OfType<string>().Where(iconName => iconName.Length > 0)) is string best
+                ? Icons.First(icon => icon.Name == best)
+                : null);
 
         /// <summary>地図を九等分したブロック番号（1〜9、左上が 1、右下が 9）。</summary>
         public int BlockOf(double x, double y)
