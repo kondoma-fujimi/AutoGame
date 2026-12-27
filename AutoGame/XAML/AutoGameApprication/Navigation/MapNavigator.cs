@@ -1030,8 +1030,10 @@ namespace AutoGameApprication.Navigation
         };
 
         /// <summary>座標 target（マス）の近く（0.5 マス以内）まで、横→縦の順に 1 回ずつ動かす。着けば true。</summary>
-        private bool ManualGoToGrid(MapAtlas atlas, Point2d target, int unitMilliseconds, int longMilliseconds, CancellationToken cancellationToken)
+        private bool ManualGoToGrid(MapAtlas atlas, Point2d target, int unitMilliseconds, int longMilliseconds, CancellationToken cancellationToken, string? destinationName = null)
         {
+            ArrivedByLabel = null;
+            var labelChecked = new HashSet<(int, int)>();
             // 同じマスに何度も戻ってくる（アイコンに吸い寄せられて行ったり来たり）なら、縦を先に動かして別の道を通る。
             var visits = new Dictionary<(int, int), int>();
             bool verticalFirst = false;
@@ -1068,6 +1070,30 @@ namespace AutoGameApprication.Navigation
                 (int dx, int dy) = verticalFirst
                     ? (sy == 0 ? sx : 0, sy)
                     : (sx, sx == 0 ? sy : 0);
+                // アイコンに吸い付いたら、抜ける前に札を読む。目的地の札ならそこで着いたことにする（座標が少しずれていても）。
+                // 地図にある別の地点の札なら、その地点の座標で今の座標を直してから抜ける。
+                if (destinationName is not null && _labels is not null && _manualFrame is not null && labelChecked.Add(cell) && LockIconUnderCursor(_manualFrame))
+                {
+                    Frame frame = _manualFrame;
+                    string? label = ReadPopup(ref frame, cancellationToken, quick: true);
+                    _manualFrame = frame;
+                    if (label is not null && _lastPopupKnown)
+                    {
+                        if (MapReference.NamesMatch(label, destinationName))
+                        {
+                            _log($"吸い付いた所の札が「{label}」なので、目的地に着きました（座標 ({ManualGrid.X:0.#}, {ManualGrid.Y:0.#})）。");
+                            ArrivedByLabel = label;
+                            return true;
+                        }
+
+                        if (atlas.FindNamed(label) is { GridX: double kx, GridY: double ky } known && Distance(new Point2d(kx, ky), ManualGrid) <= 3)
+                        {
+                            _log($"吸い付いた所の札は「{label}」なので、今の座標を ({kx:0.#}, {ky:0.#}) に直して抜けます。");
+                            ManualGrid = new Point2d(kx, ky);
+                        }
+                    }
+                }
+
                 Mat? beforeMove = _manualFrame?.Gray.Clone();
                 if (!ManualMoveEscaping(atlas, dx, dy, unitMilliseconds, longMilliseconds, cancellationToken, target))
                 {
@@ -1123,6 +1149,9 @@ namespace AutoGameApprication.Navigation
                 unmeasuredStart?.Dispose();
             }
         }
+
+        /// <summary>ManualGoToGrid の途中で吸い付いた所の札が目的地だったとき、その札（でなければ null）。</summary>
+        private string? ArrivedByLabel { get; set; }
 
         // 最後の手動の動きが「動いた量を測れない（海の上）」だったか。
         private bool _lastMoveUnmeasured;
@@ -1783,7 +1812,19 @@ namespace AutoGameApprication.Navigation
                 ManualOriginKnown = true;
                 _log($"札は「{name}」なので、今は座標 ({kx:0.#}, {ky:0.#}) です。「{destinationName}」の ({targetGrid.X:0.#}, {targetGrid.Y:0.#}) へ 1 マスずつ動かします。");
                 LastMoveBlocked = false;
-                stuck = !ManualGoToGrid(atlas, targetGrid, unit, longMilliseconds, cancellationToken);
+                stuck = !ManualGoToGrid(atlas, targetGrid, unit, longMilliseconds, cancellationToken, destinationName);
+                if (ArrivedByLabel is string arrivedLabel)
+                {
+                    if (Distance(ManualGrid, targetGrid) > 0.3)
+                    {
+                        LastAlignSuggestion = ManualGrid;
+                    }
+
+                    LastAlignName = arrivedLabel;
+                    LastAlignFailure = null;
+                    return true;
+                }
+
                 if (stuck)
                 {
                     _log(LastMoveBlocked ? "海の上でカーソルが動けなくなり、目的地まで動かせませんでした。" : "ロックから抜け出せず、目的地まで動かせませんでした。");
@@ -2549,13 +2590,14 @@ namespace AutoGameApprication.Navigation
         }
 
         /// <summary>カーソルの上に出る札を読む。少し待ってから読み、読めなければ null。</summary>
-        private string? ReadPopup(ref Frame current, CancellationToken cancellationToken)
+        private string? ReadPopup(ref Frame current, CancellationToken cancellationToken, bool quick = false)
         {
             _lastPopupKnown = false;
             var popup = new Rect(_options.CursorX + _options.PopupOffsetX, _options.CursorY + _options.PopupOffsetY, _options.PopupWidth, _options.PopupHeight)
                 .Intersect(new Rect(0, 0, NavigationImages.BaseWidth, NavigationImages.BaseHeight));
             var expectedCenter = new Point2d(_options.CursorX, _options.CursorY + _options.PopupOffsetY + _options.PopupHeight / 2.0);
-            for (int attempt = 0; attempt < 2; attempt++)
+            int attempts = quick ? 1 : 2;
+            for (int attempt = 0; attempt < attempts; attempt++)
             {
                 _io.Wait(attempt == 0 ? _options.PopupWaitMilliseconds : 250, cancellationToken);
                 current.Dispose();
@@ -2591,7 +2633,7 @@ namespace AutoGameApprication.Navigation
                     }
                 }
 
-                if (ordered.Count > 0 && attempt == 1)
+                if (ordered.Count > 0 && attempt == attempts - 1)
                 {
                     _lastPopupKnown = false;
                     return ordered[0].Text.Trim();
