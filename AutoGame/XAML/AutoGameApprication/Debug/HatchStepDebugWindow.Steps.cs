@@ -101,7 +101,7 @@ namespace AutoGameApprication
                     AddParent("親2", Egg.Parent2, () => s.Parent2IconPng, png => s.Parent2IconPng = png);
                     AddHeader("手持ちに入れる位置");
                     AddInt("親1を入れる手持ち（1〜6）", () => s.Parent1PartySlot, v => s.Parent1PartySlot = v, 1, 6,
-                        "そこにいたポケモンは、親1がいたボックスのマスへ入れかわります");
+                        "そこにいたポケモンは、親1がいたボックスのマスへ入れかわります。親1・親2の位置以外の手持ちは、最後に全部ボックスへ預けます");
                     AddInt("親2を入れる手持ち（1〜6）", () => s.Parent2PartySlot, v => s.Parent2PartySlot = v, 1, 6);
                     AddBool("指定のボックスに居なければ全部のボックスを探す", () => s.SearchAllBoxes, v => s.SearchAllBoxes = v);
                     AddBoxCommon();
@@ -137,6 +137,8 @@ namespace AutoGameApprication
                     break;
 
                 case GameState.SetupParty:
+                    AddHatcher();
+                    AddHeader("孵化用のポケモンが空欄のとき（親をボックスへ戻す）");
                     AddBoxChoice("親を戻すボックス", () => s.ParentReturnBox - 1, v => s.ParentReturnBox = v + 1, "（孵化メニューの親のボックス）");
                     AddInt("親1がいる手持ち（1〜6）", () => s.Parent1PartySlot, v => s.Parent1PartySlot = v, 1, 6);
                     AddInt("親2がいる手持ち（1〜6）", () => s.Parent2PartySlot, v => s.Parent2PartySlot = v, 1, 6);
@@ -151,13 +153,7 @@ namespace AutoGameApprication
                     AddInt("1 回に手持ちへ入れるタマゴの数", () => s.EggsPerBatch, v => s.EggsPerBatch = v, 1, 5);
                     if (step == GameState.PrepareHatching)
                     {
-                        AddHeader("孵化用のポケモン（タマゴより先に手持ちへ）");
-                        AddText("孵化用のポケモンの名前", () => s.HatcherName, v => s.HatcherName = v.Trim(),
-                            "空欄なら孵化用のポケモンは手持ちに加えません");
-                        AddText("特性（これと一致するものだけ選ぶ）", () => s.HatcherAbility, v => s.HatcherAbility = v.Trim(),
-                            "ボックスの右の欄の「とくせい」と比べます。ジャッジの表示のときは X で通常の表示に切りかえてから読みます");
-                        AddBoxChoice("孵化用のポケモンのボックス", () => s.HatcherBox - 1, v => s.HatcherBox = v + 1, "（全部のボックスを R で順に探す）");
-                        AddInt("孵化用のポケモンを入れる手持ち（1〜6）", () => s.HatcherPartySlot, v => s.HatcherPartySlot = v, 1, 6);
+                        AddHatcher();
                     }
 
                     AddBoxCommon();
@@ -187,11 +183,23 @@ namespace AutoGameApprication
             }
         }
 
+        /// <summary>孵化用のポケモンの設定欄（手持ちの整理と孵化の準備で同じ設定を使う）。</summary>
+        private void AddHatcher()
+        {
+            HatchStepSettings s = StepSettings;
+            AddHeader("孵化用のポケモン（親1と入れかえる）");
+            AddText("孵化用のポケモンの名前", () => s.HatcherName, v => s.HatcherName = v.Trim(),
+                "空欄なら孵化用のポケモンは手持ちに加えず、親をボックスへ戻します");
+            AddText("特性（これと一致するものだけ選ぶ）", () => s.HatcherAbility, v => s.HatcherAbility = v.Trim(),
+                "ボックスの右の欄の「とくせい」と比べます。ジャッジの表示のときは X で通常の表示に切りかえてから読みます");
+            AddBoxChoice("孵化用のポケモンのボックス", () => s.HatcherBox - 1, v => s.HatcherBox = v + 1, "（全部のボックスを R で順に探す）");
+        }
+
         private static string DescribeStep(GameState step) => step switch
         {
             GameState.GatherParents =>
-                "X → メニューの「ボックス」→ 親のボックスへ L/R で切りかえ（ボックス名を文字認識で確認）→ ポケモンのいるマスを順に選び、右上の名前（ニックネームと 2 行目）が親の名前と一致したら Y でつかんで手持ちへ置きます。" +
-                "先に手持ちを確かめ、もういれば探しません。最後に右上の名前で手持ちに入ったことを確かめて、B でボックスを閉じます。",
+                "X → メニューの「ボックス」→ 親のボックスへ L/R で切りかえ（ボックス名を文字認識で確認）→ ポケモンのいるマスを順に選び、右上の名前（ニックネームと 2 行目）が親1・親2の名前と一致したら Y でつかんで手持ちの指定の位置と入れかえます。" +
+                "親1・親2の位置以外の手持ちは、全部ボックスの空いているマスへ預けます。最後に右上の名前で確かめて、B でボックスを閉じます。",
             GameState.GetEggPower =>
                 "目的地が選ばれていれば、そらをとぶ → 着いた後のルートで店員の前へ。A で話しかけ、レストランのメニュー画面になったら、右のページの料理名を読みながら設定の料理（フィスのコンポート）を選びます。" +
                 "支払い（おこづかいで払う）と会話を A で送り、食事の画面の右上に「タマゴパワー」が出たことを確かめます。「またのご来店を…」が出たら、ルートが選ばれていればレストランと町を出ます",
@@ -200,10 +208,11 @@ namespace AutoGameApprication
             GameState.WaitEggGeneration =>
                 "タマゴパワーが続く間（既定 30 分）、間隔（既定 5 分）ごとにバスケットを確かめます。待っている間は 5 秒ごとにピクニック画面のままか確認し、見失ったら止めます。ルートが選ばれていればバスケットの前へ歩き、A でタマゴを受け取ります",
             GameState.SetupParty =>
-                "ボックスを開き、手持ちの親（右上の名前で確認）を、戻すボックスの空いているマスへ移します。",
+                "ボックスを開き、名前と特性（ほのおのからだ）が一致する孵化用のポケモンを探して、手持ちの親1と入れかえます（親1は孵化用のポケモンがいたマスへ入ります）。" +
+                "続けて残りの手持ち（親2など）を同じボックスの空いているマスへ預けます。孵化用のポケモンが空欄なら、手持ちの親を戻すボックスの空いているマスへ移します。",
             GameState.PrepareHatching =>
-                "孵化用のポケモンが設定されていれば、名前と特性（ほのおのからだ）が一致するポケモンを手持ちの指定の位置に置きます（名前が同じでも特性が違えば選びません）。" +
-                "続けてタマゴのボックスへ切りかえ、右上の名前が「タマゴ」のマスを探して、手持ちの指定の位置から順に移します",
+                "孵化用のポケモンが手持ちにいるか確かめます（いなければ手持ちの整理と同じく親1と入れかえ、残りを預けます。名前が同じでも特性が違えば選びません）。" +
+                "続けてタマゴのボックスへ切りかえ、右上の名前が「タマゴ」のマスを探して、手持ちの 2 番目から順に移します",
             GameState.Hatching =>
                 "ピクニック中なら終わってから、左スティックで円を描いて走り回ります。会話の文字を読み、「おや？」なら A、「うまれた」なら孵化として数え、手持ちのタマゴの数だけ孵ったら終わります。",
             GameState.CheckShiny =>

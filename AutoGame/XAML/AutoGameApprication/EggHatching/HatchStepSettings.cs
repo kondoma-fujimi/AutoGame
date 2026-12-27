@@ -32,10 +32,10 @@ namespace AutoGameApprication.EggHatching
         // ---- 1. 親1・親2を手持ちに加える ----
 
         /// <summary>親1を入れる手持ちの位置（1〜6）。そこにいたポケモンはボックスの親1がいたマスへ入れかわる。</summary>
-        public int Parent1PartySlot { get; set; } = 2;
+        public int Parent1PartySlot { get; set; } = 1;
 
         /// <summary>親2を入れる手持ちの位置（1〜6）。</summary>
-        public int Parent2PartySlot { get; set; } = 3;
+        public int Parent2PartySlot { get; set; } = 2;
 
         /// <summary>
         /// 親1の見本のアイコン（ゲーム画面のボックスのマスから切り出した PNG）。あれば似ているマスから先に名前を確かめる。
@@ -122,9 +122,6 @@ namespace AutoGameApprication.EggHatching
         /// <summary>孵化用のポケモンの特性。ボックスの右の「とくせい」がこれと一致するポケモンだけを手持ちに加える。</summary>
         public string HatcherAbility { get; set; } = "ほのおのからだ";
 
-        /// <summary>孵化用のポケモンを入れる手持ちの位置（1〜6）。</summary>
-        public int HatcherPartySlot { get; set; } = 1;
-
         // ---- 7. 孵化（走り回る） ----
 
         /// <summary>ピクニック画面のままなら、ピクニックを終わるボタン（画面左下の案内）。</summary>
@@ -164,7 +161,6 @@ namespace AutoGameApprication.EggHatching
             EggBox = Math.Max(1, EggBox);
             ParentReturnBox = Math.Max(0, ParentReturnBox);
             EggPowerMinutes = Math.Max(0, EggPowerMinutes);
-            HatcherPartySlot = Math.Clamp(HatcherPartySlot, 1, 6);
             HatcherBox = Math.Max(0, HatcherBox);
             HatcherName ??= string.Empty;
             HatcherAbility ??= string.Empty;

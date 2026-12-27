@@ -95,7 +95,7 @@ namespace AutoGameApprication.EggHatching
             GameState.GetEggPower => "卵パワーを得る（レストラン）",
             GameState.StartPicnic => "ピクニックを始める",
             GameState.WaitEggGeneration => "タマゴができるのを待つ",
-            GameState.SetupParty => "手持ちを整理する（親をボックスへ）",
+            GameState.SetupParty => "手持ちを整理する（孵化用と親1を入れかえ）",
             GameState.PrepareHatching => "孵化の準備（タマゴを手持ちへ）",
             GameState.Hatching => "孵化（走り回る）",
             GameState.CheckShiny => "色違いの確認",
@@ -126,7 +126,7 @@ namespace AutoGameApprication.EggHatching
                     SetupParty(cancellationToken);
                     return GameState.PrepareHatching;
                 case GameState.PrepareHatching:
-                    EnsureHatcherInParty(cancellationToken);
+                    EnsureHatcherInParty(false, cancellationToken);
                     if (MoveEggsToParty(cancellationToken) == 0)
                     {
                         throw new HatchStepException($"ボックス{S.EggBox}にタマゴが見つかりません。タマゴのボックスの設定を確認してください。");
@@ -287,6 +287,24 @@ namespace AutoGameApprication.EggHatching
                     VerifyParentInParty(parent, cancellationToken);
                     settledSlots.Add(parent.Slot);
                     pending.Remove(parent);
+                }
+
+                // 親1・親2の位置以外の手持ちは、全部ボックスへ預ける。
+                if (DepositPartyExcept(settledSlots, cancellationToken) > 0)
+                {
+                    foreach (ParentTarget parent in parents)
+                    {
+                        int at = FindInParty(parent.Name, new HashSet<int>(), cancellationToken);
+                        if (at < 0)
+                        {
+                            throw new HatchStepException($"手持ちを預けた後、{parent.Label}「{parent.Name}」が手持ちに見つかりません。");
+                        }
+
+                        if (at != parent.Slot)
+                        {
+                            _log($"手持ちが上に詰まり、{parent.Label}「{parent.Name}」は手持ち{at + 1}にいます。");
+                        }
+                    }
                 }
             }
             finally
@@ -637,7 +655,22 @@ namespace AutoGameApprication.EggHatching
         // 5. 手持ちを整理する（親をボックスへ戻す）
         // ------------------------------------------------------------------
 
+        /// <summary>
+        /// 孵化用のポケモンが設定されていれば、孵化用のポケモンを親1と入れかえ（親1は孵化用のポケモンがいたマスへ）、
+        /// 残りの手持ちも同じボックスへ預ける。設定されていなければ、親を戻すボックスへ親を戻す。
+        /// </summary>
         private void SetupParty(CancellationToken cancellationToken)
+        {
+            if (string.IsNullOrWhiteSpace(S.HatcherName))
+            {
+                ReturnParentsToBox(cancellationToken);
+                return;
+            }
+
+            EnsureHatcherInParty(true, cancellationToken);
+        }
+
+        private void ReturnParentsToBox(CancellationToken cancellationToken)
         {
             RequireOcr("手持ちの親を名前で確かめる");
             OpenBox(cancellationToken);
@@ -680,11 +713,13 @@ namespace AutoGameApprication.EggHatching
         // ------------------------------------------------------------------
 
         /// <summary>
-        /// 孵化用のポケモン（名前と特性が設定と一致するもの）を、手持ちの指定の位置に置く。
-        /// 指定の位置にもういればそのまま。手持ちのほかの位置 → 設定のボックス（無ければ全部のボックスを R で順に）の順で探す。
+        /// 孵化用のポケモン（名前と特性が設定と一致するもの）を手持ちに入れる。
+        /// 手持ちにいなければ、設定のボックス（無ければ全部のボックスを R で順に）から探し、手持ちの親1と入れかえる
+        /// （親1は孵化用のポケモンがいたマスへ入る）。そのあと残りの手持ちを同じボックスへ預ける。
+        /// arrangeParty が true なら、孵化用のポケモンが初めから手持ちにいても、ほかの手持ちを預ける。
         /// 名前が一致しても特性が違うポケモン（ほのおのからだでないもの）は選ばない。
         /// </summary>
-        private void EnsureHatcherInParty(CancellationToken cancellationToken)
+        private void EnsureHatcherInParty(bool arrangeParty, CancellationToken cancellationToken)
         {
             if (string.IsNullOrWhiteSpace(S.HatcherName))
             {
@@ -694,43 +729,46 @@ namespace AutoGameApprication.EggHatching
 
             RequireOcr("孵化用のポケモンの名前と特性を読む");
             OpenBox(cancellationToken);
-            int slot = S.HatcherPartySlot - 1;
             string description = $"孵化用のポケモン「{S.HatcherName}」（特性: {S.HatcherAbility}）";
-            if (IsHatcherAt(BoxPosition.PartySlot(slot), cancellationToken))
+            int inParty = FindHatcherInParty(cancellationToken);
+            if (inParty >= 0)
             {
-                _log($"{description}は手持ち{slot + 1}にいます。");
+                _log($"{description}は手持ち{inParty + 1}にいます。");
+                if (arrangeParty)
+                {
+                    if (S.HatcherBox > 0)
+                    {
+                        GoToBox(Math.Min(S.HatcherBox, BoxCount) - 1, cancellationToken);
+                    }
+
+                    DepositPartyExcept(new HashSet<int> { inParty }, cancellationToken);
+                    VerifyHatcherInParty(cancellationToken);
+                }
+
                 return;
             }
 
-            for (int other = 0; other < BoxScreenVision.PartyCount; other++)
+            // 親1のいる位置と入れかえる。親1が見つからなければ、親1を入れる手持ちの位置を使う。
+            int slot = string.IsNullOrWhiteSpace(Egg.Parent1.PokemonName)
+                ? -1
+                : FindInParty(Egg.Parent1.PokemonName, new HashSet<int>(), cancellationToken);
+            if (slot < 0)
             {
-                if (other == slot || !IsOccupiedAt(BoxPosition.PartySlot(other), cancellationToken))
-                {
-                    continue;
-                }
-
-                if (IsHatcherAt(BoxPosition.PartySlot(other), cancellationToken))
-                {
-                    _log($"{description}が手持ち{other + 1}にいるので、手持ち{slot + 1}へ入れかえます。");
-                    MovePokemon(BoxPosition.PartySlot(other), BoxPosition.PartySlot(slot), cancellationToken);
-                    VerifyHatcher(slot, cancellationToken);
-                    return;
-                }
+                slot = S.Parent1PartySlot - 1;
+                _log($"手持ちに親1「{Egg.Parent1.PokemonName}」が見つからないので、手持ち{slot + 1}と入れかえます。");
             }
 
+            bool found = false;
             if (S.HatcherBox > 0)
             {
                 int box = Math.Min(S.HatcherBox, BoxCount) - 1;
                 GoToBox(box, cancellationToken);
-                if (TryMoveHatcherFromCurrentBox(BoxName(box), slot, cancellationToken))
-                {
-                    return;
-                }
+                found = TryMoveHatcherFromCurrentBox(BoxName(box), slot, cancellationToken);
             }
             else
             {
                 _log($"{description}を、今のボックスから R で順に探します。");
-                for (int i = 0; i < BoxCount; i++)
+                for (int i = 0; i < BoxCount && !found; i++)
                 {
                     if (i > 0)
                     {
@@ -741,14 +779,100 @@ namespace AutoGameApprication.EggHatching
                     using Mat frame = CaptureBase(cancellationToken);
                     (string text, int index) = ReadBoxName(frame);
                     string label = index >= 0 ? BoxName(index) : $"ボックス「{PokemonNameMatcher.Display(text)}」";
-                    if (TryMoveHatcherFromCurrentBox(label, slot, cancellationToken))
-                    {
-                        return;
-                    }
+                    found = TryMoveHatcherFromCurrentBox(label, slot, cancellationToken);
                 }
             }
 
-            throw new HatchStepException($"{description}が見つかりません。名前・特性・ボックスの設定を確認してください。");
+            if (!found)
+            {
+                throw new HatchStepException($"{description}が見つかりません。名前・特性・ボックスの設定を確認してください。");
+            }
+
+            // 残りの手持ちは、親1を入れかえたのと同じボックスへ預ける（空きが無ければ次のボックスへ）。
+            DepositPartyExcept(new HashSet<int> { slot }, cancellationToken);
+            VerifyHatcherInParty(cancellationToken);
+        }
+
+        /// <summary>
+        /// 手持ちの keep 以外の位置にいるポケモンを、今のボックスの空いているマスへ預ける。空きが無ければ R で次のボックスへ進む。
+        /// 手持ちは抜けたところが上に詰まるので、下の位置から順に預ける。預けた数を返す。
+        /// </summary>
+        private int DepositPartyExcept(ISet<int> keep, CancellationToken cancellationToken)
+        {
+            int deposited = 0;
+            int boxesTried = 0;
+            for (int slot = BoxScreenVision.PartyCount - 1; slot >= 0; slot--)
+            {
+                if (keep.Contains(slot))
+                {
+                    continue;
+                }
+
+                BoxPosition position = BoxPosition.PartySlot(slot);
+                MoveCursor(position, cancellationToken);
+                string name;
+                using (Mat frame = CaptureBase(cancellationToken))
+                {
+                    if (!BoxScreenVision.IsOccupied(frame, position))
+                    {
+                        continue;
+                    }
+
+                    (string nickname, string species) = ReadNames(frame);
+                    name = PokemonNameMatcher.Display(string.IsNullOrWhiteSpace(species) ? nickname : species);
+                }
+
+                BoxPosition empty = EmptyCells(cancellationToken).FirstOrDefault(BoxPosition.None);
+                while (!empty.IsValid)
+                {
+                    if (++boxesTried >= BoxCount)
+                    {
+                        throw new HatchStepException("手持ちを預ける空きのあるボックスが見つかりません。");
+                    }
+
+                    _log("このボックスに空きがないので、次のボックスへ進みます。");
+                    Press(SwitchButton.R, 700, "次のボックスへ", cancellationToken);
+                    empty = EmptyCells(cancellationToken).FirstOrDefault(BoxPosition.None);
+                }
+
+                _log($"手持ち{slot + 1}の「{name}」をボックスの{empty}へ預けます。");
+                MovePokemon(position, empty, cancellationToken);
+                deposited++;
+            }
+
+            if (deposited > 0)
+            {
+                _log($"手持ちを {deposited} 匹預けました。");
+            }
+
+            return deposited;
+        }
+
+        /// <summary>手持ちから孵化用のポケモン（名前と特性が一致）を探す。いなければ -1。</summary>
+        private int FindHatcherInParty(CancellationToken cancellationToken)
+        {
+            for (int slot = 0; slot < BoxScreenVision.PartyCount; slot++)
+            {
+                BoxPosition position = BoxPosition.PartySlot(slot);
+                MoveCursor(position, cancellationToken);
+                if (IsOccupiedAt(position, cancellationToken) && IsHatcherAt(position, cancellationToken))
+                {
+                    return slot;
+                }
+            }
+
+            return -1;
+        }
+
+        private void VerifyHatcherInParty(CancellationToken cancellationToken)
+        {
+            int at = FindHatcherInParty(cancellationToken);
+            if (at < 0)
+            {
+                throw new HatchStepException($"手持ちに孵化用のポケモン「{S.HatcherName}」を入れられませんでした。");
+            }
+
+            _log($"孵化用のポケモン「{S.HatcherName}」は手持ち{at + 1}にいます。");
         }
 
         private bool TryMoveHatcherFromCurrentBox(string boxLabel, int slot, CancellationToken cancellationToken)
@@ -775,9 +899,9 @@ namespace AutoGameApprication.EggHatching
                     continue;
                 }
 
-                _log($"孵化用のポケモン「{S.HatcherName}」（特性: {ability}）を{boxLabel}の{cell}で見つけました。手持ち{slot + 1}へ移します。");
+                _log($"孵化用のポケモン「{S.HatcherName}」（特性: {ability}）を{boxLabel}の{cell}で見つけました。");
+                _log($"手持ち{slot + 1}の親1は、{boxLabel}の{cell}へ入れかわります。");
                 MovePokemon(cell, BoxPosition.PartySlot(slot), cancellationToken);
-                VerifyHatcher(slot, cancellationToken);
                 return true;
             }
 
@@ -808,14 +932,6 @@ namespace AutoGameApprication.EggHatching
         {
             using Mat frame = CaptureBase(cancellationToken);
             return BoxScreenVision.IsOccupied(frame, position);
-        }
-
-        private void VerifyHatcher(int slot, CancellationToken cancellationToken)
-        {
-            if (!IsHatcherAt(BoxPosition.PartySlot(slot), cancellationToken))
-            {
-                throw new HatchStepException($"手持ち{slot + 1}に孵化用のポケモン「{S.HatcherName}」を入れられませんでした。");
-            }
         }
 
         /// <summary>
