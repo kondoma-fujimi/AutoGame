@@ -657,6 +657,64 @@ namespace AutoGameApprication
             RefreshPlaces();
         }
 
+        /// <summary>地図全体を回って、未登録のそらをとぶ地点を探して足す。終わったら、まだ地図に無い地点一覧の名前もログに出す。</summary>
+        private void FindNewButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (!int.TryParse(SurveyWidthTextBox.Text, out int width) || width is < 1 or > 500 ||
+                !int.TryParse(SurveyHeightTextBox.Text, out int height) || height is < 1 or > 500)
+            {
+                AddLog("横・縦を数字で入れてください。");
+                return;
+            }
+
+            if (!int.TryParse(StepMillisecondsTextBox.Text, out int unitMilliseconds) || unitMilliseconds is < 1 or > 3000 ||
+                !int.TryParse(LongStepMillisecondsTextBox.Text, out int longMilliseconds) || longMilliseconds is < 1 or > 3000)
+            {
+                AddLog("通常・長めの時間は 1〜3000ms で入れてください。");
+                return;
+            }
+
+            MapAtlas atlas = EnsureAtlas();
+            Run("未登録の地点を探して登録", token =>
+            {
+                _runner!.EnsureMapOpen(token);
+                _navigator!.ManualRefreshFrame(token);
+                try
+                {
+                    _navigator.ManualFindUnregistered(atlas, width, height, unitMilliseconds, longMilliseconds,
+                        () => Dispatcher.BeginInvoke(() =>
+                        {
+                            RefreshPlaces();
+                            UpdatePosition();
+                        }),
+                        token);
+                }
+                finally
+                {
+                    // 地点一覧にあって、まだ地図に無い名前（ゲームで開いていない祠・十景などもある）。
+                    List<string> missing = MapReference.ParseFlyPointList(ReadFlyPointListLines())
+                        .Where(point => MapNames.ListNames(point.Name).All(name => atlas.FindNamed(name) is null))
+                        .Select(point => point.Name.Replace("※", "").Trim())
+                        .ToList();
+                    Dispatcher.BeginInvoke(() => AddLog(missing.Count == 0
+                        ? "地点一覧の地点は全部地図にあります。"
+                        : $"地点一覧にあって、まだ地図に無い地点 {missing.Count} か所: {string.Join("、", missing)}（「プロジェクトに保存」を忘れずに）"));
+                }
+            });
+        }
+
+        private static IEnumerable<string> ReadFlyPointListLines()
+        {
+            string path = Path.Combine(ScreenTemplateCatalog.DefaultDirectory, new MapReferenceDefinition().FlyPointList);
+            if (!File.Exists(path))
+            {
+                return Array.Empty<string>();
+            }
+
+            // DLC（キタカミ・ブルーベリー学園）の表は地図が別なので除く。
+            return File.ReadAllLines(path).TakeWhile(line => !line.StartsWith("## 別枠", StringComparison.Ordinal));
+        }
+
         private void SortComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (IsLoaded)

@@ -1437,6 +1437,168 @@ namespace AutoGameApprication.Navigation
             return icon;
         }
 
+        /// <summary>
+        /// 地図全体（横 width・縦 height マス）を画面 1 枚分ずつ回り、画面に見えるそらをとぶのマークのうち、
+        /// 登録済みの地点から離れている（未登録の）ものへ動いて札を読み、地点一覧にある名前なら地図に足す。
+        /// 登録済みのマークに寄ったときは、その地点の座標で今の座標を直す（ずれをためない）。
+        /// 始める前に、近くのマークの札で今の座標を合わせる。見つけて足した地点の名前を返す。
+        /// </summary>
+        public List<string> ManualFindUnregistered(
+            MapAtlas atlas, int width, int height, int unitMilliseconds, int longMilliseconds, Action? onRegistered, CancellationToken cancellationToken)
+        {
+            RequireIcons();
+            _namesAtlas = atlas;
+            if (atlas.GridPixelsX is not double gx || atlas.GridPixelsY is not double gy)
+            {
+                throw new NavigationException("1 マスの量をまだ覚えていません。地図作成で通常の上下左右を 1 回動かしてください。");
+            }
+
+            if (_labels is null)
+            {
+                throw new NavigationException("文字認識が使えないので札を読めません。");
+            }
+
+            _manualFrame?.Dispose();
+            Frame fresh = Frame.Capture(_io, cancellationToken);
+            WakeCursor(ref fresh, cancellationToken);
+            _manualFrame = fresh;
+            CalibrateCursor(_manualFrame);
+            ManualSteps.Clear();
+            _manualHistory.Clear();
+            _escapeRounds.Clear();
+
+            // 今の座標を、近くの登録済みのマークの札で合わせる。
+            string? first = ReadNameNearHere(atlas, unitMilliseconds, longMilliseconds, cancellationToken);
+            if (first is not null && atlas.FindNamed(first) is { GridX: double fx, GridY: double fy })
+            {
+                ManualGrid = new Point2d(fx, fy);
+                ManualOriginKnown = true;
+                _log($"札は「{first}」なので、今は座標 ({fx:0.#}, {fy:0.#}) です。ここから探し始めます。");
+            }
+            else if (!ManualOriginKnown)
+            {
+                throw new NavigationException("今の座標が分かりません。登録済みの地点のマークの近くにカーソルを置いてから始めてください。");
+            }
+
+            Point2d? Registered(Point2d grid, double within) =>
+                atlas.Icons.Where(icon => icon.GridX is not null && icon.GridY is not null && !string.IsNullOrWhiteSpace(icon.Name))
+                    .Select(icon => new Point2d(icon.GridX!.Value, icon.GridY!.Value))
+                    .Where(known => Distance(known, grid) <= within)
+                    .Cast<Point2d?>()
+                    .FirstOrDefault();
+
+            var added = new List<string>();
+            var visited = new List<Point2d>();
+            var unreadable = new List<Point2d>();
+            // 画面 1 枚に見える広さの 6 割ずつ進む（見落としが無いよう少し重ねる）。
+            int stepX = Math.Max(4, (int)(_options.ShiftWidth * 0.6 / gx));
+            int stepY = Math.Max(3, (int)(_options.ShiftHeight * 0.6 / gy));
+            var stops = new List<Point2d>();
+            bool forward = true;
+            for (int y = stepY / 2; y <= height + stepY / 2; y += stepY)
+            {
+                var row = new List<Point2d>();
+                for (int x = stepX / 2; x <= width + stepX / 2; x += stepX)
+                {
+                    row.Add(new Point2d(Math.Min(x, width), Math.Min(y, height)));
+                }
+
+                if (!forward)
+                {
+                    row.Reverse();
+                }
+
+                stops.AddRange(row);
+                forward = !forward;
+            }
+
+            // 今いる所から近い順に回り始める（遠回りしない）。
+            int start = stops.Select((stop, index) => (stop, index)).MinBy(item => Distance(item.stop, ManualGrid)).index;
+            stops = stops.Skip(start).Concat(stops.Take(start)).ToList();
+            _log($"画面 1 枚ずつ（横 {stepX}・縦 {stepY} マスおき）{stops.Count} か所を回って、未登録のマークを探します。");
+
+            for (int i = 0; i < stops.Count; i++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                Point2d stop = stops[i];
+                _log($"[{i + 1}/{stops.Count}] 座標 ({stop.X:0}, {stop.Y:0}) へ動いて、見えるマークを確かめます。");
+                if (!ManualGoToGrid(atlas, stop, unitMilliseconds, longMilliseconds, cancellationToken))
+                {
+                    _log("ここまで動けなかったので、次へ進みます。");
+                }
+
+                Frame frame = _manualFrame ?? Frame.Capture(_io, cancellationToken);
+                _manualFrame = frame;
+                Point2d here = ManualGrid;
+                List<Point2d> candidates = Detect(frame)
+                    .Select(icon => here + new Point2d((icon.Center.X - Cursor.X) / gx, (icon.Center.Y - Cursor.Y) / gy))
+                    .Where(grid => grid.X >= -1 && grid.Y >= -1 && grid.X <= width + 1 && grid.Y <= height + 1)
+                    .Where(grid => Registered(grid, 2.0) is null)
+                    .Where(grid => visited.All(done => Distance(done, grid) > 1.5))
+                    .OrderBy(grid => Distance(grid, here))
+                    .ToList();
+                foreach (Point2d mark in candidates)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (visited.Any(done => Distance(done, mark) <= 1.5) || Registered(mark, 2.0) is not null)
+                    {
+                        continue;
+                    }
+
+                    visited.Add(mark);
+                    _log($"未登録らしいマーク（座標 ({mark.X:0.#}, {mark.Y:0.#}) 付近）へ動いて札を読みます。");
+                    ManualGoToGrid(atlas, mark, unitMilliseconds, longMilliseconds, cancellationToken);
+                    Frame current = _manualFrame ?? Frame.Capture(_io, cancellationToken);
+                    Point2d before = ManualPosition;
+                    SnapToNearbyIcon(ref current, null, cancellationToken);
+                    if (ToGrid(atlas, ManualPosition - before) is Point2d snapped)
+                    {
+                        ManualGrid = RoundGrid(ManualGrid + snapped);
+                    }
+
+                    string? name = ReadPopup(ref current, cancellationToken);
+                    _manualFrame = current;
+                    if (name is null || !_lastPopupKnown)
+                    {
+                        _log(name is null ? "札を読めませんでした。" : $"札「{name}」は地点一覧に無い名前なので、登録しません。");
+                        unreadable.Add(ManualGrid);
+                        continue;
+                    }
+
+                    if (atlas.FindNamed(name) is { GridX: double kx, GridY: double ky })
+                    {
+                        // 登録済みの地点だった（地図の座標が離れている）。その地点の座標で今の座標を直す。
+                        _log($"札は登録済みの「{name}」でした（地図の座標 ({kx:0.#}, {ky:0.#})、ここは ({ManualGrid.X:0.#}, {ManualGrid.Y:0.#}) の見込み）。今の座標を地図の座標に合わせます。");
+                        ManualGrid = new Point2d(kx, ky);
+                        continue;
+                    }
+
+                    // 新しい地点として足す（近くの登録済みのアイコンを書き換えないよう、必ず新しく作る）。
+                    Point2d position = ManualPosition;
+                    var icon = new MapIcon
+                    {
+                        Id = atlas.Icons.Count == 0 ? 1 : atlas.Icons.Max(existing => existing.Id) + 1,
+                        Kind = "manual",
+                        Seen = 1,
+                        X = Math.Round(position.X, 1),
+                        Y = Math.Round(position.Y, 1),
+                        Block = atlas.BlockOf(position.X, position.Y),
+                        Name = name.Trim(),
+                        GridX = ManualGrid.X,
+                        GridY = ManualGrid.Y,
+                    };
+                    atlas.Icons.Add(icon);
+                    added.Add(icon.Name);
+                    _log($"見つけて登録しました: 「{icon.Name}」座標 ({ManualGrid.X:0.#}, {ManualGrid.Y:0.#})。");
+                    onRegistered?.Invoke();
+                }
+            }
+
+            _log($"探し終わりました。新しく登録した地点 {added.Count} か所" + (added.Count > 0 ? $": {string.Join("、", added)}" : "") +
+                 (unreadable.Count > 0 ? $"。札を読めなかったマーク {unreadable.Count} か所: {string.Join(" ", unreadable.Select(g => $"({g.X:0.#}, {g.Y:0.#})"))}" : "") + "。");
+            return added;
+        }
+
         /// <summary>マップを開き直したり縮尺を変えたりした後に、手動の操作で使う画面を取り直す（座標はそのまま）。</summary>
         public void ManualRefreshFrame(CancellationToken cancellationToken)
         {

@@ -109,6 +109,8 @@
                     <Button Content="選んだ地点へ移動（左上からの道順）" Click="GoButton_Click"
                             ToolTip="一覧で選んだ地点へ、覚えた道順（無ければ座標）でカーソルを合わせます。決定はしません" />
                     <Button Content="選んだ地点の名前を外す" Click="RemoveButton_Click" />
+                    <Button Content="▶ 未登録の地点を探して登録" Margin="0,2,6,2" Click="FindNewButton_Click"
+                            ToolTip="地図全体（上の横・縦のマス）を画面 1 枚ずつ回り、登録済みの地点から離れたそらをとぶのマークへ動いて札を読み、地点一覧にある名前なら足します。始める前に、登録済みの地点のマークの近くにカーソルを置いてください。保存は「プロジェクトに保存」で" />
                     <Button Content="▶ 一覧の全地点へ順に移動（テスト）" Margin="0,2,6,2" Click="TestAllButton_Click"
                             ToolTip="下の一覧に今並んでいる順番で、座標のある地点すべてへ現在地から移動して、合ったかどうかを md ファイルにまとめます（決定はしません）" />
                 </WrapPanel>
