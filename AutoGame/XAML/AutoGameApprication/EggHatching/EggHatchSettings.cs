@@ -24,6 +24,9 @@ namespace AutoGameApprication.EggHatching
         public PokemonBoxSelection Parent1 { get; set; } = new();
         public PokemonBoxSelection Parent2 { get; set; } = new();
 
+        /// <summary>孵化用のポケモン（特性ほのおのからだなど）と、それが入っているボックス。名前が空なら手持ちに加えない。</summary>
+        public PokemonBoxSelection Hatcher { get; set; } = new();
+
         /// <summary>孵化させたいポケモンと、孵化したポケモンを入れるボックス。</summary>
         public PokemonBoxSelection Hatch { get; set; } = new();
 
@@ -46,8 +49,20 @@ namespace AutoGameApprication.EggHatching
             Parent1 ??= new PokemonBoxSelection();
             Parent2 ??= new PokemonBoxSelection();
             Hatch ??= new PokemonBoxSelection();
+            Hatcher ??= new PokemonBoxSelection();
+            Hatcher.PokemonName ??= string.Empty;
             Steps ??= new HatchStepSettings();
             Steps.Normalize();
+
+            // 前の版では孵化用のポケモンを Debug の工程の設定に持っていたので、こちらへ移す。
+            if (string.IsNullOrWhiteSpace(Hatcher.PokemonName) && !string.IsNullOrWhiteSpace(Steps.HatcherName))
+            {
+                Hatcher.PokemonName = Steps.HatcherName.Trim();
+                Hatcher.BoxIndex = Steps.HatcherBox > 0 ? Steps.HatcherBox - 1 : -1;
+            }
+
+            Steps.HatcherName = string.Empty;
+            Steps.HatcherBox = 0;
             if (BoxNames is null || BoxNames.Count == 0)
             {
                 BoxNames = CreateDefaultBoxNames();

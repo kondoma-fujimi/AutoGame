@@ -64,11 +64,13 @@ namespace AutoGameApprication
             SelectPokemon(Parent1ComboBox, egg.Parent1);
             SelectPokemon(Parent2ComboBox, egg.Parent2);
             SelectPokemon(HatchComboBox, egg.Hatch);
+            SelectPokemon(HatcherComboBox, egg.Hatcher);
 
             RefreshBoxLists(egg.BoxNames);
             SelectBox(Parent1BoxComboBox, egg.Parent1);
             SelectBox(Parent2BoxComboBox, egg.Parent2);
             SelectBox(HatchBoxComboBox, egg.Hatch);
+            SelectBox(HatcherBoxComboBox, egg.Hatcher);
 
             DesiredCountTextBox.Text = egg.DesiredCount.ToString();
         }
@@ -80,26 +82,28 @@ namespace AutoGameApprication
             ReadSelection(Parent1ComboBox, Parent1BoxComboBox, egg.Parent1);
             ReadSelection(Parent2ComboBox, Parent2BoxComboBox, egg.Parent2);
             ReadSelection(HatchComboBox, HatchBoxComboBox, egg.Hatch);
+            ReadSelection(HatcherComboBox, HatcherBoxComboBox, egg.Hatcher);
             if (int.TryParse(DesiredCountTextBox.Text.Trim(), out int desiredCount) && desiredCount > 0)
             {
                 egg.DesiredCount = desiredCount;
             }
         }
 
-        private IEnumerable<ComboBox> PokemonComboBoxes => new[] { Parent1ComboBox, Parent2ComboBox, HatchComboBox };
+        private IEnumerable<ComboBox> PokemonComboBoxes => new[] { Parent1ComboBox, Parent2ComboBox, HatcherComboBox, HatchComboBox };
 
-        private IEnumerable<ComboBox> BoxComboBoxes => new[] { Parent1BoxComboBox, Parent2BoxComboBox, HatchBoxComboBox };
+        private IEnumerable<ComboBox> BoxComboBoxes => new[] { Parent1BoxComboBox, Parent2BoxComboBox, HatcherBoxComboBox, HatchBoxComboBox };
 
         private static void SelectPokemon(ComboBox comboBox, PokemonBoxSelection selection)
         {
+            var candidates = (IEnumerable<PokemonEntry>)comboBox.ItemsSource;
             PokemonEntry? entry = selection.DexNo > 0
-                ? ((IEnumerable<PokemonEntry>)comboBox.ItemsSource).FirstOrDefault(item => item.DexNo == selection.DexNo)
-                : null;
+                ? candidates.FirstOrDefault(item => item.DexNo == selection.DexNo)
+                : candidates.FirstOrDefault(item => item.Name == selection.PokemonName);
             comboBox.SelectedItem = entry;
             if (entry is null)
             {
-                // このゲームタイトルに出ないポケモンが保存されていた場合も名前は残しておく
-                comboBox.Text = selection.DexNo > 0 ? selection.PokemonName : string.Empty;
+                // このゲームタイトルに出ないポケモンや、Debug の画面で入れたニックネームも名前は残しておく
+                comboBox.Text = selection.PokemonName ?? string.Empty;
             }
         }
 
@@ -205,6 +209,7 @@ namespace AutoGameApprication
         {
             Image image = comboBox == Parent1ComboBox ? Parent1Sprite
                 : comboBox == Parent2ComboBox ? Parent2Sprite
+                : comboBox == HatcherComboBox ? HatcherSprite
                 : HatchSprite;
             if (comboBox.SelectedItem is not PokemonEntry entry)
             {
@@ -231,6 +236,7 @@ namespace AutoGameApprication
             {
                 "Parent1" => Parent1ComboBox,
                 "Parent2" => Parent2ComboBox,
+                "Hatcher" => HatcherComboBox,
                 _ => HatchComboBox
             };
 

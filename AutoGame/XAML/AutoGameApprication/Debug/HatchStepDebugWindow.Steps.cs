@@ -187,12 +187,11 @@ namespace AutoGameApprication
         private void AddHatcher()
         {
             HatchStepSettings s = StepSettings;
-            AddHeader("孵化用のポケモン（親1と入れかえる）");
-            AddText("孵化用のポケモンの名前", () => s.HatcherName, v => s.HatcherName = v.Trim(),
-                "空欄なら孵化用のポケモンは手持ちに加えず、親をボックスへ戻します");
+            AddHeader("孵化用のポケモン（孵化メニューと同じ設定。親1と入れかえる）");
+            AddPokemonSelection("孵化用のポケモン", Egg.Hatcher, "空欄なら孵化用のポケモンは手持ちに加えず、親をボックスへ戻します");
             AddText("特性（これと一致するものだけ選ぶ）", () => s.HatcherAbility, v => s.HatcherAbility = v.Trim(),
                 "ボックスの右の欄の「とくせい」と比べます。ジャッジの表示のときは X で通常の表示に切りかえてから読みます");
-            AddBoxChoice("孵化用のポケモンのボックス", () => s.HatcherBox - 1, v => s.HatcherBox = v + 1, "（全部のボックスを R で順に探す）");
+            AddBool("指定のボックスに居なければ全部のボックスを探す", () => s.SearchAllBoxes, v => s.SearchAllBoxes = v);
         }
 
         private static string DescribeStep(GameState step) => step switch
@@ -236,6 +235,13 @@ namespace AutoGameApprication
 
         private void AddParent(string label, PokemonBoxSelection selection, Func<byte[]> getIcon, Action<byte[]> setIcon)
         {
+            AddPokemonSelection(label, selection, null);
+            AddIcon($"{label}の見本のアイコン（任意）", getIcon, setIcon);
+        }
+
+        /// <summary>ポケモン名とボックスの欄（孵化メニューの設定と同じものを編集する）。</summary>
+        private void AddPokemonSelection(string label, PokemonBoxSelection selection, string? emptyNote)
+        {
             AddText($"{label}のポケモン名", () => selection.PokemonName, text =>
             {
                 text = text.Trim();
@@ -246,14 +252,13 @@ namespace AutoGameApprication
                     ? $"「{text}」は図鑑に見つかりません（ニックネームならこのまま名前で探します）"
                     : "";
                 _eggSettingsChanged?.Invoke();
-            }, "ボックスの右上に出る名前（ニックネームか 2 行目のポケモン名）と比べます");
+            }, "ボックスの右上に出る名前（ニックネームか 2 行目のポケモン名）と比べます" + (emptyNote is null ? "" : "。" + emptyNote));
             AddBoxChoice($"{label}のボックス", () => selection.BoxIndex, index =>
             {
                 selection.BoxIndex = index;
                 selection.BoxName = index >= 0 && index < Egg.BoxNames.Count ? Egg.BoxNames[index] : string.Empty;
                 _eggSettingsChanged?.Invoke();
             }, "（未選択：全部のボックスを探す）");
-            AddIcon($"{label}の見本のアイコン（任意）", getIcon, setIcon);
         }
 
         /// <summary>見本のアイコン（ゲーム画面のボックスのマスを切り出した画像）を選ぶ欄。</summary>

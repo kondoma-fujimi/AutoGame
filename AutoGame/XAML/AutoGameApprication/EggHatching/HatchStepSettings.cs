@@ -46,7 +46,7 @@ namespace AutoGameApprication.EggHatching
         /// <summary>親2の見本のアイコン。</summary>
         public byte[] Parent2IconPng { get; set; } = Array.Empty<byte>();
 
-        /// <summary>指定したボックスに親がいなければ、ほかのボックスも順に探す。</summary>
+        /// <summary>指定したボックスに親・孵化用のポケモンがいなければ、ほかのボックスも順に探す。</summary>
         public bool SearchAllBoxes { get; set; }
 
         // ---- 2. 卵パワーを得る（レストラン） ----
@@ -113,10 +113,10 @@ namespace AutoGameApprication.EggHatching
         /// <summary>1 回に手持ちへ入れるタマゴの数（最大 5）。</summary>
         public int EggsPerBatch { get; set; } = 5;
 
-        /// <summary>孵化用のポケモン（特性ほのおのからだなど、タマゴが早く孵るポケモン）の名前。空欄なら手持ちに加えない。</summary>
+        /// <summary>古いプロジェクトファイルの読み込み用。孵化用のポケモンは EggHatchSettings.Hatcher に移した。</summary>
         public string HatcherName { get; set; } = string.Empty;
 
-        /// <summary>孵化用のポケモンが入っているボックス（1 始まり。0 なら全部のボックスを R で順に探す）。</summary>
+        /// <summary>古いプロジェクトファイルの読み込み用（1 始まり。0 は未指定）。EggHatchSettings.Hatcher に移した。</summary>
         public int HatcherBox { get; set; }
 
         /// <summary>孵化用のポケモンの特性。ボックスの右の「とくせい」がこれと一致するポケモンだけを手持ちに加える。</summary>
