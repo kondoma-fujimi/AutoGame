@@ -279,8 +279,26 @@ namespace AutoGameApprication
         }
 
         /// <summary>一覧で書き換えた地点の道順を、新しい座標に合わせて作り直す。</summary>
+        /// <summary>一覧はふだん書き換えられない。選んだ行だけ、このボタンで書き換えられるようにする。</summary>
+        private void EditPlaceButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (PlaceList.SelectedItem is not MapIcon icon)
+            {
+                AddLog("編集する行を一覧から選んでください。");
+                return;
+            }
+
+            PlaceList.IsReadOnly = false;
+            PlaceList.CurrentCell = new DataGridCellInfo(icon, PlaceList.Columns[0]);
+            PlaceList.Focus();
+            PlaceList.BeginEdit();
+            AddLog($"「{icon.Name}」を編集できます。Enter で確定、Esc で取り消します。");
+        }
+
         private void PlaceList_RowEditEnding(object? sender, DataGridRowEditEndingEventArgs e)
         {
+            // 確定・取り消しのどちらでも、終わったら書き換えられない状態に戻す。
+            Dispatcher.BeginInvoke(() => PlaceList.IsReadOnly = true);
             if (e.EditAction != DataGridEditAction.Commit || e.Row.Item is not MapIcon icon)
             {
                 return;

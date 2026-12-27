@@ -749,6 +749,9 @@ namespace AutoGameApprication.Navigation
         /// <summary>AlignFromHere で、登録した座標から離れた所で目的地の札が出たとき、その所の座標（見込み）。座標を直す候補。</summary>
         public Point2d? LastAlignSuggestion { get; private set; }
 
+        // 札を使わずに、前の地点から数えた座標のまま向かうときの印。
+        private const string FallbackHere = "\u0001前の座標";
+
         /// <summary>AlignFromHere で合わなかったときの原因（合ったら null）。</summary>
         public string? LastAlignFailure { get; private set; }
 
@@ -1766,11 +1769,23 @@ namespace AutoGameApprication.Navigation
             int unit = Math.Max(1, atlas.GridStepMilliseconds);
             int longMilliseconds = unit * 2;
             var targetGrid = new Point2d(target.GridX!.Value, target.GridY!.Value);
+            bool knownBefore = ManualOriginKnown;
             string? name = ReadNameNearHere(atlas, unit, longMilliseconds, cancellationToken);
-            if (name is null)
+            if (name is null || atlas.FindNamed(name) is not { GridX: not null, GridY: not null })
             {
-                LastAlignFailure = "動く前に、近くのマークの札を読めず、今の座標が分からなかった";
-                return false;
+                if (!knownBefore)
+                {
+                    LastAlignFailure = name is null
+                        ? "動く前に、近くのマークの札を読めず、今の座標が分からなかった"
+                        : $"動く前に読んだ札「{name}」の地点が地図に無いので、今の座標が分からなかった";
+                    return false;
+                }
+
+                // 前の地点から数えてきた座標を、そのまま今の座標として使う（札の地点が地図に無い・札が読めないとき）。
+                _log(name is null
+                    ? $"近くの札を読めないので、前の地点から数えた座標 ({ManualGrid.X:0.#}, {ManualGrid.Y:0.#}) から向かいます。"
+                    : $"札「{name}」の地点は地図に無いので、前の地点から数えた座標 ({ManualGrid.X:0.#}, {ManualGrid.Y:0.#}) から向かいます。");
+                name = FallbackHere;
             }
 
             string? wrongPlace = null;
@@ -1778,7 +1793,11 @@ namespace AutoGameApprication.Navigation
             bool blockedAtSea = false;
             for (int attempt = 0; attempt < 4; attempt++)
             {
-                LastAlignName = name;
+                if (name != FallbackHere)
+                {
+                    LastAlignName = name;
+                }
+
                 if (name is null)
                 {
                     LastAlignFailure = blockedAtSea
@@ -1787,6 +1806,20 @@ namespace AutoGameApprication.Navigation
                         ? "ロックから抜け出せず、目的地まで動かせなかった（その後、札も読めなかった）"
                         : "目的地の座標・近くに見えたマーク・周り 1 マスのどこでも、目的地の札が出なかった（座標が大きくずれている・マークを見つけられない）";
                     return false;
+                }
+
+                if (name == FallbackHere)
+                {
+                    stuck = !ManualGoToGrid(atlas, targetGrid, unit, longMilliseconds, cancellationToken, destinationName);
+                    if (ArrivedByLabel is string fallbackArrived)
+                    {
+                        LastAlignName = fallbackArrived;
+                        LastAlignFailure = null;
+                        return true;
+                    }
+
+                    name = ReadKnownNameAround(atlas, targetGrid, destinationName, unit, longMilliseconds, cancellationToken);
+                    continue;
                 }
 
                 if (MapReference.NamesMatch(name, destinationName))
@@ -1815,7 +1848,7 @@ namespace AutoGameApprication.Navigation
                 stuck = !ManualGoToGrid(atlas, targetGrid, unit, longMilliseconds, cancellationToken, destinationName);
                 if (ArrivedByLabel is string arrivedLabel)
                 {
-                    if (Distance(ManualGrid, targetGrid) > 0.3)
+                    if (Distance(ManualGrid, targetGrid) is > 0.3 and <= 3)
                     {
                         LastAlignSuggestion = ManualGrid;
                     }
@@ -1834,7 +1867,7 @@ namespace AutoGameApprication.Navigation
                 name = ReadKnownNameAround(atlas, targetGrid, destinationName, unit, longMilliseconds, cancellationToken);
             }
 
-            LastAlignName = name;
+            LastAlignName = name == FallbackHere ? null : name;
             LastAlignFailure = wrongPlace is not null
                 ? $"目的地の座標に何度行っても、別の地点「{wrongPlace}」の札が出た（目的地か「{wrongPlace}」の座標がずれている見込み）"
                 : "4 回向かい直しても合わなかった";
@@ -1878,7 +1911,7 @@ namespace AutoGameApprication.Navigation
             {
                 if (name is not null && MapReference.NamesMatch(name, destinationName))
                 {
-                    if (Distance(ManualGrid, targetGrid) > 0.3)
+                    if (Distance(ManualGrid, targetGrid) is > 0.3 and <= 3)
                     {
                         LastAlignSuggestion = ManualGrid;
                         _log($"{where}で札「{name}」が出ました。地図の座標 ({targetGrid.X:0.#}, {targetGrid.Y:0.#}) より、ここ ({ManualGrid.X:0.#}, {ManualGrid.Y:0.#}) の方が合っていそうです。");
@@ -1986,12 +2019,11 @@ namespace AutoGameApprication.Navigation
             if (!snapped && atlas.GridPixelsX is double gx && atlas.GridPixelsY is double gy &&
                 Detect(current).OrderBy(icon => MapVision.Distance(icon.Center, Cursor)).Cast<DetectedIcon?>().FirstOrDefault() is DetectedIcon nearest)
             {
-                // 仮に今を (0, 0) として、見えたマークのところまでマスで動く。
+                // 見えたマークのところまでマスで動く（今の座標は前の地点から数えたものをそのまま使う）。
                 _manualFrame = current;
-                ManualGrid = new Point2d();
                 var offset = new Point2d((nearest.Center.X - Cursor.X) / gx, (nearest.Center.Y - Cursor.Y) / gy);
                 _log("カーソルの近くにマークが無いので、画面に見える一番近いマークへ動いてから札を読みます。");
-                ManualGoToGrid(atlas, RoundGrid(offset), unit, longMilliseconds, cancellationToken);
+                ManualGoToGrid(atlas, RoundGrid(ManualGrid + offset), unit, longMilliseconds, cancellationToken);
                 current = _manualFrame ?? Frame.Capture(_io, cancellationToken);
                 snapped = SnapToNearbyIcon(ref current, null, cancellationToken);
             }

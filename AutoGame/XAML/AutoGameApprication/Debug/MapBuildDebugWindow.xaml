@@ -127,6 +127,8 @@
                 <TextBlock Text="Y" VerticalAlignment="Center" Margin="0,0,2,0" />
                 <TextBox x:Name="AddYTextBox" Width="44" VerticalContentAlignment="Center" Margin="0,2,6,2" />
                 <Button Content="座標を入れて追加" Click="AddPlaceButton_Click" ToolTip="名前と座標（マス、小数可）を手で入れて地点を足します" />
+                <Button x:Name="EditPlaceButton" Content="選んだ行を編集" Click="EditPlaceButton_Click"
+                        ToolTip="一覧はふだん書き換えられません。行を選んで押すと、その行の名前・X・Y を書き換えられます（Enter で確定、Esc で取り消し）" />
                 <Button Content="選んだ地点を今の座標にする" Click="SetToCurrentButton_Click" ToolTip="一覧で選んだ地点の座標を、今のカーソルの座標に直します" />
                 <Button Content="選んだ地点を消す" Click="DeletePlaceButton_Click" />
                 <Button Content="地点名を一覧表の名前に直す" Click="FixNamesButton_Click"
@@ -140,7 +142,7 @@
             </WrapPanel>
             <!-- 一覧は白い面（テーマのカード）の上に置く -->
             <Border Style="{DynamicResource DexCardStyle}" Padding="2">
-            <DataGrid x:Name="PlaceList" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+            <DataGrid x:Name="PlaceList" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" IsReadOnly="True"
                       SelectionMode="Single" HeadersVisibility="Column" RowEditEnding="PlaceList_RowEditEnding">
                 <DataGrid.Columns>
                     <DataGridTextColumn Header="名前" Width="*" Binding="{Binding Name, UpdateSourceTrigger=LostFocus}" />
