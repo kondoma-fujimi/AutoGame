@@ -725,6 +725,9 @@ namespace AutoGameApprication
                         }
                         catch (OperationCanceledException)
                         {
+                            // 止めた地点も、そこまでの様子を残す。
+                            string? stopEnd = _navigator!.ManualOriginKnown ? $"({_navigator.ManualGrid.X:0.#}, {_navigator.ManualGrid.Y:0.#})" : null;
+                            results.Add((i + 1, name, x, y, "停止", _navigator.LastAlignName, stopEnd, null, watch.Elapsed.TotalSeconds, "途中で停止した"));
                             throw;
                         }
                         catch (Exception error)

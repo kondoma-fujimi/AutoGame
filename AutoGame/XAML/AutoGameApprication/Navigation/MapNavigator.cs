@@ -817,6 +817,7 @@ namespace AutoGameApprication.Navigation
 
         private bool ManualMove(MapAtlas? atlas, int dx, int dy, int milliseconds, int unitMilliseconds, bool? lockedBefore, CancellationToken cancellationToken)
         {
+            _lastMoveUnmeasured = false;
             // 前の操作の直後に倒すと受け付けられないことがあるので、少し空ける。
             _io.Wait(Math.Max(0, ManualGapMilliseconds), cancellationToken);
             _manualFrame?.Dispose();
@@ -874,6 +875,7 @@ namespace AutoGameApprication.Navigation
                 ManualGrid = RoundGrid(ManualGrid + grid);
                 _manualHistory.Push((1, grid, viewChange));
                 _log($"動いた量を測れませんでした（海の上など）。倒した時間の分だけ数えます → 座標 ({ManualGrid.X:0.#}, {ManualGrid.Y:0.#})。");
+                _lastMoveUnmeasured = true;
                 return true;
             }
 
@@ -938,7 +940,10 @@ namespace AutoGameApprication.Navigation
             _escapeRounds[spot] = round;
             int shift = round % directions.Count;
             directions = directions.Skip(shift).Concat(directions.Take(shift)).ToList();
-            int[] durations = round == 0 ? new[] { longMilliseconds, longMilliseconds * 2 } : new[] { longMilliseconds * 2, longMilliseconds * 4 };
+            // 目的地を大きく通り越して海などへ突き抜けないよう、目的地までの距離（＋1.5 マス）より長くは倒さない。
+            int limit = Math.Max(longMilliseconds, (int)(unitMilliseconds * (Distance(goal, ManualGrid) + 1.5)));
+            int[] durations = (round == 0 ? new[] { longMilliseconds, longMilliseconds * 2 } : new[] { longMilliseconds * 2, longMilliseconds * 4 })
+                .Select(ms => Math.Min(ms, limit)).Distinct().ToArray();
             _log($"カーソルがアイコンに当たっているので、長めに倒して抜け出します（向き {string.Join(" → ", directions.Select(DirectionName))}" +
                  (round > 0 ? $"、ここでのロックは {round + 1} 回目なので長めから" : "") + "）。");
             foreach (int milliseconds in durations)
@@ -1030,6 +1035,11 @@ namespace AutoGameApprication.Navigation
             // 同じマスに何度も戻ってくる（アイコンに吸い寄せられて行ったり来たり）なら、縦を先に動かして別の道を通る。
             var visits = new Dictionary<(int, int), int>();
             bool verticalFirst = false;
+            // 動いた量を測れない動き（海の上）が続いたときの、続く前の画面と回数。
+            Mat? unmeasuredStart = null;
+            int unmeasured = 0;
+            try
+            {
             for (int guard = 0; guard < 400; guard++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -1058,14 +1068,67 @@ namespace AutoGameApprication.Navigation
                 (int dx, int dy) = verticalFirst
                     ? (sy == 0 ? sx : 0, sy)
                     : (sx, sx == 0 ? sy : 0);
+                Mat? beforeMove = _manualFrame?.Gray.Clone();
                 if (!ManualMoveEscaping(atlas, dx, dy, unitMilliseconds, longMilliseconds, cancellationToken, target))
                 {
+                    beforeMove?.Dispose();
                     return false;
+                }
+
+                if (!_lastMoveUnmeasured)
+                {
+                    unmeasuredStart?.Dispose();
+                    unmeasuredStart = null;
+                    unmeasured = 0;
+                    beforeMove?.Dispose();
+                    continue;
+                }
+
+                if (unmeasuredStart is null)
+                {
+                    unmeasuredStart = beforeMove;
+                }
+                else
+                {
+                    beforeMove?.Dispose();
+                }
+
+                // 海の上で測れない動きが続いたら、本当に動いているかを、続く前の画面と比べて確かめる。
+                // 全く変わっていなければ、カーソルが動けていない（端・海の向こう）ので、数えた分を取り消して止める。
+                if (++unmeasured >= 4 && unmeasuredStart is not null && _manualFrame is not null)
+                {
+                    double change = MeanDifference(unmeasuredStart, _manualFrame.Gray, ShiftArea, CursorExclude);
+                    if (change < _options.StillThreshold)
+                    {
+                        for (int i = 0; i < unmeasured; i++)
+                        {
+                            ManualUndo();
+                        }
+
+                        _log($"海の上で {unmeasured} 回倒しても画面が変わらないので、カーソルが動けていません。数えた分を取り消して止めます（座標 ({ManualGrid.X:0.#}, {ManualGrid.Y:0.#})）。");
+                        LastMoveBlocked = true;
+                        return false;
+                    }
+
+                    unmeasuredStart.Dispose();
+                    unmeasuredStart = _manualFrame.Gray.Clone();
+                    unmeasured = 0;
                 }
             }
 
             return false;
+            }
+            finally
+            {
+                unmeasuredStart?.Dispose();
+            }
         }
+
+        // 最後の手動の動きが「動いた量を測れない（海の上）」だったか。
+        private bool _lastMoveUnmeasured;
+
+        /// <summary>ManualGoToGrid が、海の上でカーソルが動けなくなって止まったか。</summary>
+        private bool LastMoveBlocked { get; set; }
 
         /// <summary>
         /// 座標リセットした左上 (0, 0) から 1 行ずつ回る: 右端まで進んだら 1 つ下がって左端まで、また 1 つ下がって右端まで…と
@@ -1683,12 +1746,15 @@ namespace AutoGameApprication.Navigation
 
             string? wrongPlace = null;
             bool stuck = false;
+            bool blockedAtSea = false;
             for (int attempt = 0; attempt < 4; attempt++)
             {
                 LastAlignName = name;
                 if (name is null)
                 {
-                    LastAlignFailure = stuck
+                    LastAlignFailure = blockedAtSea
+                        ? "海の上でカーソルが動けなくなった（画面が変わらない）。その後、札も読めなかった"
+                        : stuck
                         ? "ロックから抜け出せず、目的地まで動かせなかった（その後、札も読めなかった）"
                         : "目的地の座標・近くに見えたマーク・周り 1 マスのどこでも、目的地の札が出なかった（座標が大きくずれている・マークを見つけられない）";
                     return false;
@@ -1716,10 +1782,12 @@ namespace AutoGameApprication.Navigation
                 ManualGrid = new Point2d(kx, ky);
                 ManualOriginKnown = true;
                 _log($"札は「{name}」なので、今は座標 ({kx:0.#}, {ky:0.#}) です。「{destinationName}」の ({targetGrid.X:0.#}, {targetGrid.Y:0.#}) へ 1 マスずつ動かします。");
+                LastMoveBlocked = false;
                 stuck = !ManualGoToGrid(atlas, targetGrid, unit, longMilliseconds, cancellationToken);
                 if (stuck)
                 {
-                    _log("ロックから抜け出せず、目的地まで動かせませんでした。");
+                    _log(LastMoveBlocked ? "海の上でカーソルが動けなくなり、目的地まで動かせませんでした。" : "ロックから抜け出せず、目的地まで動かせませんでした。");
+                    blockedAtSea |= LastMoveBlocked;
                 }
 
                 name = ReadKnownNameAround(atlas, targetGrid, destinationName, unit, longMilliseconds, cancellationToken);
