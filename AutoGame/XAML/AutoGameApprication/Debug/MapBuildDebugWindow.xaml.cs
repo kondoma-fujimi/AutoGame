@@ -666,10 +666,35 @@ namespace AutoGameApprication
 
             MapAtlas atlas = EnsureAtlas();
             string source = _mapFilePath is not null ? Path.GetFileName(_mapFilePath) : "今のプロジェクト";
+            // 今どこへ向かっているかと、かかっている時間を画面に出す。
+            DateTime testStarted = DateTime.Now;
+            DateTime pointStarted = testStarted;
+            string current = "準備中";
+            var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+            void ShowStatus()
+            {
+                TestStatusText.Text = $"テスト中: {current}　この地点 {DateTime.Now - pointStarted:mm\\:ss}　全体 {DateTime.Now - testStarted:hh\\:mm\\:ss}";
+            }
+
+            timer.Tick += (_, _) =>
+            {
+                if (IsRunning)
+                {
+                    ShowStatus();
+                }
+                else
+                {
+                    timer.Stop();
+                    TestStatusText.Text += "（終わりました）";
+                }
+            };
+            TestStatusText.Visibility = Visibility.Visible;
+            ShowStatus();
+            timer.Start();
             Run($"一覧の全地点（{targets.Count} か所）へ順に移動", token =>
             {
-                DateTime started = DateTime.Now;
-                var results = new List<(int No, string Name, double X, double Y, string Result, string? Label, string? End, double Seconds, string? Note)>();
+                DateTime started = testStarted;
+                var results = new List<(int No, string Name, double X, double Y, string Result, string? Label, string? End, string? Suggestion, double Seconds, string? Note)>();
                 string WriteReport(bool finished)
                 {
                     return WriteMoveTestReport(source, started, targets.Count, results, finished);
@@ -682,7 +707,14 @@ namespace AutoGameApprication
                     {
                         token.ThrowIfCancellationRequested();
                         (string name, double x, double y) = targets[i];
-                        Dispatcher.BeginInvoke(() => AddLog($"[{i + 1}/{targets.Count}] 「{name}」({x:0.#}, {y:0.#}) へ移動します。"));
+                        string label = $"[{i + 1}/{targets.Count}] 「{name}」({x:0.#}, {y:0.#}) へ移動中";
+                        Dispatcher.BeginInvoke(() =>
+                        {
+                            current = label;
+                            pointStarted = DateTime.Now;
+                            ShowStatus();
+                            AddLog($"[{i + 1}/{targets.Count}] 「{name}」({x:0.#}, {y:0.#}) へ移動します。");
+                        });
                         var watch = System.Diagnostics.Stopwatch.StartNew();
                         string result;
                         string? note = null;
@@ -702,7 +734,8 @@ namespace AutoGameApprication
                         }
 
                         string? end = _navigator!.ManualOriginKnown ? $"({_navigator.ManualGrid.X:0.#}, {_navigator.ManualGrid.Y:0.#})" : null;
-                        results.Add((i + 1, name, x, y, result, _navigator.LastAlignName, end, watch.Elapsed.TotalSeconds, note));
+                        string? suggestion = _navigator.LastAlignSuggestion is { } fix ? $"({fix.X:0.#}, {fix.Y:0.#})" : null;
+                        results.Add((i + 1, name, x, y, result, _navigator.LastAlignName, end, suggestion, watch.Elapsed.TotalSeconds, note));
                     }
                 }
                 finally
@@ -718,7 +751,7 @@ namespace AutoGameApprication
             string source,
             DateTime started,
             int total,
-            IReadOnlyList<(int No, string Name, double X, double Y, string Result, string? Label, string? End, double Seconds, string? Note)> results,
+            IReadOnlyList<(int No, string Name, double X, double Y, string Result, string? Label, string? End, string? Suggestion, double Seconds, string? Note)> results,
             bool finished)
         {
             string directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "AutoGame", "Reports");
@@ -731,16 +764,18 @@ namespace AutoGameApprication
             builder.AppendLine();
             builder.AppendLine($"- 地図: {source}");
             builder.AppendLine($"- 開始: {started:yyyy-MM-dd HH:mm:ss}");
-            builder.AppendLine($"- 終了: {DateTime.Now:yyyy-MM-dd HH:mm:ss}{(finished ? "" : "（途中で止まりました）")}");
+            DateTime ended = DateTime.Now;
+            builder.AppendLine($"- 終了: {ended:yyyy-MM-dd HH:mm:ss}{(finished ? "" : "（途中で止まりました）")}");
+            builder.AppendLine($"- かかった時間: {ended - started:hh\\:mm\\:ss}（1 か所あたり平均 {(results.Count > 0 ? results.Average(r => r.Seconds) : 0):0.0} 秒、OK だけの平均 {(results.Any(r => r.Result == "OK") ? results.Where(r => r.Result == "OK").Average(r => r.Seconds) : 0):0.0} 秒）");
             builder.AppendLine($"- 結果: {ok} / {results.Count} か所で合いました（全 {total} か所）");
             builder.AppendLine();
-            builder.AppendLine("終わった座標は、最後に読んだ札の地点の座標から数えた見込みです（NG のとき、地点の座標を直す手がかりにしてください）。");
+            builder.AppendLine("終わった座標は、最後に読んだ札の地点の座標から数えた見込みです。座標の直し候補は、登録した座標から離れた所で目的地の札が出たときの、その所の座標（見込み）です。");
             builder.AppendLine();
-            builder.AppendLine("| # | 地点 | X | Y | 結果 | 最後に読んだ札 | 終わった座標 | 秒 | 原因 |");
-            builder.AppendLine("|---:|---|---:|---:|---|---|---|---:|---|");
+            builder.AppendLine("| # | 地点 | X | Y | 結果 | 最後に読んだ札 | 終わった座標 | 座標の直し候補 | 秒 | 原因 |");
+            builder.AppendLine("|---:|---|---:|---:|---|---|---|---|---:|---|");
             foreach (var r in results)
             {
-                builder.AppendLine($"| {r.No} | {Cell(r.Name)} | {r.X:0.#} | {r.Y:0.#} | {r.Result} | {Cell(r.Label)} | {Cell(r.End)} | {r.Seconds:0.0} | {Cell(r.Note)} |");
+                builder.AppendLine($"| {r.No} | {Cell(r.Name)} | {r.X:0.#} | {r.Y:0.#} | {r.Result} | {Cell(r.Label)} | {Cell(r.End)} | {Cell(r.Suggestion)} | {r.Seconds:0.0} | {Cell(r.Note)} |");
             }
 
             var failed = results.Where(r => r.Result != "OK").ToList();

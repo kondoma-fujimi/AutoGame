@@ -200,9 +200,9 @@ namespace AutoGameApprication.Navigation
         /// prefer を渡すと、その画面位置に一番近いアイコンを選ぶ（無ければカーソルに一番近いアイコン）。
         /// カーソルとアイコンを毎回画面で見て、スティックを少しずつ倒して合わせる。合えば true。
         /// </summary>
-        private bool SnapToNearbyIcon(ref Frame current, Point2d? prefer, CancellationToken cancellationToken)
+        private bool SnapToNearbyIcon(ref Frame current, Point2d? prefer, CancellationToken cancellationToken, double? searchRadius = null)
         {
-            double radius = _options.CursorSnapRadius;
+            double radius = searchRadius ?? _options.CursorSnapRadius;
             for (int step = 0; step < 10; step++)
             {
                 Point2d cursor = FindCursor(current)?.Center ?? Cursor;
@@ -746,6 +746,9 @@ namespace AutoGameApprication.Navigation
             return names;
         }
 
+        /// <summary>AlignFromHere で、登録した座標から離れた所で目的地の札が出たとき、その所の座標（見込み）。座標を直す候補。</summary>
+        public Point2d? LastAlignSuggestion { get; private set; }
+
         /// <summary>AlignFromHere で合わなかったときの原因（合ったら null）。</summary>
         public string? LastAlignFailure { get; private set; }
 
@@ -913,22 +916,58 @@ namespace AutoGameApprication.Navigation
                 return ManualMove(atlas, dx, dy, unitMilliseconds, unitMilliseconds, false, cancellationToken);
             }
 
-            // 目的地があれば、目的地に近づく向きで抜ける（逆に抜けると戻ってきて同じアイコンに吸い付き、ループする）。
-            List<(int X, int Y)> directions = target is Point2d goal ? EscapeDirections(goal, dx, dy) : new() { (dx, dy) };
-            _log($"カーソルがアイコンに当たっているので、長めに倒して抜け出します（向き {string.Join(" → ", directions.Select(DirectionName))}）。");
-            foreach (int milliseconds in new[] { longMilliseconds, longMilliseconds * 2, longMilliseconds * 4 })
+            if (target is not Point2d goal)
             {
-                foreach ((int x, int y) in directions)
+                _log("カーソルがアイコンに当たっているので、長めに倒して抜け出します。");
+                foreach (int milliseconds in new[] { longMilliseconds, longMilliseconds * 2, longMilliseconds * 4 })
                 {
-                    if (ManualMove(atlas, x, y, milliseconds, unitMilliseconds, true, cancellationToken))
+                    if (ManualMove(atlas, dx, dy, milliseconds, unitMilliseconds, true, cancellationToken))
                     {
                         return true;
                     }
+                }
+
+                return false;
+            }
+
+            // 目的地に近づく向きで抜ける（逆に抜けると戻ってきて同じアイコンに吸い付き、ループする）。
+            // 前に同じ所でロックされたことがあれば、前と違う向き・長い時間から試す。
+            List<(int X, int Y)> directions = EscapeDirections(goal, dx, dy);
+            var spot = ((int)Math.Round(ManualGrid.X), (int)Math.Round(ManualGrid.Y));
+            int round = _escapeRounds.TryGetValue(spot, out int previous) ? previous + 1 : 0;
+            _escapeRounds[spot] = round;
+            int shift = round % directions.Count;
+            directions = directions.Skip(shift).Concat(directions.Take(shift)).ToList();
+            int[] durations = round == 0 ? new[] { longMilliseconds, longMilliseconds * 2 } : new[] { longMilliseconds * 2, longMilliseconds * 4 };
+            _log($"カーソルがアイコンに当たっているので、長めに倒して抜け出します（向き {string.Join(" → ", directions.Select(DirectionName))}" +
+                 (round > 0 ? $"、ここでのロックは {round + 1} 回目なので長めから" : "") + "）。");
+            foreach (int milliseconds in durations)
+            {
+                foreach ((int x, int y) in directions)
+                {
+                    double before = Distance(goal, ManualGrid);
+                    if (!ManualMove(atlas, x, y, milliseconds, unitMilliseconds, true, cancellationToken))
+                    {
+                        continue;
+                    }
+
+                    // 動いたが、目的地に近づかずにまたアイコンに吸い付いた: 抜けられていない。
+                    double after = Distance(goal, ManualGrid);
+                    if (before - after < 0.5 && _manualFrame is not null && LockIconUnderCursor(_manualFrame))
+                    {
+                        _log($"{DirectionName((x, y))}に動いたが、目的地に近づかずにまたアイコンに吸い付きました。");
+                        continue;
+                    }
+
+                    return true;
                 }
             }
 
             return false;
         }
+
+        // ロックされた所（マス）ごとの、抜け出しを試した回数（同じ所では向き・長さを変える）。
+        private readonly Dictionary<(int, int), int> _escapeRounds = new();
 
         /// <summary>
         /// ロックから抜ける向きの候補（試す順）。目的地まで縦横どちらにも離れていれば斜め（両方に近づく）を先に、
@@ -1579,6 +1618,8 @@ namespace AutoGameApprication.Navigation
             _namesAtlas = atlas;
             LastAlignName = null;
             LastAlignFailure = null;
+            LastAlignSuggestion = null;
+            _escapeRounds.Clear();
             RequireIcons();
             MapIcon target = atlas.FindNamed(destinationName)
                 ?? throw new NavigationException($"地図に「{destinationName}」という名前の地点がありません。");
@@ -1649,7 +1690,7 @@ namespace AutoGameApprication.Navigation
                 {
                     LastAlignFailure = stuck
                         ? "ロックから抜け出せず、目的地まで動かせなかった（その後、札も読めなかった）"
-                        : "目的地の座標とその周り（±1 マス）で、そらをとぶの札が出なかった（座標のずれ・マークを見つけられない）";
+                        : "目的地の座標・近くに見えたマーク・周り 1 マスのどこでも、目的地の札が出なかった（座標が大きくずれている・マークを見つけられない）";
                     return false;
                 }
 
@@ -1697,10 +1738,21 @@ namespace AutoGameApprication.Navigation
         /// </summary>
         private string? ReadKnownNameAround(MapAtlas atlas, Point2d targetGrid, string destinationName, int unit, int longMilliseconds, CancellationToken cancellationToken)
         {
-            string? ReadHere()
+            // 寄せた分（地図が動いた量）も座標に足す（目的地の座標のずれを測るため）。
+            void AddMoved(Point2d before)
+            {
+                if (ToGrid(atlas, ManualPosition - before) is Point2d moved)
+                {
+                    ManualGrid = RoundGrid(ManualGrid + moved);
+                }
+            }
+
+            string? ReadHere(Point2d? prefer = null, double? radius = null)
             {
                 Frame current = _manualFrame ?? Frame.Capture(_io, cancellationToken);
-                SnapToNearbyIcon(ref current, null, cancellationToken);
+                Point2d before = ManualPosition;
+                SnapToNearbyIcon(ref current, prefer, cancellationToken, radius);
+                AddMoved(before);
                 string? read = ReadPopup(ref current, cancellationToken);
                 _manualFrame = current;
                 if (read is not null && !_lastPopupKnown)
@@ -1713,14 +1765,78 @@ namespace AutoGameApprication.Navigation
                 return read;
             }
 
-            string? name = ReadHere();
-            if (name is not null)
+            string? Accept(string? name, string where)
             {
-                return name;
+                if (name is not null && MapReference.NamesMatch(name, destinationName))
+                {
+                    if (Distance(ManualGrid, targetGrid) > 0.3)
+                    {
+                        LastAlignSuggestion = ManualGrid;
+                        _log($"{where}で札「{name}」が出ました。地図の座標 ({targetGrid.X:0.#}, {targetGrid.Y:0.#}) より、ここ ({ManualGrid.X:0.#}, {ManualGrid.Y:0.#}) の方が合っていそうです。");
+                    }
+
+                    return name;
+                }
+
+                return null;
+            }
+
+            string? other = null;
+            void Remember(string? name)
+            {
+                // 地図に座標の無い名前（地点一覧にだけある名前）は、今の場所の手がかりにならない。
+                if (name is not null && other is null && atlas.FindNamed(name) is { GridX: not null, GridY: not null })
+                {
+                    other = name;
+                }
+            }
+
+            string? name = ReadHere();
+            if (Accept(name, "目的地の座標") is string here)
+            {
+                return here;
+            }
+
+            Remember(name);
+
+            // 画面に見えているそらをとぶのマークのうち、目的地の座標から 3 マス以内のものへ、見ながら直接寄せる
+            // （1 マスずつ動かすより速く、途中のアイコンに吸い付きにくい。座標が少しずれていても見つかる）。
+            if (atlas is { GridPixelsX: double gx, GridPixelsY: double gy })
+            {
+                var tried = new List<Point2d>();
+                for (int i = 0; i < 3; i++)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    Frame frame = _manualFrame ?? Frame.Capture(_io, cancellationToken);
+                    _manualFrame = frame;
+                    Point2d gap = targetGrid - ManualGrid;
+                    Point2d expected = Cursor + new Point2d(gap.X * gx, gap.Y * gy);
+                    double reach = 3 * Math.Max(gx, gy);
+                    Point2d GridOf(DetectedIcon icon) => ManualGrid + new Point2d((icon.Center.X - Cursor.X) / gx, (icon.Center.Y - Cursor.Y) / gy);
+                    DetectedIcon? mark = Detect(frame)
+                        .Where(icon => MapVision.Distance(icon.Center, expected) <= reach && MapVision.Distance(icon.Center, Cursor) > _options.Tolerance)
+                        .Where(icon => tried.All(done => Distance(done, GridOf(icon)) > 0.7))
+                        .OrderBy(icon => MapVision.Distance(icon.Center, expected))
+                        .Cast<DetectedIcon?>()
+                        .FirstOrDefault();
+                    if (mark is not DetectedIcon found)
+                    {
+                        break;
+                    }
+
+                    tried.Add(GridOf(found));
+                    _log($"目的地の近くに見えるマーク（画面の ({found.Center.X:F0}, {found.Center.Y:F0})）へ直接寄せます。");
+                    name = ReadHere(found.Center, MapVision.Distance(found.Center, Cursor) + 30);
+                    if (Accept(name, "見えていたマーク") is string seen)
+                    {
+                        return seen;
+                    }
+
+                    Remember(name);
+                }
             }
 
             _log("目的地の座標で札が出ないので、周り 1 マスを探します。");
-            string? other = null;
             var offsets = new (int X, int Y)[] { (1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, 1), (1, -1), (-1, -1) };
             foreach ((int ox, int oy) in offsets)
             {
@@ -1731,18 +1847,12 @@ namespace AutoGameApprication.Navigation
                 }
 
                 name = ReadHere();
-                if (name is null)
+                if (Accept(name, $"目的地の座標から ({ox}, {oy}) マスずれた所") is string found)
                 {
-                    continue;
+                    return found;
                 }
 
-                if (MapReference.NamesMatch(name, destinationName))
-                {
-                    _log($"目的地の座標から ({ox}, {oy}) マスずれた所で札「{name}」が出ました（地図の座標が少しずれています）。");
-                    return name;
-                }
-
-                other ??= name;
+                Remember(name);
             }
 
             return other;
