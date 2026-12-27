@@ -110,9 +110,15 @@ namespace AutoGameApprication
                 case GameState.GetEggPower:
                     AddChoice("レストランへの移動（目的地）", DestinationChoices(), () => s.RestaurantDestination, v => s.RestaurantDestination = v,
                         "キャラクター移動に登録した目的地へ「そらをとぶ」→「着いた後のルート」で店員の前まで行きます。「（移動しない）」なら今の場所で話しかけます");
-                    AddInt("注文する料理（上から何番目）", () => s.DishIndex + 1, v => s.DishIndex = v - 1, 1, 5);
+                    AddText("注文する料理の名前", () => s.DishName, v => s.DishName = v.Trim(),
+                        "メニューの右のページの料理名を読んで選びます（ベイクタウンのレストランならフィスのコンポートでタマゴパワー Lv.2）。空欄なら下の位置で選びます");
+                    AddInt("料理名が空欄のときの位置（上から何番目）", () => s.DishIndex + 1, v => s.DishIndex = v - 1, 1, 5);
+                    AddBool("食事の画面でタマゴパワーを確かめる（出なければ止める）", () => s.CheckEggPower, v => s.CheckEggPower = v);
                     AddInt("メニューが出るまで A を押す最大（秒）", () => s.RestaurantMenuTimeoutSeconds, v => s.RestaurantMenuTimeoutSeconds = v, 3, 120);
-                    AddInt("食事の会話を A で送る時間（秒）", () => s.EatingSeconds, v => s.EatingSeconds = v, 0, 300);
+                    AddInt("食事の会話を A で送る最大（秒）", () => s.EatingSeconds, v => s.EatingSeconds = v, 0, 300,
+                        "「またのご来店を…」の会話が出たら、この時間より前でも終わります");
+                    AddChoice("食事の後にレストランと町を出るルート", RouteChoices(), () => s.AfterMealRoute, v => s.AfterMealRoute = v,
+                        "キャラクター移動で記録したルート。ピクニックは町の中ではできないので、町の外まで歩くルートを選んでください");
                     break;
 
                 case GameState.StartPicnic:
@@ -122,11 +128,12 @@ namespace AutoGameApprication
                     break;
 
                 case GameState.WaitEggGeneration:
-                    AddDouble("バスケットを調べるまで待つ（分）", () => s.EggWaitMinutes, v => s.EggWaitMinutes = v, 0, 120);
+                    AddDouble("バスケットを確かめる間隔（分）", () => s.EggWaitMinutes, v => s.EggWaitMinutes = v, 0.1, 120);
+                    AddDouble("タマゴパワーが続く時間（分）", () => s.EggPowerMinutes, v => s.EggPowerMinutes = v, 0, 120,
+                        "食事をしてからこの時間が過ぎるまで、バスケットを確かめ続けます（この工程だけ実行したときは、始めた時から数えます）");
                     AddChoice("バスケットの前へ歩くルート", RouteChoices(), () => s.BasketRoute, v => s.BasketRoute = v,
                         "キャラクター移動で記録したルート。「（歩かない）」ならその場で A を押します");
                     AddInt("バスケットで A を押す回数", () => s.BasketAPresses, v => s.BasketAPresses = v, 1, 60);
-                    AddInt("待つ・受け取るを繰り返す回数", () => s.BasketCycles, v => s.BasketCycles = v, 1, 50);
                     break;
 
                 case GameState.SetupParty:
@@ -142,6 +149,17 @@ namespace AutoGameApprication
                     AddInt("タマゴを入れる最初の手持ち（1〜6）", () => s.EggFirstPartySlot, v => s.EggFirstPartySlot = v, 1, 6,
                         "1 番目にほのおのからだのポケモンを置くなら 2");
                     AddInt("1 回に手持ちへ入れるタマゴの数", () => s.EggsPerBatch, v => s.EggsPerBatch = v, 1, 5);
+                    if (step == GameState.PrepareHatching)
+                    {
+                        AddHeader("孵化用のポケモン（タマゴより先に手持ちへ）");
+                        AddText("孵化用のポケモンの名前", () => s.HatcherName, v => s.HatcherName = v.Trim(),
+                            "空欄なら孵化用のポケモンは手持ちに加えません");
+                        AddText("特性（これと一致するものだけ選ぶ）", () => s.HatcherAbility, v => s.HatcherAbility = v.Trim(),
+                            "ボックスの右の欄の「とくせい」と比べます。ジャッジの表示のときは X で通常の表示に切りかえてから読みます");
+                        AddBoxChoice("孵化用のポケモンのボックス", () => s.HatcherBox - 1, v => s.HatcherBox = v + 1, "（全部のボックスを R で順に探す）");
+                        AddInt("孵化用のポケモンを入れる手持ち（1〜6）", () => s.HatcherPartySlot, v => s.HatcherPartySlot = v, 1, 6);
+                    }
+
                     AddBoxCommon();
                     break;
 
@@ -175,16 +193,17 @@ namespace AutoGameApprication
                 "X → メニューの「ボックス」→ 親のボックスへ L/R で切りかえ（ボックス名を文字認識で確認）→ ポケモンのいるマスを順に選び、右上の名前（ニックネームと 2 行目）が親の名前と一致したら Y でつかんで手持ちへ置きます。" +
                 "先に手持ちを確かめ、もういれば探しません。最後に右上の名前で手持ちに入ったことを確かめて、B でボックスを閉じます。",
             GameState.GetEggPower =>
-                "目的地が選ばれていれば、そらをとぶ → 着いた後のルートで店員の前へ。A で話しかけ、レストランのメニュー画面になったら黄色いカーソルを見ながら料理を選び、食事の会話を A で送ります。" +
-                "卵パワーの表示はまだ判定できないので、時間どおりに進めます。",
+                "目的地が選ばれていれば、そらをとぶ → 着いた後のルートで店員の前へ。A で話しかけ、レストランのメニュー画面になったら、右のページの料理名を読みながら設定の料理（フィスのコンポート）を選びます。" +
+                "支払い（おこづかいで払う）と会話を A で送り、食事の画面の右上に「タマゴパワー」が出たことを確かめます。「またのご来店を…」が出たら、ルートが選ばれていればレストランと町を出ます",
             GameState.StartPicnic =>
                 "X → メニューの「ピクニック」を黄色いカーソルで選んで A。画面左下の「ピクニックをおわる」が見えたらピクニック開始と判定します。",
             GameState.WaitEggGeneration =>
-                "設定した時間だけ待ちます（5 秒ごとにピクニック画面のままか確認し、見失ったら止めます）。待った後、ルートが選ばれていればバスケットの前へ歩き、A でタマゴを受け取ります。",
+                "タマゴパワーが続く間（既定 30 分）、間隔（既定 5 分）ごとにバスケットを確かめます。待っている間は 5 秒ごとにピクニック画面のままか確認し、見失ったら止めます。ルートが選ばれていればバスケットの前へ歩き、A でタマゴを受け取ります",
             GameState.SetupParty =>
                 "ボックスを開き、手持ちの親（右上の名前で確認）を、戻すボックスの空いているマスへ移します。",
             GameState.PrepareHatching =>
-                "ボックスを開いてタマゴのボックスへ切りかえ、右上の名前が「タマゴ」のマスを探して、手持ちの指定の位置から順に移します。",
+                "孵化用のポケモンが設定されていれば、名前と特性（ほのおのからだ）が一致するポケモンを手持ちの指定の位置に置きます（名前が同じでも特性が違えば選びません）。" +
+                "続けてタマゴのボックスへ切りかえ、右上の名前が「タマゴ」のマスを探して、手持ちの指定の位置から順に移します",
             GameState.Hatching =>
                 "ピクニック中なら終わってから、左スティックで円を描いて走り回ります。会話の文字を読み、「おや？」なら A、「うまれた」なら孵化として数え、手持ちのタマゴの数だけ孵ったら終わります。",
             GameState.CheckShiny =>

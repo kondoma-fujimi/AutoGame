@@ -80,6 +80,9 @@ namespace AutoGameApprication.EggHatching
         /// <summary>直前に手持ちへ入れたタマゴの数（孵化・色違い確認で使う）。-1 は不明。</summary>
         public int EggsInParty { get; set; } = -1;
 
+        /// <summary>タマゴパワーがついた時刻（卵待ちで、パワーが続く間だけバスケットを確かめるのに使う）。</summary>
+        public DateTimeOffset? EggPowerStartedAt { get; set; }
+
         /// <summary>この実行で孵化させて確認した数。</summary>
         public int HatchedTotal { get; private set; }
 
@@ -123,6 +126,7 @@ namespace AutoGameApprication.EggHatching
                     SetupParty(cancellationToken);
                     return GameState.PrepareHatching;
                 case GameState.PrepareHatching:
+                    EnsureHatcherInParty(cancellationToken);
                     if (MoveEggsToParty(cancellationToken) == 0)
                     {
                         throw new HatchStepException($"ボックス{S.EggBox}にタマゴが見つかりません。タマゴのボックスの設定を確認してください。");
@@ -392,6 +396,18 @@ namespace AutoGameApprication.EggHatching
         // 2. 卵パワーを得る
         // ------------------------------------------------------------------
 
+        /// <summary>レストランのメニューの料理の数。</summary>
+        private const int RestaurantDishCount = 5;
+
+        /// <summary>メニューの右のページの料理名。</summary>
+        private static readonly Rect DishTitleArea = new(680, 165, 360, 40);
+
+        /// <summary>メニューの右のページの食事パワーの一覧。</summary>
+        private static readonly Rect DishPowerArea = new(680, 360, 540, 130);
+
+        /// <summary>食事の画面（料理の絵）の右上の食事パワーの一覧。</summary>
+        private static readonly Rect MealPowerArea = new(790, 15, 480, 150);
+
         private void GetEggPower(CancellationToken cancellationToken)
         {
             RequireAnalyzer("レストランのメニュー画面");
@@ -415,23 +431,100 @@ namespace AutoGameApprication.EggHatching
                 Press(SwitchButton.A, 700, "話しかける / 会話を送る", cancellationToken);
             }
 
-            SelectCursorItem(GameScreen.RestaurantMenu, S.DishIndex, "料理", cancellationToken);
-            Press(SwitchButton.A, 1000, $"{S.DishIndex + 1} 番目の料理を注文する", cancellationToken);
+            SelectDish(cancellationToken);
+            Press(SwitchButton.A, 1000, "料理を注文する", cancellationToken);
 
-            _log($"食事の会話を {S.EatingSeconds} 秒間 A で送ります。");
+            // 支払いの選択（おこづかいで払う が最初に選ばれている）と食事の会話を A で送りながら、
+            // 食事の画面の右上に「タマゴパワー」が出るか、「またのご来店を…」の会話が出るまで待つ。
+            _log($"食事の会話を A で送ります（最大 {S.EatingSeconds} 秒）。");
+            bool eggPower = false;
+            bool farewell = false;
             clock.Restart();
-            while (clock.Elapsed.TotalSeconds < S.EatingSeconds)
+            while (clock.Elapsed.TotalSeconds < S.EatingSeconds && !farewell)
             {
+                using (Mat frame = CaptureBase(cancellationToken))
+                {
+                    if (!eggPower)
+                    {
+                        string powers = ReadText(frame, MealPowerArea);
+                        if (PokemonNameMatcher.Matches(powers, "タマゴパワー"))
+                        {
+                            eggPower = true;
+                            EggPowerStartedAt = DateTimeOffset.UtcNow;
+                            _log($"食事の画面にタマゴパワーが出ました: {powers}");
+                        }
+                    }
+
+                    string dialog = ReadText(frame, DialogArea);
+                    if (dialog.Contains("来店", StringComparison.Ordinal) || dialog.Contains("お待ちして", StringComparison.Ordinal))
+                    {
+                        farewell = true;
+                        _log($"食事が終わりました: {dialog}");
+                    }
+                }
+
                 Press(SwitchButton.A, 700, "会話を送る", cancellationToken);
             }
 
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; i < 2; i++)
             {
                 Press(SwitchButton.B, 500, "会話を閉じる", cancellationToken);
             }
 
-            // 卵パワーの表示はまだ判定できないので、時間どおりに進める。
-            _log("卵パワーを得ました（パワーの表示はまだ判定していません）。");
+            if (!eggPower)
+            {
+                if (S.CheckEggPower)
+                {
+                    throw new HatchStepException("食事の画面に「タマゴパワー」が出ませんでした。料理の名前や、食事の会話を送る時間を確認してください。");
+                }
+
+                EggPowerStartedAt = DateTimeOffset.UtcNow;
+                _log("タマゴパワーは確かめずに進みます（設定でオフ）。");
+            }
+
+            if (!string.IsNullOrWhiteSpace(S.AfterMealRoute))
+            {
+                MovementRoute route = _settings.Navigation.FindRoute(S.AfterMealRoute)
+                    ?? throw new HatchStepException($"キャラクター移動にルート「{S.AfterMealRoute}」がありません。");
+                Confirm($"ルート「{route.Name}」でレストランと町を出る", cancellationToken);
+                CreateNavigationRunner().PlayRoute(route, cancellationToken);
+            }
+
+            _log($"タマゴパワーがつきました（{S.EggPowerMinutes:0.#} 分続きます）。");
+        }
+
+        /// <summary>
+        /// レストランのメニューで料理を選ぶ。料理名が設定されていれば、カーソルを上から順に動かして
+        /// 右のページの料理名を読み、一致したところで止める（食事パワーに「タマゴパワー」があるかもログに出す）。
+        /// </summary>
+        private void SelectDish(CancellationToken cancellationToken)
+        {
+            if (string.IsNullOrWhiteSpace(S.DishName))
+            {
+                SelectCursorItem(GameScreen.RestaurantMenu, S.DishIndex, "料理", cancellationToken);
+                return;
+            }
+
+            RequireOcr("料理名を読む");
+            for (int index = 0; index < RestaurantDishCount; index++)
+            {
+                SelectCursorItem(GameScreen.RestaurantMenu, index, "料理", cancellationToken);
+                Sleep(S.CursorWaitMilliseconds, cancellationToken);
+                using Mat frame = CaptureBase(cancellationToken);
+                string title = ReadText(frame, DishTitleArea);
+                if (!PokemonNameMatcher.Matches(title, S.DishName))
+                {
+                    _log($"  {index + 1} 番目: {PokemonNameMatcher.Display(title)}");
+                    continue;
+                }
+
+                string powers = ReadText(frame, DishPowerArea);
+                bool hasEggPower = PokemonNameMatcher.Matches(powers, "タマゴパワー");
+                _log($"「{title}」を選びました（食事パワー: {PokemonNameMatcher.Display(powers)}）" + (hasEggPower ? "" : "。タマゴパワーが見当たりません"));
+                return;
+            }
+
+            throw new HatchStepException($"メニューに「{S.DishName}」がありません。ベイクタウンのレストランか、料理の名前を確認してください。");
         }
 
         // ------------------------------------------------------------------
@@ -462,45 +555,66 @@ namespace AutoGameApprication.EggHatching
         private void WaitEggGeneration(CancellationToken cancellationToken)
         {
             RequireAnalyzer("ピクニック画面");
-            for (int cycle = 1; cycle <= S.BasketCycles; cycle++)
+            // タマゴパワーが続く間（既定 30 分）、間隔（既定 5 分）ごとにバスケットを確かめる。
+            DateTimeOffset started = EggPowerStartedAt ?? DateTimeOffset.UtcNow;
+            if (EggPowerStartedAt is null)
             {
+                _log("タマゴパワーがついた時刻が分からないので、今から数えます。");
+            }
+
+            DateTimeOffset end = started + TimeSpan.FromMinutes(S.EggPowerMinutes);
+            var interval = TimeSpan.FromMinutes(Math.Max(0.1, S.EggWaitMinutes));
+            int cycle = 0;
+            do
+            {
+                cycle++;
                 EnsurePicnic("待つ前", cancellationToken);
-                var wait = TimeSpan.FromMinutes(Math.Max(0, S.EggWaitMinutes));
-                _log($"[{cycle}/{S.BasketCycles}] {wait.TotalMinutes:0.#} 分待ちます（ピクニック画面のままか 5 秒ごとに確かめます）。");
+                TimeSpan remaining = end - DateTimeOffset.UtcNow;
+                TimeSpan wait = remaining < interval ? (remaining > TimeSpan.Zero ? remaining : TimeSpan.Zero) : interval;
+                _log($"[{cycle} 回目] {wait.TotalMinutes:0.#} 分待ってからバスケットを確かめます（タマゴパワーの残り {Math.Max(0, remaining.TotalMinutes):0.#} 分）。");
                 var clock = Stopwatch.StartNew();
-                TimeSpan nextReport = TimeSpan.FromMinutes(1);
                 while (clock.Elapsed < wait)
                 {
                     Sleep((int)Math.Min(5000, Math.Max(0, (wait - clock.Elapsed).TotalMilliseconds)), cancellationToken);
                     EnsurePicnic("待っている間", cancellationToken);
-                    if (clock.Elapsed >= nextReport && clock.Elapsed < wait)
+                }
+
+                CollectBasket(cancellationToken);
+            }
+            while (DateTimeOffset.UtcNow < end);
+
+            _log($"タマゴパワーが切れたので、バスケットの確認を終わります（{cycle} 回確かめました）。");
+            EnsurePicnic("受け取った後", cancellationToken);
+        }
+
+        private void CollectBasket(CancellationToken cancellationToken)
+        {
+            if (!string.IsNullOrWhiteSpace(S.BasketRoute))
+            {
+                MovementRoute route = _settings.Navigation.FindRoute(S.BasketRoute)
+                    ?? throw new HatchStepException($"キャラクター移動にルート「{S.BasketRoute}」がありません。");
+                Confirm($"ルート「{route.Name}」でバスケットの前へ歩く", cancellationToken);
+                CreateNavigationRunner().PlayRoute(route, cancellationToken);
+            }
+
+            _log("バスケットを調べてタマゴを受け取ります。");
+            for (int i = 0; i < S.BasketAPresses; i++)
+            {
+                Press(SwitchButton.A, 800, $"バスケットを調べる / 会話を送る（{i + 1}/{S.BasketAPresses}）", cancellationToken);
+                if (_ocr is { IsAvailable: true } && i < 3)
+                {
+                    string dialog = ReadDialog(cancellationToken);
+                    if (dialog.Length > 0)
                     {
-                        _log($"  あと {(wait - clock.Elapsed).TotalMinutes:0.#} 分");
-                        nextReport += TimeSpan.FromMinutes(1);
+                        _log($"  会話: {dialog}");
                     }
-                }
-
-                if (!string.IsNullOrWhiteSpace(S.BasketRoute))
-                {
-                    MovementRoute route = _settings.Navigation.FindRoute(S.BasketRoute)
-                        ?? throw new HatchStepException($"キャラクター移動にルート「{S.BasketRoute}」がありません。");
-                    Confirm($"ルート「{route.Name}」でバスケットの前へ歩く", cancellationToken);
-                    CreateNavigationRunner().PlayRoute(route, cancellationToken);
-                }
-
-                _log("バスケットを調べてタマゴを受け取ります。");
-                for (int i = 0; i < S.BasketAPresses; i++)
-                {
-                    Press(SwitchButton.A, 800, $"バスケットを調べる / 会話を送る（{i + 1}/{S.BasketAPresses}）", cancellationToken);
-                }
-
-                for (int i = 0; i < 3; i++)
-                {
-                    Press(SwitchButton.B, 500, "会話を閉じる", cancellationToken);
                 }
             }
 
-            EnsurePicnic("受け取った後", cancellationToken);
+            for (int i = 0; i < 3; i++)
+            {
+                Press(SwitchButton.B, 500, "会話を閉じる", cancellationToken);
+            }
         }
 
         private void EnsurePicnic(string when, CancellationToken cancellationToken)
@@ -564,6 +678,171 @@ namespace AutoGameApprication.EggHatching
         // ------------------------------------------------------------------
         // 6. 孵化の準備 / 9. タマゴの補充
         // ------------------------------------------------------------------
+
+        /// <summary>
+        /// 孵化用のポケモン（名前と特性が設定と一致するもの）を、手持ちの指定の位置に置く。
+        /// 指定の位置にもういればそのまま。手持ちのほかの位置 → 設定のボックス（無ければ全部のボックスを R で順に）の順で探す。
+        /// 名前が一致しても特性が違うポケモン（ほのおのからだでないもの）は選ばない。
+        /// </summary>
+        private void EnsureHatcherInParty(CancellationToken cancellationToken)
+        {
+            if (string.IsNullOrWhiteSpace(S.HatcherName))
+            {
+                _log("孵化用のポケモンが設定されていないので、手持ちに加えずに進みます。");
+                return;
+            }
+
+            RequireOcr("孵化用のポケモンの名前と特性を読む");
+            OpenBox(cancellationToken);
+            int slot = S.HatcherPartySlot - 1;
+            string description = $"孵化用のポケモン「{S.HatcherName}」（特性: {S.HatcherAbility}）";
+            if (IsHatcherAt(BoxPosition.PartySlot(slot), cancellationToken))
+            {
+                _log($"{description}は手持ち{slot + 1}にいます。");
+                return;
+            }
+
+            for (int other = 0; other < BoxScreenVision.PartyCount; other++)
+            {
+                if (other == slot || !IsOccupiedAt(BoxPosition.PartySlot(other), cancellationToken))
+                {
+                    continue;
+                }
+
+                if (IsHatcherAt(BoxPosition.PartySlot(other), cancellationToken))
+                {
+                    _log($"{description}が手持ち{other + 1}にいるので、手持ち{slot + 1}へ入れかえます。");
+                    MovePokemon(BoxPosition.PartySlot(other), BoxPosition.PartySlot(slot), cancellationToken);
+                    VerifyHatcher(slot, cancellationToken);
+                    return;
+                }
+            }
+
+            if (S.HatcherBox > 0)
+            {
+                int box = Math.Min(S.HatcherBox, BoxCount) - 1;
+                GoToBox(box, cancellationToken);
+                if (TryMoveHatcherFromCurrentBox(BoxName(box), slot, cancellationToken))
+                {
+                    return;
+                }
+            }
+            else
+            {
+                _log($"{description}を、今のボックスから R で順に探します。");
+                for (int i = 0; i < BoxCount; i++)
+                {
+                    if (i > 0)
+                    {
+                        Press(SwitchButton.R, 700, "次のボックスへ", cancellationToken);
+                    }
+
+                    MoveCursorForBoxName(cancellationToken);
+                    using Mat frame = CaptureBase(cancellationToken);
+                    (string text, int index) = ReadBoxName(frame);
+                    string label = index >= 0 ? BoxName(index) : $"ボックス「{PokemonNameMatcher.Display(text)}」";
+                    if (TryMoveHatcherFromCurrentBox(label, slot, cancellationToken))
+                    {
+                        return;
+                    }
+                }
+            }
+
+            throw new HatchStepException($"{description}が見つかりません。名前・特性・ボックスの設定を確認してください。");
+        }
+
+        private bool TryMoveHatcherFromCurrentBox(string boxLabel, int slot, CancellationToken cancellationToken)
+        {
+            List<BoxPosition> cells = OccupiedCells(cancellationToken);
+            if (cells.Count == 0)
+            {
+                _log($"{boxLabel}は空なので次へ進みます。");
+                return false;
+            }
+
+            foreach (BoxPosition cell in cells)
+            {
+                (string nickname, string species) = ReadSelectedName(cell, cancellationToken);
+                if (!IsName(nickname, species, S.HatcherName))
+                {
+                    continue;
+                }
+
+                string ability = ReadAbility(cancellationToken);
+                if (!PokemonNameMatcher.Matches(ability, S.HatcherAbility))
+                {
+                    _log($"  {boxLabel}の{cell}: 「{S.HatcherName}」ですが特性が「{PokemonNameMatcher.Display(ability)}」なので選びません。");
+                    continue;
+                }
+
+                _log($"孵化用のポケモン「{S.HatcherName}」（特性: {ability}）を{boxLabel}の{cell}で見つけました。手持ち{slot + 1}へ移します。");
+                MovePokemon(cell, BoxPosition.PartySlot(slot), cancellationToken);
+                VerifyHatcher(slot, cancellationToken);
+                return true;
+            }
+
+            _log($"{boxLabel}に孵化用のポケモンはいませんでした。");
+            return false;
+        }
+
+        /// <summary>position のポケモンが孵化用のポケモン（名前と特性が一致）か。</summary>
+        private bool IsHatcherAt(BoxPosition position, CancellationToken cancellationToken)
+        {
+            (string nickname, string species) = ReadSelectedName(position, cancellationToken);
+            if (!IsName(nickname, species, S.HatcherName))
+            {
+                return false;
+            }
+
+            string ability = ReadAbility(cancellationToken);
+            bool matches = PokemonNameMatcher.Matches(ability, S.HatcherAbility);
+            if (!matches)
+            {
+                _log($"  {position}: 「{S.HatcherName}」ですが特性が「{PokemonNameMatcher.Display(ability)}」です。");
+            }
+
+            return matches;
+        }
+
+        private bool IsOccupiedAt(BoxPosition position, CancellationToken cancellationToken)
+        {
+            using Mat frame = CaptureBase(cancellationToken);
+            return BoxScreenVision.IsOccupied(frame, position);
+        }
+
+        private void VerifyHatcher(int slot, CancellationToken cancellationToken)
+        {
+            if (!IsHatcherAt(BoxPosition.PartySlot(slot), cancellationToken))
+            {
+                throw new HatchStepException($"手持ち{slot + 1}に孵化用のポケモン「{S.HatcherName}」を入れられませんでした。");
+            }
+        }
+
+        /// <summary>
+        /// 選んでいるポケモンの特性を読む。右の欄に「とくせい」が出ていない（ジャッジの表示など）ときは、
+        /// X（モード切りかえ）で表示を切りかえてから読む。
+        /// </summary>
+        private string ReadAbility(CancellationToken cancellationToken)
+        {
+            for (int attempt = 0; attempt < 4; attempt++)
+            {
+                using (Mat frame = CaptureBase(cancellationToken))
+                {
+                    string label = ReadText(frame, BoxScreenVision.AbilityLabelArea);
+                    if (PokemonNameMatcher.Matches(label, "とくせい"))
+                    {
+                        return ReadText(frame, BoxScreenVision.AbilityArea);
+                    }
+                }
+
+                if (attempt < 3)
+                {
+                    Press(SwitchButton.X, S.ButtonWaitMilliseconds, "表示を切りかえる（特性を出す）", cancellationToken);
+                }
+            }
+
+            throw new HatchStepException("ボックスの右の欄に特性（とくせい）が出ません。X で通常の表示にしてください。");
+        }
 
         /// <summary>タマゴのボックスからタマゴを探して手持ちへ移す。移した数を返す。</summary>
         private int MoveEggsToParty(CancellationToken cancellationToken)
@@ -1447,6 +1726,16 @@ namespace AutoGameApprication.EggHatching
                         lines.Add($"　{label}「{name}」と一致：{(IsName(nickname, species, name) ? "はい" : "いいえ")}");
                     }
                 }
+            }
+
+            if (canRead)
+            {
+                string abilityLabel = Read(BoxScreenVision.AbilityLabelArea);
+                lines.Add(PokemonNameMatcher.Matches(abilityLabel, "とくせい")
+                    ? $"特性：{PokemonNameMatcher.Display(Read(BoxScreenVision.AbilityArea))}（孵化用は「{egg.Steps.HatcherAbility}」）"
+                    : "特性：右の欄に出ていません（ジャッジの表示なら X で切りかえ）");
+                lines.Add($"レストランの料理名：{PokemonNameMatcher.Display(Read(DishTitleArea))}　食事パワー：{PokemonNameMatcher.Display(Read(DishPowerArea))}");
+                lines.Add($"食事の画面の食事パワー：{PokemonNameMatcher.Display(Read(MealPowerArea))}");
             }
 
             HatchStepSettings s = egg.Steps;
