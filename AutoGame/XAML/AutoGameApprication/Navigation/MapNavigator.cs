@@ -582,6 +582,13 @@ namespace AutoGameApprication.Navigation
             }
         }
 
+        // 離すのがこれより遅れたら、頼んだ時間ではなく実際に倒していた時間で数える。
+        private const int HoldToleranceMilliseconds = 30;
+
+        // 直前の RawStep で実際に倒していた時間と、それが頼んだ時間より長かったか。
+        private int _lastStepMilliseconds;
+        private bool _lastStepHeldLong;
+
         /// <summary>スティックを (x, y) に milliseconds だけ倒して離し、画面が止まってから動いた量を測って View を進める。</summary>
         private Point2d RawStep(byte x, byte y, int milliseconds, ref Frame current, CancellationToken cancellationToken)
         {
@@ -589,16 +596,29 @@ namespace AutoGameApprication.Navigation
             double length = Math.Sqrt(direction.X * direction.X + direction.Y * direction.Y);
             bool full = length > 0.75;
             double msPerPixel = full ? _fullMsPerPixel : _halfMsPerPixel;
+            // 画面側の処理が詰まるなどして、離すのが遅れることがある（50ms のつもりが 688ms など）。
+            // 遅れたときは、実際に倒していた時間で動いた量を見積もる。
+            long pressed = _io.NowMilliseconds;
+            long held = milliseconds;
             _io.SetLeftStick(x, y);
             try
             {
                 _io.Wait(milliseconds, cancellationToken);
+                held = _io.NowMilliseconds - pressed;
             }
             finally
             {
                 _io.Release();
             }
 
+            _lastStepHeldLong = held > milliseconds + HoldToleranceMilliseconds;
+            if (_lastStepHeldLong)
+            {
+                _log($"スティックを離すのが遅れました（{milliseconds}ms のつもりが約 {held}ms）。実際の時間で数えます。");
+                milliseconds = (int)Math.Min(held, int.MaxValue);
+            }
+
+            _lastStepMilliseconds = milliseconds;
             _recording?.Add(new MapStep { X = x, Y = y, Milliseconds = milliseconds });
             Frame next = CaptureWhenStill(current, true, cancellationToken);
             Point2d unit = length > 0 ? direction * (1 / length) : new Point2d();
@@ -837,6 +857,9 @@ namespace AutoGameApprication.Navigation
             Point2d moved = RawStep(x, y, milliseconds, ref current, cancellationToken);
             Point2d? cursorAfter = FindCursor(current)?.Center;
             _manualFrame = current;
+            // 離すのが遅れたときは、実際に倒していた時間の分だけ動いている。
+            bool heldLong = _lastStepHeldLong;
+            milliseconds = _lastStepMilliseconds;
             double change = MeanDifference(beforeGray, current.Gray, ShiftArea, CursorExclude);
 
             // 地図の端では地図が止まってカーソルが画面の上を動くので、その分も足す。
@@ -882,10 +905,12 @@ namespace AutoGameApprication.Navigation
                 return true;
             }
 
-            if (straight && milliseconds == unitMilliseconds && !locked && !lockedAfter)
+            // 普通の 1 回でも、1 マスちょうどとは限らない（ときどき 1.3 マスほど動き、離すのが遅れるともっと動く）。
+            // 測った量が 1 マスと違えば、1 マスと決めつけずに測った量で数える。
+            double fromOneCell = ToGrid(atlas, delta) is Point2d counted ? Distance(counted, new Point2d(dx, dy)) : 0;
+            if (straight && !heldLong && milliseconds == unitMilliseconds && !locked && !lockedAfter && fromOneCell < 0.6)
             {
-                // アイコンに関わらない普通の 1 回 = ちょうど 1 マス。
-                grid = new Point2d(dx, dy);
+                grid = fromOneCell < 0.2 ? new Point2d(dx, dy) : ToGrid(atlas, delta) ?? nominal;
                 if (atlas is not null)
                 {
                     atlas.GridStepMilliseconds = unitMilliseconds;
@@ -912,7 +937,7 @@ namespace AutoGameApprication.Navigation
         /// 1 マス動かす。カーソルが吸い付くアイコンに当たっていれば、はじめから長め（longMilliseconds）で抜け出す。
         /// それでも動かなければ、倍・4 倍の時間で試す。どれでも動かなければ false。
         /// </summary>
-        private bool ManualMoveEscaping(MapAtlas atlas, int dx, int dy, int unitMilliseconds, int longMilliseconds, CancellationToken cancellationToken, Point2d? target = null)
+        private bool ManualMoveEscaping(MapAtlas atlas, int dx, int dy, int unitMilliseconds, int longMilliseconds, CancellationToken cancellationToken, Point2d? target = null, string? destinationName = null)
         {
             _manualFrame ??= Frame.Capture(_io, cancellationToken);
             bool locked = LockIconUnderCursor(_manualFrame);
@@ -963,6 +988,12 @@ namespace AutoGameApprication.Navigation
                     double after = Distance(goal, ManualGrid);
                     if (before - after < 0.5 && _manualFrame is not null && LockIconUnderCursor(_manualFrame))
                     {
+                        // 吸い付いた所が目的地のことがある（数えた座標がずれていて、近づいたように見えない）。離れる前に札を読む。
+                        if (destinationName is not null && ArrivedAt(destinationName, cancellationToken))
+                        {
+                            return true;
+                        }
+
                         _log($"{DirectionName((x, y))}に動いたが、目的地に近づかずにまたアイコンに吸い付きました。");
                         continue;
                     }
@@ -972,6 +1003,28 @@ namespace AutoGameApprication.Navigation
             }
 
             return false;
+        }
+
+        /// <summary>カーソルの所に目的地の札が出ていれば、着いたことにする（ArrivedByLabel に入れて true）。</summary>
+        private bool ArrivedAt(string destinationName, CancellationToken cancellationToken)
+        {
+            if (_labels is null || _manualFrame is null)
+            {
+                return false;
+            }
+
+            // 吸い付いてすぐは札がまだ出ていないので、出るまで（1.5 秒ほど）待って読む。
+            Frame frame = _manualFrame;
+            string? label = ReadPopup(ref frame, cancellationToken, tries: 5);
+            _manualFrame = frame;
+            if (label is null || !_lastPopupKnown || !MapReference.NamesMatch(label, destinationName))
+            {
+                return false;
+            }
+
+            _log($"吸い付いた所の札が「{label}」なので、目的地に着きました（座標 ({ManualGrid.X:0.#}, {ManualGrid.Y:0.#})）。");
+            ArrivedByLabel = label;
+            return true;
         }
 
         // ロックされた所（マス）ごとの、抜け出しを試した回数（同じ所では向き・長さを変える）。
@@ -1100,6 +1153,7 @@ namespace AutoGameApprication.Navigation
                         if (atlas.FindNamed(label) is { GridX: double kx, GridY: double ky } known && Distance(new Point2d(kx, ky), ManualGrid) <= 3)
                         {
                             _log($"吸い付いた所の札は「{label}」なので、今の座標を ({kx:0.#}, {ky:0.#}) に直して抜けます。");
+                            _gridCorrection += new Point2d(kx, ky) - ManualGrid;
                             ManualGrid = new Point2d(kx, ky);
                         }
                     }
@@ -1110,10 +1164,16 @@ namespace AutoGameApprication.Navigation
                 {
                     // 遠いので、まとめて長めに倒して動いた（細かい所は 1 マスずつ合わせる）。
                 }
-                else if (!ManualMoveEscaping(atlas, dx, dy, unitMilliseconds, longMilliseconds, cancellationToken, target))
+                else if (!ManualMoveEscaping(atlas, dx, dy, unitMilliseconds, longMilliseconds, cancellationToken, target, destinationName))
                 {
                     beforeMove?.Dispose();
                     return false;
+                }
+
+                if (ArrivedByLabel is not null)
+                {
+                    beforeMove?.Dispose();
+                    return true;
                 }
 
                 if (!_lastMoveUnmeasured)
@@ -1199,6 +1259,12 @@ namespace AutoGameApprication.Navigation
 
         /// <summary>ManualGoToGrid の途中で吸い付いた所の札が目的地だったとき、その札（でなければ null）。</summary>
         private string? ArrivedByLabel { get; set; }
+
+        // 札で今の座標を直した量の合計（動いた量と区別するため）。
+        private Point2d _gridCorrection;
+
+        // ReadKnownNameAround が返した札を読んだ後に動いた量（マス）。今の座標は、その札の地点の座標にこれを足した所。
+        private Point2d _movedSinceName;
 
         // 最後の手動の動きが「動いた量を測れない（海の上）」だったか。
         private bool _lastMoveUnmeasured;
@@ -1977,6 +2043,7 @@ namespace AutoGameApprication.Navigation
             var targetGrid = new Point2d(target.GridX!.Value, target.GridY!.Value);
             bool knownBefore = ManualOriginKnown;
             string? name = ReadNameNearHere(atlas, unit, longMilliseconds, cancellationToken);
+            _movedSinceName = new Point2d();
             if (name is null || atlas.FindNamed(name) is not { GridX: not null, GridY: not null })
             {
                 if (!knownBefore)
@@ -2047,9 +2114,11 @@ namespace AutoGameApprication.Navigation
                     wrongPlace = name;
                 }
 
-                ManualGrid = new Point2d(kx, ky);
+                ManualGrid = RoundGrid(new Point2d(kx, ky) + _movedSinceName);
                 ManualOriginKnown = true;
-                _log($"札は「{name}」なので、今は座標 ({kx:0.#}, {ky:0.#}) です。「{destinationName}」の ({targetGrid.X:0.#}, {targetGrid.Y:0.#}) へ 1 マスずつ動かします。");
+                string moved = _movedSinceName == new Point2d() ? "" : "そこから動いた分を足して、";
+                _movedSinceName = new Point2d();
+                _log($"札は「{name}」なので、{moved}今は座標 ({ManualGrid.X:0.#}, {ManualGrid.Y:0.#}) です。「{destinationName}」の ({targetGrid.X:0.#}, {targetGrid.Y:0.#}) へ 1 マスずつ動かします。");
                 LastMoveBlocked = false;
                 stuck = !ManualGoToGrid(atlas, targetGrid, unit, longMilliseconds, cancellationToken, destinationName);
                 if (ArrivedByLabel is string arrivedLabel)
@@ -2083,6 +2152,7 @@ namespace AutoGameApprication.Navigation
         /// <summary>
         /// 目的地の座標に着いた後、マークに寄せて札を読む。知っている名前が読めなければ、周り 1 マス（目的地に近い順に 8 か所）を
         /// 1 か所ずつ動いて寄せて読む。目的地の札が読めたらすぐ返す。知っている名前が 1 つも読めなければ null。
+        /// 別の地点の札を返すときは、それを読んだ後に動いた量を _movedSinceName に入れる。
         /// </summary>
         private string? ReadKnownNameAround(MapAtlas atlas, Point2d targetGrid, string destinationName, int unit, int longMilliseconds, CancellationToken cancellationToken)
         {
@@ -2130,12 +2200,16 @@ namespace AutoGameApprication.Navigation
             }
 
             string? other = null;
+            Point2d otherGrid = default, otherCorrection = default;
             void Remember(string? name)
             {
                 // 地図に座標の無い名前（地点一覧にだけある名前）は、今の場所の手がかりにならない。
-                if (name is not null && other is null && atlas.FindNamed(name) is { GridX: not null, GridY: not null })
+                // 最後に読んだものを使う（読んだ後に動いた量が少ないほど、今の座標が正しい）。
+                if (name is not null && atlas.FindNamed(name) is { GridX: not null, GridY: not null })
                 {
                     other = name;
+                    otherGrid = ManualGrid;
+                    otherCorrection = _gridCorrection;
                 }
             }
 
@@ -2189,9 +2263,14 @@ namespace AutoGameApprication.Navigation
             foreach ((int ox, int oy) in offsets)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (!ManualGoToGrid(atlas, targetGrid + new Point2d(ox, oy), unit, longMilliseconds, cancellationToken))
+                if (!ManualGoToGrid(atlas, targetGrid + new Point2d(ox, oy), unit, longMilliseconds, cancellationToken, destinationName))
                 {
                     continue;
+                }
+
+                if (Accept(ArrivedByLabel, "周りを探す途中") is string onTheWay)
+                {
+                    return onTheWay;
                 }
 
                 name = ReadHere();
@@ -2203,6 +2282,7 @@ namespace AutoGameApprication.Navigation
                 Remember(name);
             }
 
+            _movedSinceName = other is null ? new Point2d() : ManualGrid - otherGrid - (_gridCorrection - otherCorrection);
             return other;
         }
 

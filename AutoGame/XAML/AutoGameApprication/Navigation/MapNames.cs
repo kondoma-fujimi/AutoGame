@@ -149,6 +149,7 @@ namespace AutoGameApprication.Navigation
 
         /// <summary>
         /// read に一番近い名前を candidates から選ぶ。許す読み違いの中に無いか、同じくらい近いものが 2 つあれば null。
+        /// 「コサジの小道灯台」と「コサジの小道 灯台」のように、区切り・空白の有無だけが違うものは同じ名前とみなす（先にある方を返す）。
         /// </summary>
         public static string? Best(string read, IEnumerable<string> candidates)
         {
@@ -169,7 +170,7 @@ namespace AutoGameApprication.Navigation
                     bestDifference = difference;
                     tie = false;
                 }
-                else if (difference == bestDifference && Key(candidate) != Key(best!))
+                else if (difference == bestDifference && Key(candidate).Replace(":", "") != Key(best!).Replace(":", ""))
                 {
                     tie = true;
                 }

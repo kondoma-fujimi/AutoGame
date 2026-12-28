@@ -300,7 +300,7 @@ namespace AutoGameApprication.Navigation
 
             public void Wait(int milliseconds, CancellationToken cancellationToken) => Sleep(milliseconds, cancellationToken);
 
-            public long NowMilliseconds => Environment.TickCount64;
+            public long NowMilliseconds => (long)System.Diagnostics.Stopwatch.GetElapsedTime(0).TotalMilliseconds;
 
             public Mat CaptureFrame(CancellationToken cancellationToken) => _runner.WaitFrame(cancellationToken);
 

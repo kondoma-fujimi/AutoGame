@@ -32,6 +32,11 @@ try
         "refmap-simulate" => MapReferenceCheck.Simulate("samples/SV/Map", DefaultTemplates,
             args.Length >= 2 ? int.Parse(args[1]) : 1, args.Length >= 3 ? double.Parse(args[2]) : 2.2,
             args.Length >= 4 ? double.Parse(args[3]) : 4.4),
+        "move-names" when args.Length >= 2 => MapMoveCheck.Names(args[1], DefaultTemplates),
+        "move-popup" when args.Length >= 2 => MapMoveCheck.Popup(args[1], args.Length >= 3 ? args[2] : null),
+        "move-tour" => MapMoveCheck.Tour("samples/SV/Map", DefaultTemplates, args.Length >= 2 ? int.Parse(args[1]) : 1, args.Length >= 3),
+        "move-scene" => MapMoveCheck.Scene("samples/SV/Map", DefaultTemplates, args.Length >= 2),
+        "move-hold" => MapMoveCheck.Hold("samples/SV/Map"),
         "box" when args.Length >= 2 => BoxCheck(args[1], args.Length >= 3 ? args[2] : null),
         "crop" when args.Length >= 7 => Crop(args[1], int.Parse(args[2]), int.Parse(args[3]), int.Parse(args[4]), int.Parse(args[5]), args[6]),
         _ => Usage()
@@ -62,6 +67,16 @@ static void PrintUsage()
               ボックス画面のカーソル位置・ポケモンのいる欄・色違いマークの値を表示します（見本のアイコンを渡すと各マスの似ている度合いも表示）。
           crop <画像> <x> <y> <幅> <高さ> <出力.png>
               画像を 1280x720 に合わせてから指定範囲を切り出し、テンプレート画像(グレースケール)として保存します。
+          move-names <プロジェクトファイル>
+              地図の名前と地点一覧の名前が、それぞれ自分の名前として読めるかを確かめます（ファイルは読むだけ）。
+          move-popup <画像のフォルダー> [x,y,幅,高さ]
+              カーソルの上の札の吹き出しを探して位置を表示します。画像にゲーム以外の部分があれば、ゲーム画面の範囲を渡します。
+          move-tour [seed] [log]
+              吸い付くアイコンと少しずれた登録座標がある作り物のマップで、20 か所を順に回って着けた数を表示します。
+          move-scene [log]
+              途中で別の地点に吸い付く並び（実機で失敗したもの）を作り、目的地に着けるかを確かめます。
+          move-hold
+              スティックを離すのが遅れたときに、動いた分だけ座標を数えるかを、作り物のマップで確かめます。
           simulate [seed] [速さ px/ms]
               作り物のマップで、そらをとぶアイコンの地図作りと目的地へのカーソル合わせを確かめます。
           refmap-areas [出力.png]
