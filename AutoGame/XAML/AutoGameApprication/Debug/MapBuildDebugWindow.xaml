@@ -38,8 +38,10 @@
                    Text="マップを開いて左上の端に合わせたら「座標をリセット」で (0, 0) にします。矢印は 1 回押すと 1 回だけ動かし、画面が止まるのを待ってから座標を更新します（通常の上下左右 1 回 = 1 マス。斜め・長め・アイコンへの寄せは小数になります）。アイコンに吸い付いて動かないときは「長め」を選んでください。カーソルがアイコン（テラスタルなど）にロックされて動かなかったときは座標を変えません。海の上など動いた量を測れないときは倒した時間の分だけ数えます。「端から端まで自動で登録」で地図全体を回って登録できます。そらをとぶ・ポケセンのアイコンに合わせて「札を読む」→「この位置を登録」で、座標と (0, 0) からの道順が覚えられます。" />
 
         <WrapPanel Grid.Row="1" Margin="0,0,0,6">
+            <Button Content="縮尺をそろえる" Click="ZoomButton_Click"
+                    ToolTip="マップでなければ開いてから、縮尺そろえ（設定が無ければ ZL*4, ZR で左から 2 番目）を押します。座標リセット・自動登録・移動の前にも自動でそろえます" />
             <Button x:Name="ResetButton" Content="座標をリセット（ここを 0, 0 に）" Click="ResetButton_Click"
-                    ToolTip="今のカーソルの場所を (0, 0) にして、道順の記録を最初からにします" />
+                    ToolTip="縮尺をそろえてから、今のカーソルの場所を (0, 0) にして、道順の記録を最初からにします" />
             <RadioButton x:Name="NormalStepRadio" Content="通常" IsChecked="True" GroupName="StepLength" VerticalAlignment="Center" Margin="6,0,4,0" />
             <TextBox x:Name="StepMillisecondsTextBox" Text="50" Width="44" VerticalContentAlignment="Center" Margin="0,2,2,2"
                      ToolTip="通常の 1 回に倒す時間（ms）。この時間の上下左右 1 回が 1 マスです。1 フレームは約 17ms" />
@@ -78,6 +80,8 @@
 
             <StackPanel Grid.Column="1">
                 <TextBlock x:Name="PositionText" FontSize="14" Margin="0,0,0,6" Text="座標: まだリセットしていません" />
+                <TextBlock x:Name="TestStatusText" FontSize="14" FontWeight="Bold" Margin="0,0,0,6" TextWrapping="Wrap" Visibility="Collapsed"
+                           Foreground="{DynamicResource DexScreenSubTextBrush}" />
                 <WrapPanel>
                     <Button Content="札を読む" Click="ReadNameButton_Click" />
                     <TextBlock Text="名前" VerticalAlignment="Center" Margin="6,0,4,0" />
@@ -96,6 +100,8 @@
                     <TextBox x:Name="SurveyRowTextBox" Text="1" Width="30" VerticalContentAlignment="Center" Margin="0,2,2,2"
                              ToolTip="端まで進んだら何マス下がるか（1 なら全部のマスを通ります）" />
                     <TextBlock Text="マス" VerticalAlignment="Center" Margin="0,0,8,0" />
+                    <CheckBox x:Name="FastMoveCheckBox" Content="遠い所はまとめて動かす" IsChecked="True" VerticalAlignment="Center" Margin="0,0,8,0"
+                              ToolTip="目的地まで 4 マスより遠いときは、1 マスずつではなく長めにまとめて倒して近づきます（最後の 2 マスほどは 1 マスずつ）。オフにすると今まで通り 1 マスずつ" />
                     <CheckBox x:Name="ReadEveryCellCheckBox" Content="毎マス札を読む（遅いが見落としなし）" VerticalAlignment="Center"
                               ToolTip="オフのときは、カーソルの輪の中にそらをとぶ・ポケセンのマークが見えたマスだけ札を読みます" />
                 </WrapPanel>
@@ -105,6 +111,10 @@
                     <Button Content="選んだ地点へ移動（左上からの道順）" Click="GoButton_Click"
                             ToolTip="一覧で選んだ地点へ、覚えた道順（無ければ座標）でカーソルを合わせます。決定はしません" />
                     <Button Content="選んだ地点の名前を外す" Click="RemoveButton_Click" />
+                    <Button Content="▶ 未登録の地点を探して登録" Margin="0,2,6,2" Click="FindNewButton_Click"
+                            ToolTip="地図全体（上の横・縦のマス）を画面 1 枚ずつ回り、登録済みの地点から離れたそらをとぶのマークへ動いて札を読み、地点一覧にある名前なら足します。始める前に、登録済みの地点のマークの近くにカーソルを置いてください。保存は「プロジェクトに保存」で" />
+                    <Button Content="▶ 一覧の全地点へ順に移動（テスト）" Margin="0,2,6,2" Click="TestAllButton_Click"
+                            ToolTip="下の一覧に今並んでいる順番で、座標のある地点すべてへ現在地から移動して、合ったかどうかを md ファイルにまとめます（決定はしません）" />
                 </WrapPanel>
             </StackPanel>
         </Grid>
@@ -121,12 +131,22 @@
                 <TextBlock Text="Y" VerticalAlignment="Center" Margin="0,0,2,0" />
                 <TextBox x:Name="AddYTextBox" Width="44" VerticalContentAlignment="Center" Margin="0,2,6,2" />
                 <Button Content="座標を入れて追加" Click="AddPlaceButton_Click" ToolTip="名前と座標（マス、小数可）を手で入れて地点を足します" />
+                <Button x:Name="EditPlaceButton" Content="選んだ行を編集" Click="EditPlaceButton_Click"
+                        ToolTip="一覧はふだん書き換えられません。行を選んで押すと、その行の名前・X・Y を書き換えられます（Enter で確定、Esc で取り消し）" />
                 <Button Content="選んだ地点を今の座標にする" Click="SetToCurrentButton_Click" ToolTip="一覧で選んだ地点の座標を、今のカーソルの座標に直します" />
                 <Button Content="選んだ地点を消す" Click="DeletePlaceButton_Click" />
+                <Button Content="地点名を一覧表の名前に直す" Click="FixNamesButton_Click"
+                        ToolTip="札の読み違い（工リア・テープル など）を、地点一覧（SVそらをとぶ地点一覧.md）の名前に直します。保存するまでファイルは変わりません" />
+                <TextBlock Text="並び順" VerticalAlignment="Center" Margin="12,0,4,0" />
+                <ComboBox x:Name="SortComboBox" Width="110" Margin="0,2,6,2" SelectedIndex="0" SelectionChanged="SortComboBox_SelectionChanged">
+                    <ComboBoxItem Content="名前" />
+                    <ComboBoxItem Content="X 座標（→ Y）" />
+                    <ComboBoxItem Content="Y 座標（→ X）" />
+                </ComboBox>
             </WrapPanel>
             <!-- 一覧は白い面（テーマのカード）の上に置く -->
             <Border Style="{DynamicResource DexCardStyle}" Padding="2">
-            <DataGrid x:Name="PlaceList" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+            <DataGrid x:Name="PlaceList" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" IsReadOnly="True"
                       SelectionMode="Single" HeadersVisibility="Column" RowEditEnding="PlaceList_RowEditEnding">
                 <DataGrid.Columns>
                     <DataGridTextColumn Header="名前" Width="*" Binding="{Binding Name, UpdateSourceTrigger=LostFocus}" />

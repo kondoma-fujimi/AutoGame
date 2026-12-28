@@ -12,8 +12,8 @@ namespace AutoGameApprication.Navigation
     /// </summary>
     public sealed class WindowsOcrLabelReader : IMapLabelReader
     {
-        // 文字が小さいので、この倍率に拡大してから読む。
-        private const double UpScale = 2.0;
+        // 文字が小さいので、この倍率に拡大してから読む（2 倍では濁点・半濁点をよく取り違えたので 3 倍）。
+        private const double UpScale = 3.0;
 
         private static readonly Lazy<WindowsOcrLabelReader> SharedInstance = new(() => new WindowsOcrLabelReader());
 
@@ -62,11 +62,16 @@ namespace AutoGameApprication.Navigation
             Cv2.CvtColor(large, gray, ColorConversionCodes.BGR2GRAY);
             using var inverted = new Mat();
             Cv2.BitwiseNot(gray, inverted);
+            // 白黒にはっきり分けた画像（文字の縁のにじみで「ブ」と「プ」、「ル」と「レ」を取り違えにくくする）。
+            using var binary = new Mat();
+            Cv2.Threshold(gray, binary, 0, 255, ThresholdTypes.Binary | ThresholdTypes.Otsu);
+            using var binaryInverted = new Mat();
+            Cv2.BitwiseNot(binary, binaryInverted);
 
             var labels = new List<MapLabel>();
             lock (_lock)
             {
-                foreach (Mat image in new[] { large, inverted })
+                foreach (Mat image in new[] { large, inverted, binary, binaryInverted })
                 {
                     foreach (MapLabel label in Recognize(image, area))
                     {
