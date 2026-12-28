@@ -609,14 +609,108 @@ namespace AutoGameApprication.Navigation
                 // 札は横長（文字 3 つ以上）で、中がほぼ白で埋まっている。
                 // 探す範囲の縁にかかるもの（画面の上下の帯など）は札ではない。
                 bool touchesEdge = x <= 0 || y <= 0 || x + w >= area.Width || y + h >= area.Height;
-                if (!touchesEdge && w >= 50 && h is >= 14 and <= 70 && w >= h * 2.5 && a >= w * h * 0.85 && a > bestArea)
+                if (touchesEdge)
                 {
-                    best = new Rect(area.X + x, area.Y + y, w, h);
+                    continue;
+                }
+
+                var box = new Rect(x, y, w, h);
+                if (!IsPopupShape(box, a))
+                {
+                    // 札のすぐ上などの白いマークとつながって 1 つに見えることがあるので、横に長く白い帯の部分だけにして確かめ直す。
+                    if (w < 50 || TrimToWideBand(labels, i, box) is not Rect band)
+                    {
+                        continue;
+                    }
+
+                    box = band;
+                    using var part = new Mat(labels, box);
+                    using Mat same = part.Equals(i).ToMat();
+                    a = Cv2.CountNonZero(same);
+                    if (!IsPopupShape(box, a))
+                    {
+                        continue;
+                    }
+                }
+
+                if (a > bestArea)
+                {
+                    best = new Rect(area.X + box.X, area.Y + box.Y, box.Width, box.Height);
                     bestArea = a;
                 }
             }
 
             return best;
+        }
+
+        /// <summary>札の形（横長で、中がほぼ白で埋まっている）か。</summary>
+        private static bool IsPopupShape(Rect box, int whitePixels) =>
+            box.Width >= 50 && box.Height is >= 14 and <= 70 && box.Width >= box.Height * 2.5 &&
+            whitePixels >= box.Width * box.Height * 0.85;
+
+        /// <summary>
+        /// 白い部分のうち、横に長く白い行が続く帯（一番高いもの）を、その帯の中で白い列が続く幅に切り詰めて返す。無ければ null。
+        /// </summary>
+        private static Rect? TrimToWideBand(Mat labels, int label, Rect box)
+        {
+            var white = new bool[box.Height, box.Width];
+            var rowCounts = new int[box.Height];
+            for (int y = 0; y < box.Height; y++)
+            {
+                for (int x = 0; x < box.Width; x++)
+                {
+                    if (labels.At<int>(box.Y + y, box.X + x) == label)
+                    {
+                        white[y, x] = true;
+                        rowCounts[y]++;
+                    }
+                }
+            }
+
+            // 札の行は文字で少し欠けるので、一番白い行の 6 割以上を帯とみなす。
+            double rowLimit = rowCounts.Max() * 0.6;
+            if (LongestRun(box.Height, y => rowCounts[y] >= rowLimit) is not (int top, int height))
+            {
+                return null;
+            }
+
+            var columnCounts = new int[box.Width];
+            for (int x = 0; x < box.Width; x++)
+            {
+                for (int y = top; y < top + height; y++)
+                {
+                    columnCounts[x] += white[y, x] ? 1 : 0;
+                }
+            }
+
+            if (LongestRun(box.Width, x => columnCounts[x] >= height * 0.5) is not (int left, int width))
+            {
+                return null;
+            }
+
+            return new Rect(box.X + left, box.Y + top, width, height);
+        }
+
+        private static (int Start, int Length)? LongestRun(int count, Func<int, bool> matches)
+        {
+            int bestStart = 0, bestLength = 0, start = 0;
+            for (int i = 0; i <= count; i++)
+            {
+                if (i < count && matches(i))
+                {
+                    continue;
+                }
+
+                if (i - start > bestLength)
+                {
+                    bestStart = start;
+                    bestLength = i - start;
+                }
+
+                start = i + 1;
+            }
+
+            return bestLength > 0 ? (bestStart, bestLength) : null;
         }
 
         public static double Distance(Point2d a, Point2d b) => Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y));

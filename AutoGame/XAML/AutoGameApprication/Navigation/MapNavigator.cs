@@ -582,6 +582,13 @@ namespace AutoGameApprication.Navigation
             }
         }
 
+        // 離すのがこれより遅れたら、頼んだ時間ではなく実際に倒していた時間で数える。
+        private const int HoldToleranceMilliseconds = 30;
+
+        // 直前の RawStep で実際に倒していた時間と、それが頼んだ時間より長かったか。
+        private int _lastStepMilliseconds;
+        private bool _lastStepHeldLong;
+
         /// <summary>スティックを (x, y) に milliseconds だけ倒して離し、画面が止まってから動いた量を測って View を進める。</summary>
         private Point2d RawStep(byte x, byte y, int milliseconds, ref Frame current, CancellationToken cancellationToken)
         {
@@ -589,16 +596,29 @@ namespace AutoGameApprication.Navigation
             double length = Math.Sqrt(direction.X * direction.X + direction.Y * direction.Y);
             bool full = length > 0.75;
             double msPerPixel = full ? _fullMsPerPixel : _halfMsPerPixel;
+            // 画面側の処理が詰まるなどして、離すのが遅れることがある（50ms のつもりが 688ms など）。
+            // 遅れたときは、実際に倒していた時間で動いた量を見積もる。
+            long pressed = _io.NowMilliseconds;
+            long held = milliseconds;
             _io.SetLeftStick(x, y);
             try
             {
                 _io.Wait(milliseconds, cancellationToken);
+                held = _io.NowMilliseconds - pressed;
             }
             finally
             {
                 _io.Release();
             }
 
+            _lastStepHeldLong = held > milliseconds + HoldToleranceMilliseconds;
+            if (_lastStepHeldLong)
+            {
+                _log($"スティックを離すのが遅れました（{milliseconds}ms のつもりが約 {held}ms）。実際の時間で数えます。");
+                milliseconds = (int)Math.Min(held, int.MaxValue);
+            }
+
+            _lastStepMilliseconds = milliseconds;
             _recording?.Add(new MapStep { X = x, Y = y, Milliseconds = milliseconds });
             Frame next = CaptureWhenStill(current, true, cancellationToken);
             Point2d unit = length > 0 ? direction * (1 / length) : new Point2d();
@@ -837,6 +857,9 @@ namespace AutoGameApprication.Navigation
             Point2d moved = RawStep(x, y, milliseconds, ref current, cancellationToken);
             Point2d? cursorAfter = FindCursor(current)?.Center;
             _manualFrame = current;
+            // 離すのが遅れたときは、実際に倒していた時間の分だけ動いている。
+            bool heldLong = _lastStepHeldLong;
+            milliseconds = _lastStepMilliseconds;
             double change = MeanDifference(beforeGray, current.Gray, ShiftArea, CursorExclude);
 
             // 地図の端では地図が止まってカーソルが画面の上を動くので、その分も足す。
@@ -882,10 +905,12 @@ namespace AutoGameApprication.Navigation
                 return true;
             }
 
-            if (straight && milliseconds == unitMilliseconds && !locked && !lockedAfter)
+            // 普通の 1 回でも、1 マスちょうどとは限らない（ときどき 1.3 マスほど動き、離すのが遅れるともっと動く）。
+            // 測った量が 1 マスと違えば、1 マスと決めつけずに測った量で数える。
+            double fromOneCell = ToGrid(atlas, delta) is Point2d counted ? Distance(counted, new Point2d(dx, dy)) : 0;
+            if (straight && !heldLong && milliseconds == unitMilliseconds && !locked && !lockedAfter && fromOneCell < 0.6)
             {
-                // アイコンに関わらない普通の 1 回 = ちょうど 1 マス。
-                grid = new Point2d(dx, dy);
+                grid = fromOneCell < 0.2 ? new Point2d(dx, dy) : ToGrid(atlas, delta) ?? nominal;
                 if (atlas is not null)
                 {
                     atlas.GridStepMilliseconds = unitMilliseconds;

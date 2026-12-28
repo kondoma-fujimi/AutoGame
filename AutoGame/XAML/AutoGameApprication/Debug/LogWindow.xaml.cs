@@ -18,7 +18,8 @@ namespace AutoGameApprication
 
         private void AppLog_EntryAdded(object? sender, string entry)
         {
-            Dispatcher.Invoke(() =>
+            // 画面側の処理を待たない。待つと、スティックを倒した直後のログで自動操作が止まり、離すのが遅れる。
+            Dispatcher.BeginInvoke(() =>
             {
                 LogListBox.Items.Add(entry);
                 LogListBox.ScrollIntoView(LogListBox.Items[^1]);
