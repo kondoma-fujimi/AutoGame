@@ -100,6 +100,8 @@
                     <TextBox x:Name="SurveyRowTextBox" Text="1" Width="30" VerticalContentAlignment="Center" Margin="0,2,2,2"
                              ToolTip="端まで進んだら何マス下がるか（1 なら全部のマスを通ります）" />
                     <TextBlock Text="マス" VerticalAlignment="Center" Margin="0,0,8,0" />
+                    <CheckBox x:Name="FastMoveCheckBox" Content="遠い所はまとめて動かす" IsChecked="True" VerticalAlignment="Center" Margin="0,0,8,0"
+                              ToolTip="目的地まで 4 マスより遠いときは、1 マスずつではなく長めにまとめて倒して近づきます（最後の 2 マスほどは 1 マスずつ）。オフにすると今まで通り 1 マスずつ" />
                     <CheckBox x:Name="ReadEveryCellCheckBox" Content="毎マス札を読む（遅いが見落としなし）" VerticalAlignment="Center"
                               ToolTip="オフのときは、カーソルの輪の中にそらをとぶ・ポケセンのマークが見えたマスだけ札を読みます" />
                 </WrapPanel>

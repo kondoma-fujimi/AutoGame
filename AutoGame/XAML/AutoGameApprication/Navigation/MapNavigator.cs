@@ -1106,7 +1106,11 @@ namespace AutoGameApprication.Navigation
                 }
 
                 Mat? beforeMove = _manualFrame?.Gray.Clone();
-                if (!ManualMoveEscaping(atlas, dx, dy, unitMilliseconds, longMilliseconds, cancellationToken, target))
+                if (FastMoves && FastMove(atlas, gap, unitMilliseconds, cancellationToken))
+                {
+                    // 遠いので、まとめて長めに倒して動いた（細かい所は 1 マスずつ合わせる）。
+                }
+                else if (!ManualMoveEscaping(atlas, dx, dy, unitMilliseconds, longMilliseconds, cancellationToken, target))
                 {
                     beforeMove?.Dispose();
                     return false;
@@ -1159,6 +1163,38 @@ namespace AutoGameApprication.Navigation
             {
                 unmeasuredStart?.Dispose();
             }
+        }
+
+        /// <summary>
+        /// 目的地まで遠い（4 マスより）ときは、1 マスずつではなく、まとめて長めに倒して近づく（残り 2 マスほど手前まで）。
+        /// 1 回で動かすのは、動いた量を画面で測れる広さ（横 8・縦 4 マスほど）まで。オフなら 1 マスずつ。
+        /// </summary>
+        public bool FastMoves { get; set; } = true;
+
+        private bool FastMove(MapAtlas atlas, Point2d gap, int unitMilliseconds, CancellationToken cancellationToken)
+        {
+            double ax = Math.Abs(gap.X), ay = Math.Abs(gap.Y);
+            if (Math.Max(ax, ay) <= 4 || _manualFrame is null || LockIconUnderCursor(_manualFrame))
+            {
+                return false;
+            }
+
+            int fx = ax > 2 ? Math.Sign(gap.X) : 0;
+            int fy = ay > 2 ? Math.Sign(gap.Y) : 0;
+            // 斜めなら近い方の軸まで、まっすぐならその軸の残り。どちらも 2 マス手前で止める。
+            double axis = fx != 0 && fy != 0 ? Math.Min(ax, ay) : fx != 0 ? ax : ay;
+            double limit = fy != 0 ? 4 : 8;
+            double cells = Math.Min(axis - 2, limit);
+            if (cells < 2)
+            {
+                return false;
+            }
+
+            // 斜めは 1 回で縦横それぞれ 1/√2 マス進む（ManualMove の数え方と同じ）。
+            double factor = fx != 0 && fy != 0 ? Math.Sqrt(2) : 1;
+            int milliseconds = (int)Math.Round(unitMilliseconds * cells * factor);
+            _log($"目的地まで遠いので、{DirectionName((fx, fy))}にまとめて {milliseconds}ms 倒します（約 {cells:0.#} マス）。");
+            return ManualMove(atlas, fx, fy, milliseconds, unitMilliseconds, cancellationToken);
         }
 
         /// <summary>ManualGoToGrid の途中で吸い付いた所の札が目的地だったとき、その札（でなければ null）。</summary>

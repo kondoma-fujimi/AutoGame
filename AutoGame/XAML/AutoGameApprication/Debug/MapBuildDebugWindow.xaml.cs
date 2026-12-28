@@ -522,6 +522,8 @@ namespace AutoGameApprication
                 _navigator!.ManualGapMilliseconds = gap;
             }
 
+            _navigator!.FastMoves = FastMoveCheckBox.IsChecked == true;
+
             var cancellation = new CancellationTokenSource();
             _cancellation = cancellation;
             StopButton.IsEnabled = true;
