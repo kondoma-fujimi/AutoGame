@@ -211,25 +211,25 @@ namespace AutoGameApprication.Navigation
         public void PrepareMap(CancellationToken cancellationToken) => OpenMapAndZoom(cancellationToken);
 
         /// <summary>
-        /// 今の画面がマップでなければ、マップを開いて縮尺をそろえる。開いたら true。
-        /// 既にマップなら何もしない（画面判定テンプレートが無いと確かめられないので、そのまま進める）。
+        /// 今の画面がマップでなければマップを開き、どちらの場合も縮尺をそろえる（左から 2 番目など）。開いたら true。
+        /// 画面判定テンプレートが無いとマップかどうか確かめられないので、開かずに縮尺だけそろえる。
         /// </summary>
         public bool EnsureMapOpen(CancellationToken cancellationToken)
         {
+            bool opened = false;
             if (_analyzer is null)
             {
                 _log("画面判定テンプレートが無いため、マップ画面かどうか確かめずに進めます。");
-                return false;
             }
-
-            if (CurrentScreen(cancellationToken) == GameScreen.Map)
+            else if (CurrentScreen(cancellationToken) != GameScreen.Map)
             {
-                return false;
+                _log("マップ画面ではないので、マップを開きます。");
+                OpenMap(cancellationToken);
+                opened = true;
             }
 
-            _log("マップ画面ではないので、マップを開きます。");
-            OpenMapAndZoom(cancellationToken);
-            return true;
+            ApplyZoom(cancellationToken);
+            return opened;
         }
 
         /// <summary>Debug の手動地図作成用: 操作を続けて使う MapNavigator を作る。</summary>
@@ -265,10 +265,23 @@ namespace AutoGameApprication.Navigation
         private void OpenMapAndZoom(CancellationToken cancellationToken)
         {
             OpenMap(cancellationToken);
-            foreach (TimedButton button in Map.ZoomSequence)
+            ApplyZoom(cancellationToken);
+        }
+
+        /// <summary>
+        /// マップの縮尺をそろえる（設定の縮尺そろえ。空なら ZL*4, ZR で左から 2 番目）。
+        /// 一番縮小（全体図）してから拡大するので、今どの縮尺でも同じ縮尺になる。
+        /// </summary>
+        public void ApplyZoom(CancellationToken cancellationToken)
+        {
+            List<TimedButton> zoom = Map.EffectiveZoomSequence;
+            _log($"マップの縮尺をそろえます（{MapNavigationOptions.FormatButtonSequence(zoom)}）。");
+            foreach (TimedButton button in zoom)
             {
                 Press(button.Button, button.PressMilliseconds, button.WaitAfterMilliseconds, cancellationToken);
             }
+
+            Sleep(300, cancellationToken);
         }
 
         /// <summary>MapNavigator からコントローラーと映像を使うための橋渡し。</summary>

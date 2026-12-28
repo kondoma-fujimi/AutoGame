@@ -30,6 +30,18 @@ namespace AutoGameApprication.Navigation
         /// </summary>
         public List<TimedButton> ZoomSequence { get; set; } = new();
 
+        /// <summary>
+        /// 実際に押す縮尺そろえ。設定が空なら、SV で左から 2 番目の縮尺になる「ZL*4, ZR」（全体図まで縮小してから 1 段拡大）。
+        /// </summary>
+        [JsonIgnore]
+        public List<TimedButton> EffectiveZoomSequence => ZoomSequence.Count > 0 ? ZoomSequence : DefaultZoomSequence();
+
+        /// <summary>SV の左から 2 番目の縮尺にする既定の並び（ZL*4, ZR）。</summary>
+        public static List<TimedButton> DefaultZoomSequence() =>
+            Enumerable.Repeat(SwitchButton.ZL, 4).Append(SwitchButton.ZR)
+                .Select(button => new TimedButton { Button = button, PressMilliseconds = 100, WaitAfterMilliseconds = 350 })
+                .ToList();
+
         /// <summary>マップのカーソル（選んでいる場所）の位置。SV はカーソルが画面中央に固定され、マップの方が動く想定。</summary>
         public int CursorX { get; set; } = 640;
         public int CursorY { get; set; } = 360;
@@ -108,6 +120,9 @@ namespace AutoGameApprication.Navigation
 
         /// <summary>カーソルをアイコンに合わせてから、札が出るのを待つ時間。</summary>
         public int PopupWaitMilliseconds { get; set; } = 350;
+
+        /// <summary>札は白い吹き出しが見えるときだけ読む（地図の白い地名を読まない）。吹き出しの見た目が違って読めないときは false にする。</summary>
+        public bool RequirePopupBox { get; set; } = true;
 
         /// <summary>札を読む範囲（カーソルからの位置、1280x720 基準）。SV では札はカーソルの上 100px ほどに出る。</summary>
         public int PopupOffsetX { get; set; } = -260;
@@ -326,7 +341,9 @@ namespace AutoGameApprication.Navigation
         /// <summary>名前が name と同じ（札の読み違いを少し許す）アイコン。無ければ null。</summary>
         public MapIcon? FindNamed(string name) =>
             Icons.FirstOrDefault(icon => icon.Name is { Length: > 0 } iconName && MapReference.NormalizeLabel(iconName) == MapReference.NormalizeLabel(name))
-            ?? Icons.FirstOrDefault(icon => icon.Name is { Length: > 0 } iconName && MapReference.NamesMatch(iconName, name));
+            ?? (MapNames.Best(name, Icons.Select(icon => icon.Name).OfType<string>().Where(iconName => iconName.Length > 0)) is string best
+                ? Icons.First(icon => icon.Name == best)
+                : null);
 
         /// <summary>地図を九等分したブロック番号（1〜9、左上が 1、右下が 9）。</summary>
         public int BlockOf(double x, double y)
