@@ -2855,10 +2855,23 @@ namespace AutoGameApprication.Navigation
                 _io.Wait(attempt == 0 ? _options.PopupWaitMilliseconds : 300, cancellationToken);
                 current.Dispose();
                 current = Frame.Capture(_io, cancellationToken);
+                // 札の吹き出しがあるときだけ、その中の文字を読む（地図の白い地名を札と取り違えない）。
+                Rect readArea = popup;
+                if (_options.RequirePopupBox)
+                {
+                    var search = new Rect(popup.X - 40, popup.Y - 40, popup.Width + 80, popup.Height + 80);
+                    if (MapVision.FindPopupBox(current.Bgr, search) is not Rect box)
+                    {
+                        continue;
+                    }
+
+                    readArea = new Rect(box.X - 4, box.Y - 4, box.Width + 8, box.Height + 8);
+                }
+
                 IReadOnlyList<MapLabel> labels;
                 try
                 {
-                    labels = _labels!.Read(current.Bgr, popup);
+                    labels = _labels!.Read(current.Bgr, readArea);
                 }
                 catch (Exception exception) when (exception is not OperationCanceledException)
                 {

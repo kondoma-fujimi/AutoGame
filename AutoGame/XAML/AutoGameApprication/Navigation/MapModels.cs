@@ -121,6 +121,9 @@ namespace AutoGameApprication.Navigation
         /// <summary>カーソルをアイコンに合わせてから、札が出るのを待つ時間。</summary>
         public int PopupWaitMilliseconds { get; set; } = 350;
 
+        /// <summary>札は白い吹き出しが見えるときだけ読む（地図の白い地名を読まない）。吹き出しの見た目が違って読めないときは false にする。</summary>
+        public bool RequirePopupBox { get; set; } = true;
+
         /// <summary>札を読む範囲（カーソルからの位置、1280x720 基準）。SV では札はカーソルの上 100px ほどに出る。</summary>
         public int PopupOffsetX { get; set; } = -260;
         public int PopupOffsetY { get; set; } = -140;

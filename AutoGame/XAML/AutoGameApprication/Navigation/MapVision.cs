@@ -575,6 +575,47 @@ namespace AutoGameApprication.Navigation
             return (max, new Point2d(roi.X + location.X + image.Width / 2.0, roi.Y + location.Y + image.Height / 2.0));
         }
 
+        /// <summary>
+        /// そらをとぶの札（白っぽい角丸の吹き出しに黒い文字）を area の中で探す。見つかればその四角、無ければ null。
+        /// 地図の白い地名は文字だけで吹き出しが無いので当たらない（白い所が横長の四角にまとまっているかで見分ける）。
+        /// </summary>
+        public static Rect? FindPopupBox(Mat baseBgr, Rect area)
+        {
+            area = area.Intersect(new Rect(0, 0, baseBgr.Width, baseBgr.Height));
+            if (area.Width <= 0 || area.Height <= 0)
+            {
+                return null;
+            }
+
+            using var region = new Mat(baseBgr, area);
+            using var hsv = new Mat();
+            Cv2.CvtColor(region, hsv, ColorConversionCodes.BGR2HSV);
+            using var mask = new Mat();
+            Cv2.InRange(hsv, new Scalar(0, 0, 215), new Scalar(180, 30, 255), mask);
+            using Mat kernel = Cv2.GetStructuringElement(MorphShapes.Rect, new Size(9, 5));
+            Cv2.MorphologyEx(mask, mask, MorphTypes.Close, kernel);
+            using var labels = new Mat();
+            using var stats = new Mat();
+            using var centroids = new Mat();
+            int count = Cv2.ConnectedComponentsWithStats(mask, labels, stats, centroids);
+            Rect? best = null;
+            int bestArea = 0;
+            for (int i = 1; i < count; i++)
+            {
+                int x = stats.At<int>(i, 0), y = stats.At<int>(i, 1), w = stats.At<int>(i, 2), h = stats.At<int>(i, 3), a = stats.At<int>(i, 4);
+                // 札は横長（文字 3 つ以上）で、中がほぼ白で埋まっている。
+                // 探す範囲の縁にかかるもの（画面の上下の帯など）は札ではない。
+                bool touchesEdge = x <= 0 || y <= 0 || x + w >= area.Width || y + h >= area.Height;
+                if (!touchesEdge && w >= 50 && h is >= 14 and <= 70 && w >= h * 2.5 && a >= w * h * 0.85 && a > bestArea)
+                {
+                    best = new Rect(area.X + x, area.Y + y, w, h);
+                    bestArea = a;
+                }
+            }
+
+            return best;
+        }
+
         public static double Distance(Point2d a, Point2d b) => Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y));
 
         /// <summary>
