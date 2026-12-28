@@ -2795,6 +2795,20 @@ namespace AutoGameApprication.Navigation
         private string? ReadPopup(ref Frame current, CancellationToken cancellationToken, bool quick = false, int? tries = null)
         {
             _lastPopupKnown = false;
+            string? result = ReadPopupCore(ref current, cancellationToken, quick, tries);
+            if (result is not null)
+            {
+                LastReadLabel = result;
+            }
+
+            return result;
+        }
+
+        /// <summary>最後に読めた札（画面に今の様子を出すため）。</summary>
+        public string? LastReadLabel { get; private set; }
+
+        private string? ReadPopupCore(ref Frame current, CancellationToken cancellationToken, bool quick, int? tries)
+        {
             var popup = new Rect(_options.CursorX + _options.PopupOffsetX, _options.CursorY + _options.PopupOffsetY, _options.PopupWidth, _options.PopupHeight)
                 .Intersect(new Rect(0, 0, NavigationImages.BaseWidth, NavigationImages.BaseHeight));
             var expectedCenter = new Point2d(_options.CursorX, _options.CursorY + _options.PopupOffsetY + _options.PopupHeight / 2.0);

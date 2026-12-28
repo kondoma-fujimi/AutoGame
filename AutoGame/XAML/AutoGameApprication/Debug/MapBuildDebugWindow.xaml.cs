@@ -525,6 +525,18 @@ namespace AutoGameApprication
             var cancellation = new CancellationTokenSource();
             _cancellation = cancellation;
             StopButton.IsEnabled = true;
+            // 動かしている間も、今の座標と最後に読んだ札を画面に出し続ける。
+            var live = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+            live.Tick += (_, _) =>
+            {
+                if (!ReferenceEquals(_cancellation, cancellation))
+                {
+                    live.Stop();
+                }
+
+                UpdatePosition();
+            };
+            live.Start();
             if (title is not null)
             {
                 AddLog($"{title} …");
@@ -566,9 +578,10 @@ namespace AutoGameApprication
             }
 
             var grid = _navigator.ManualGrid;
+            string label = _navigator.LastReadLabel is string read ? $"  最後に読んだ札「{read}」" : "";
             PositionText.Text = _navigator.ManualOriginKnown
-                ? $"座標: ({grid.X:0.#}, {grid.Y:0.#})  (0, 0) からの操作 {_navigator.ManualSteps.Count} 回"
-                : "座標: まだリセットしていません";
+                ? $"座標: ({grid.X:0.#}, {grid.Y:0.#}){label}"
+                : $"座標: まだ分かりません{label}";
         }
 
         private void RefreshPlaces()
