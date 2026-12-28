@@ -17,16 +17,20 @@
   .\AutoGameDebug.ps1 shot all                                画面の画像を保存する
   .\AutoGameDebug.ps1 test all                                安全な機能を順に実行し、結果を md にまとめる
   .\AutoGameDebug.ps1 test all -Video                         キャプチャボードにもつないで、映像が要る機能も試す
+  .\AutoGameDebug.ps1 press -Button B -Force                  Switch のボタンを 1 回押す（Manual 接続中だけ）
 #>
 [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('status', 'start', 'open', 'controls', 'click', 'set', 'log', 'shot', 'test')]
+    [ValidateSet('status', 'start', 'open', 'controls', 'click', 'set', 'log', 'shot', 'test', 'press')]
     [string]$Action = 'status',
     [Parameter(Position = 1)]
     [string]$Screen = 'all',
     [string]$Control,
     [string]$Value,
+    # press で送る Switch のボタン（例 B）
+    [ValidateSet('A', 'B', 'X', 'Y')]
+    [string]$Button,
     # 同じ名前の部品が複数あるときの番号（1 から）
     [int]$Index = 0,
     # ゲーム機への送信・保存・削除など、確認が要る操作を許可する
@@ -52,6 +56,11 @@ public static class AutoGameDebugNative {
     [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
     [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr dc, uint flags);
+    [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+    [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+    [DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
+    public static uint ForegroundProcess() { uint pid; GetWindowThreadProcessId(GetForegroundWindow(), out pid); return pid; }
     [DllImport("user32.dll")] static extern IntPtr GetDlgItem(IntPtr h, int id);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessageTimeout(IntPtr h, uint msg, IntPtr w, System.Text.StringBuilder l, uint flags, uint ms, out IntPtr result);
     // MessageBox の本文（部品番号 0xFFFF）
@@ -475,6 +484,27 @@ switch ($Action) {
         "押しました: $($Screens[$key].Label) →「$($element.Current.Name)」"
         $seen.Added | ForEach-Object { "  $_" }
         if ($seen.New.Count) { '開いた画面・ダイアログはそのままにしてあります。' }
+    }
+    'press' {
+        if (-not $Button) { throw '-Button に押すボタンを指定してください。' }
+        if (-not $Force) { throw "Switch へ $Button ボタンを送ります。実行してよければ -Force を付けてください。" }
+        if (@(Get-Dialogs $appId).Count) { throw "ダイアログが開いています: $(Get-DialogText @(Get-Dialogs $appId)[0])" }
+        # アプリの Manual 操作のキー割り当て（SwitchController.BuildManualReport）と、そのとき送られる信号
+        $map = @{ A = 'H', '0400'; B = 'J', '0200'; X = 'K', '0800'; Y = 'L', '0100' }[$Button]
+        $game = Open-Screen $appId 'game'
+        [void][AutoGameDebugNative]::SetForegroundWindow([IntPtr]$game.Current.NativeWindowHandle)
+        if (-not (Wait-For { [AutoGameDebugNative]::ForegroundProcess() -eq $appId } 1)) { try { $game.SetFocus() } catch { } }
+        # ほかのアプリへ文字を打ち込まないよう、前面になっていなければ送らない
+        if (-not (Wait-For { [AutoGameDebugNative]::ForegroundProcess() -eq $appId } 2)) { throw 'アプリを前面にできなかったので、送っていません。' }
+        $logWindow = Open-Screen $appId 'log'
+        $before = @(Get-LogLines $logWindow)
+        $key = [byte][char]$map[0]
+        [AutoGameDebugNative]::keybd_event($key, 0, 0, [UIntPtr]::Zero)
+        try { Start-Sleep -Milliseconds 100 } finally { [AutoGameDebugNative]::keybd_event($key, 0, 2, [UIntPtr]::Zero) }
+        Start-Sleep -Milliseconds 700
+        $signals = @(Get-AddedLines $before (Get-LogLines $logWindow) | Where-Object { $_ -match 'コントローラー信号' })
+        $signals
+        if (@($signals -match ": $($map[1])").Count) { "$Button を送りました。" } else { throw "$Button の信号がログに出ていません。Manual でコントローラーにつながっているか確かめてください。" }
     }
     'set' {
         if (-not $Control) { throw '-Control に部品の名前か ID を指定してください（controls で一覧が出ます）。' }
