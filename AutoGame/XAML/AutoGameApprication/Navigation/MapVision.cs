@@ -125,6 +125,9 @@ namespace AutoGameApprication.Navigation
 
         /// <summary>そらをとぶアイコンの見本に入れないファイル名か（プレイヤー・カーソル・プレイヤーの上の照準）。</summary>
         public static bool IsSpecialIcon(string nameWithoutExtension) =>
+            // 札（吹き出し）の見本（pokecenter_popup・fly_popup・popup_detail）はアイコンではない。
+            nameWithoutExtension.Contains("popup", StringComparison.OrdinalIgnoreCase) ||
+            nameWithoutExtension.Contains("huda", StringComparison.OrdinalIgnoreCase) ||
             string.Equals(nameWithoutExtension, PlayerIconName, StringComparison.OrdinalIgnoreCase) ||
             string.Equals(nameWithoutExtension, CursorOnPlayerIconName, StringComparison.OrdinalIgnoreCase) ||
             CursorIconNames.Any(name => string.Equals(nameWithoutExtension, name, StringComparison.OrdinalIgnoreCase));
