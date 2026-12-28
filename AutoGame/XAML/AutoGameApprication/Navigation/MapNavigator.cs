@@ -1037,6 +1037,7 @@ namespace AutoGameApprication.Navigation
         {
             ArrivedByLabel = null;
             var labelChecked = new HashSet<(int, int)>();
+            var labelTries = new Dictionary<(int, int), int>();
             // 同じマスに何度も戻ってくる（アイコンに吸い寄せられて行ったり来たり）なら、縦を先に動かして別の道を通る。
             var visits = new Dictionary<(int, int), int>();
             bool verticalFirst = false;
@@ -1075,11 +1076,18 @@ namespace AutoGameApprication.Navigation
                     : (sx, sx == 0 ? sy : 0);
                 // アイコンに吸い付いたら、抜ける前に札を読む。目的地の札ならそこで着いたことにする（座標が少しずれていても）。
                 // 地図にある別の地点の札なら、その地点の座標で今の座標を直してから抜ける。
-                if (destinationName is not null && _labels is not null && _manualFrame is not null && labelChecked.Add(cell) && LockIconUnderCursor(_manualFrame))
+                if (destinationName is not null && _labels is not null && _manualFrame is not null && !labelChecked.Contains(cell) && LockIconUnderCursor(_manualFrame))
                 {
+                    // 吸い付いてすぐは札がまだ出ていないので、出るまで（1.5 秒ほど）待って読む。
                     Frame frame = _manualFrame;
-                    string? label = ReadPopup(ref frame, cancellationToken, quick: true);
+                    string? label = ReadPopup(ref frame, cancellationToken, tries: 5);
                     _manualFrame = frame;
+                    if (label is not null || (labelTries.TryGetValue(cell, out int tried) ? tried + 1 : 1) >= 2)
+                    {
+                        labelChecked.Add(cell);
+                    }
+
+                    labelTries[cell] = labelTries.TryGetValue(cell, out int count0) ? count0 + 1 : 1;
                     if (label is not null && _lastPopupKnown)
                     {
                         if (MapReference.NamesMatch(label, destinationName))
@@ -2784,16 +2792,17 @@ namespace AutoGameApprication.Navigation
         }
 
         /// <summary>カーソルの上に出る札を読む。少し待ってから読み、読めなければ null。</summary>
-        private string? ReadPopup(ref Frame current, CancellationToken cancellationToken, bool quick = false)
+        private string? ReadPopup(ref Frame current, CancellationToken cancellationToken, bool quick = false, int? tries = null)
         {
             _lastPopupKnown = false;
             var popup = new Rect(_options.CursorX + _options.PopupOffsetX, _options.CursorY + _options.PopupOffsetY, _options.PopupWidth, _options.PopupHeight)
                 .Intersect(new Rect(0, 0, NavigationImages.BaseWidth, NavigationImages.BaseHeight));
             var expectedCenter = new Point2d(_options.CursorX, _options.CursorY + _options.PopupOffsetY + _options.PopupHeight / 2.0);
-            int attempts = quick ? 1 : 2;
+            // 札はカーソルが止まってから少し遅れて出るので、出るまで何回か読み直す。
+            int attempts = tries ?? (quick ? 1 : 3);
             for (int attempt = 0; attempt < attempts; attempt++)
             {
-                _io.Wait(attempt == 0 ? _options.PopupWaitMilliseconds : 250, cancellationToken);
+                _io.Wait(attempt == 0 ? _options.PopupWaitMilliseconds : 300, cancellationToken);
                 current.Dispose();
                 current = Frame.Capture(_io, cancellationToken);
                 IReadOnlyList<MapLabel> labels;
