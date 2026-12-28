@@ -32,10 +32,10 @@ namespace AutoGameApprication.EggHatching
         // ---- 1. 親1・親2を手持ちに加える ----
 
         /// <summary>親1を入れる手持ちの位置（1〜6）。そこにいたポケモンはボックスの親1がいたマスへ入れかわる。</summary>
-        public int Parent1PartySlot { get; set; } = 2;
+        public int Parent1PartySlot { get; set; } = 1;
 
         /// <summary>親2を入れる手持ちの位置（1〜6）。</summary>
-        public int Parent2PartySlot { get; set; } = 3;
+        public int Parent2PartySlot { get; set; } = 2;
 
         /// <summary>
         /// 親1の見本のアイコン（ゲーム画面のボックスのマスから切り出した PNG）。あれば似ているマスから先に名前を確かめる。
@@ -46,7 +46,7 @@ namespace AutoGameApprication.EggHatching
         /// <summary>親2の見本のアイコン。</summary>
         public byte[] Parent2IconPng { get; set; } = Array.Empty<byte>();
 
-        /// <summary>指定したボックスに親がいなければ、ほかのボックスも順に探す。</summary>
+        /// <summary>指定したボックスに親・孵化用のポケモンがいなければ、ほかのボックスも順に探す。</summary>
         public bool SearchAllBoxes { get; set; }
 
         // ---- 2. 卵パワーを得る（レストラン） ----
@@ -57,8 +57,20 @@ namespace AutoGameApprication.EggHatching
         /// </summary>
         public string RestaurantDestination { get; set; } = string.Empty;
 
-        /// <summary>注文する料理の位置（一覧の上から 0 始まり）。</summary>
-        public int DishIndex { get; set; }
+        /// <summary>
+        /// 注文する料理の名前（ベイクタウンのガストロノミー ファミリアでタマゴパワーがつく「フィスのコンポート」）。
+        /// メニューの右のページの料理名を文字認識で読んで選ぶ。空欄なら DishIndex の位置を選ぶ。
+        /// </summary>
+        public string DishName { get; set; } = "フィスのコンポート";
+
+        /// <summary>注文する料理の位置（一覧の上から 0 始まり）。料理名が空欄のときだけ使う。</summary>
+        public int DishIndex { get; set; } = 1;
+
+        /// <summary>食事の画面の右上に「タマゴパワー」が出たことを確かめる。出なければ止める。</summary>
+        public bool CheckEggPower { get; set; } = true;
+
+        /// <summary>食事の後、レストランと町を出てピクニックができる場所まで歩くルート（キャラクター移動で記録したルート名）。空欄なら歩かない。</summary>
+        public string AfterMealRoute { get; set; } = string.Empty;
 
         /// <summary>話しかけてからメニューが出るまで A を押し続ける最大の時間（秒）。</summary>
         public int RestaurantMenuTimeoutSeconds { get; set; } = 20;
@@ -73,17 +85,17 @@ namespace AutoGameApprication.EggHatching
 
         // ---- 4. 卵ができるのを待つ ----
 
-        /// <summary>バスケットを確かめるまでに待つ時間（分）。</summary>
-        public double EggWaitMinutes { get; set; } = 3;
+        /// <summary>バスケットを確かめる間隔（分）。</summary>
+        public double EggWaitMinutes { get; set; } = 5;
+
+        /// <summary>タマゴパワーが続く時間（分）。食事をしてからこの時間が過ぎるまで、バスケットを確かめ続ける。</summary>
+        public double EggPowerMinutes { get; set; } = 30;
 
         /// <summary>待った後にバスケットの前まで歩くルート（キャラクター移動で記録したルート名）。空欄なら歩かない。</summary>
         public string BasketRoute { get; set; } = string.Empty;
 
         /// <summary>バスケットを調べるために A を押す回数（受け取りの会話も A で送る）。</summary>
         public int BasketAPresses { get; set; } = 12;
-
-        /// <summary>待つ・受け取るを繰り返す回数（1 回の受け取りで集める目安の回数）。</summary>
-        public int BasketCycles { get; set; } = 1;
 
         // ---- 5. 手持ちを整理する（親をボックスへ戻す） ----
 
@@ -100,6 +112,15 @@ namespace AutoGameApprication.EggHatching
 
         /// <summary>1 回に手持ちへ入れるタマゴの数（最大 5）。</summary>
         public int EggsPerBatch { get; set; } = 5;
+
+        /// <summary>古いプロジェクトファイルの読み込み用。孵化用のポケモンは EggHatchSettings.Hatcher に移した。</summary>
+        public string HatcherName { get; set; } = string.Empty;
+
+        /// <summary>古いプロジェクトファイルの読み込み用（1 始まり。0 は未指定）。EggHatchSettings.Hatcher に移した。</summary>
+        public int HatcherBox { get; set; }
+
+        /// <summary>孵化用のポケモンの特性。ボックスの右の「とくせい」がこれと一致するポケモンだけを手持ちに加える。</summary>
+        public string HatcherAbility { get; set; } = "ほのおのからだ";
 
         // ---- 7. 孵化（走り回る） ----
 
@@ -139,7 +160,12 @@ namespace AutoGameApprication.EggHatching
             EggsPerBatch = Math.Clamp(EggsPerBatch, 1, 7 - EggFirstPartySlot);
             EggBox = Math.Max(1, EggBox);
             ParentReturnBox = Math.Max(0, ParentReturnBox);
-            BasketCycles = Math.Max(1, BasketCycles);
+            EggPowerMinutes = Math.Max(0, EggPowerMinutes);
+            HatcherBox = Math.Max(0, HatcherBox);
+            HatcherName ??= string.Empty;
+            HatcherAbility ??= string.Empty;
+            DishName ??= string.Empty;
+            AfterMealRoute ??= string.Empty;
             BasketAPresses = Math.Max(1, BasketAPresses);
             ButtonWaitMilliseconds = Math.Max(50, ButtonWaitMilliseconds);
             CursorWaitMilliseconds = Math.Max(50, CursorWaitMilliseconds);

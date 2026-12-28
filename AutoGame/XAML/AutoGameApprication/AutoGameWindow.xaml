@@ -1,7 +1,7 @@
 <Window x:Class="AutoGameApprication.AutoGameWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="AutoGame" Width="800" Height="395"
+        Title="AutoGame" Width="800" Height="437"
         ResizeMode="NoResize" WindowStartupLocation="CenterOwner"
         Style="{StaticResource DexWindowStyle}" Tag="AUTO HATCH">
     <Window.Resources>
@@ -46,6 +46,7 @@
             <RowDefinition Height="42" />
             <RowDefinition Height="42" />
             <RowDefinition Height="42" />
+            <RowDefinition Height="42" />
             <RowDefinition Height="36" />
             <RowDefinition Height="*" />
             <RowDefinition Height="30" />
@@ -83,31 +84,47 @@
         <Button Grid.Row="2" Grid.Column="6" Content="編集" Width="44" Margin="4,8,0,8"
                 ToolTip="ボックス名のリストを編集する" Click="EditBoxNamesButton_Click" />
 
-        <!-- 孵化させたいポケモン -->
-        <TextBlock Text="孵化させたいポケモン：" Grid.Row="3" VerticalAlignment="Center" />
-        <Image x:Name="HatchSprite" Grid.Row="3" Grid.Column="1" Width="36" Height="36"
+        <!-- 孵化用のポケモン（特性ほのおのからだなど） -->
+        <TextBlock Text="孵化用ポケモン：" Grid.Row="3" VerticalAlignment="Center"
+                   ToolTip="タマゴを早く孵すポケモン（特性ほのおのからだなど）。空欄なら手持ちに加えません" />
+        <Image x:Name="HatcherSprite" Grid.Row="3" Grid.Column="1" Width="36" Height="36"
                RenderOptions.BitmapScalingMode="NearestNeighbor" />
-        <ComboBox x:Name="HatchComboBox" Grid.Row="3" Grid.Column="2" Style="{StaticResource PokemonComboStyle}"
+        <ComboBox x:Name="HatcherComboBox" Grid.Row="3" Grid.Column="2" Style="{StaticResource PokemonComboStyle}"
                   VerticalAlignment="Center" SelectionChanged="PokemonComboBox_SelectionChanged"
                   LostKeyboardFocus="PokemonComboBox_LostKeyboardFocus" KeyDown="PokemonComboBox_KeyDown" />
-        <Button Grid.Row="3" Grid.Column="3" Content="画像" Width="44" Margin="4,8" Tag="Hatch"
+        <Button Grid.Row="3" Grid.Column="3" Content="画像" Width="44" Margin="4,8" Tag="Hatcher"
                 ToolTip="ドット絵の一覧から選ぶ" Click="PickPokemonButton_Click" />
-        <TextBlock Text="孵化用ボックス：" Grid.Row="3" Grid.Column="4" VerticalAlignment="Center" HorizontalAlignment="Right" />
-        <ComboBox x:Name="HatchBoxComboBox" Grid.Row="3" Grid.Column="5" Margin="0,8"
-                  ToolTip="孵化したポケモンを入れるボックス" />
+        <TextBlock Text="ボックス：" Grid.Row="3" Grid.Column="4" VerticalAlignment="Center" HorizontalAlignment="Right" />
+        <ComboBox x:Name="HatcherBoxComboBox" Grid.Row="3" Grid.Column="5" Margin="0,8"
+                  ToolTip="孵化用のポケモンが入っているボックス。未選択なら全部のボックスを探します" />
         <Button Grid.Row="3" Grid.Column="6" Content="編集" Width="44" Margin="4,8,0,8"
                 ToolTip="ボックス名のリストを編集する" Click="EditBoxNamesButton_Click" />
 
-        <StackPanel Grid.Row="4" Grid.ColumnSpan="7" Orientation="Horizontal" VerticalAlignment="Center">
+        <!-- 孵化させたいポケモン -->
+        <TextBlock Text="孵化させたいポケモン：" Grid.Row="4" VerticalAlignment="Center" />
+        <Image x:Name="HatchSprite" Grid.Row="4" Grid.Column="1" Width="36" Height="36"
+               RenderOptions.BitmapScalingMode="NearestNeighbor" />
+        <ComboBox x:Name="HatchComboBox" Grid.Row="4" Grid.Column="2" Style="{StaticResource PokemonComboStyle}"
+                  VerticalAlignment="Center" SelectionChanged="PokemonComboBox_SelectionChanged"
+                  LostKeyboardFocus="PokemonComboBox_LostKeyboardFocus" KeyDown="PokemonComboBox_KeyDown" />
+        <Button Grid.Row="4" Grid.Column="3" Content="画像" Width="44" Margin="4,8" Tag="Hatch"
+                ToolTip="ドット絵の一覧から選ぶ" Click="PickPokemonButton_Click" />
+        <TextBlock Text="入れる先：" Grid.Row="4" Grid.Column="4" VerticalAlignment="Center" HorizontalAlignment="Right" />
+        <ComboBox x:Name="HatchBoxComboBox" Grid.Row="4" Grid.Column="5" Margin="0,8"
+                  ToolTip="孵化したポケモンを入れるボックス" />
+        <Button Grid.Row="4" Grid.Column="6" Content="編集" Width="44" Margin="4,8,0,8"
+                ToolTip="ボックス名のリストを編集する" Click="EditBoxNamesButton_Click" />
+
+        <StackPanel Grid.Row="5" Grid.ColumnSpan="7" Orientation="Horizontal" VerticalAlignment="Center">
             <TextBlock Text="欲しい数" VerticalAlignment="Center" />
             <TextBox x:Name="DesiredCountTextBox" Width="70" Margin="8,2,20,2" Text="1" />
             <TextBlock Text="ゲット数" VerticalAlignment="Center" />
             <TextBox x:Name="CurrentCountTextBox" Width="70" Margin="8,2" IsReadOnly="True" />
             <Button Content="画像から検索" Margin="8,2" Padding="8,2" IsEnabled="False" />
         </StackPanel>
-        <TextBlock x:Name="MessageText" Grid.Row="5" Grid.ColumnSpan="7" TextWrapping="Wrap"
+        <TextBlock x:Name="MessageText" Grid.Row="6" Grid.ColumnSpan="7" TextWrapping="Wrap"
                    Foreground="{StaticResource DexErrorOnScreenBrush}" FontWeight="Bold" VerticalAlignment="Top" Margin="0,4,0,0" />
-        <StackPanel Grid.Row="6" Grid.ColumnSpan="7" Orientation="Horizontal" HorizontalAlignment="Right">
+        <StackPanel Grid.Row="7" Grid.ColumnSpan="7" Orientation="Horizontal" HorizontalAlignment="Right">
             <TextBlock x:Name="StatusText" Width="260" VerticalAlignment="Center" Text="停止中" />
             <Button Content="保存" Width="90" Margin="4,0" Click="SaveButton_Click"
                     ToolTip="入力内容をプロジェクトに保存する" />

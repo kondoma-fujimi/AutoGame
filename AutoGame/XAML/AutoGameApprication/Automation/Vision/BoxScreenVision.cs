@@ -65,6 +65,12 @@ public static class BoxScreenVision
     /// <summary>右上の 2 行目（「No.316 ヨーギラス」やジャッジ表示のポケモン名）。</summary>
     public static readonly Rect SpeciesArea = new(840, 52, 300, 44);
 
+    /// <summary>右の欄の「とくせい」の見出し（通常の表示のとき。ジャッジの表示では出ない）。</summary>
+    public static readonly Rect AbilityLabelArea = new(840, 380, 120, 42);
+
+    /// <summary>右の欄の特性の名前（「こんじょう」など）。</summary>
+    public static readonly Rect AbilityArea = new(960, 380, 300, 42);
+
     /// <summary>色違いのマーク（キラキラ）が出る場所の既定値。実機の色違いの画像で合わせ直せるよう設定にも持つ。</summary>
     public static readonly Rect DefaultShinyMarkArea = new(1105, 55, 70, 40);
 

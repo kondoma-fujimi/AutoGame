@@ -101,7 +101,7 @@ namespace AutoGameApprication
                     AddParent("親2", Egg.Parent2, () => s.Parent2IconPng, png => s.Parent2IconPng = png);
                     AddHeader("手持ちに入れる位置");
                     AddInt("親1を入れる手持ち（1〜6）", () => s.Parent1PartySlot, v => s.Parent1PartySlot = v, 1, 6,
-                        "そこにいたポケモンは、親1がいたボックスのマスへ入れかわります");
+                        "そこにいたポケモンは、親1がいたボックスのマスへ入れかわります。親1・親2の位置以外の手持ちは、最後に全部ボックスへ預けます");
                     AddInt("親2を入れる手持ち（1〜6）", () => s.Parent2PartySlot, v => s.Parent2PartySlot = v, 1, 6);
                     AddBool("指定のボックスに居なければ全部のボックスを探す", () => s.SearchAllBoxes, v => s.SearchAllBoxes = v);
                     AddBoxCommon();
@@ -110,9 +110,15 @@ namespace AutoGameApprication
                 case GameState.GetEggPower:
                     AddChoice("レストランへの移動（目的地）", DestinationChoices(), () => s.RestaurantDestination, v => s.RestaurantDestination = v,
                         "キャラクター移動に登録した目的地へ「そらをとぶ」→「着いた後のルート」で店員の前まで行きます。「（移動しない）」なら今の場所で話しかけます");
-                    AddInt("注文する料理（上から何番目）", () => s.DishIndex + 1, v => s.DishIndex = v - 1, 1, 5);
+                    AddText("注文する料理の名前", () => s.DishName, v => s.DishName = v.Trim(),
+                        "メニューの右のページの料理名を読んで選びます（ベイクタウンのレストランならフィスのコンポートでタマゴパワー Lv.2）。空欄なら下の位置で選びます");
+                    AddInt("料理名が空欄のときの位置（上から何番目）", () => s.DishIndex + 1, v => s.DishIndex = v - 1, 1, 5);
+                    AddBool("食事の画面でタマゴパワーを確かめる（出なければ止める）", () => s.CheckEggPower, v => s.CheckEggPower = v);
                     AddInt("メニューが出るまで A を押す最大（秒）", () => s.RestaurantMenuTimeoutSeconds, v => s.RestaurantMenuTimeoutSeconds = v, 3, 120);
-                    AddInt("食事の会話を A で送る時間（秒）", () => s.EatingSeconds, v => s.EatingSeconds = v, 0, 300);
+                    AddInt("食事の会話を A で送る最大（秒）", () => s.EatingSeconds, v => s.EatingSeconds = v, 0, 300,
+                        "「またのご来店を…」の会話が出たら、この時間より前でも終わります");
+                    AddChoice("食事の後にレストランと町を出るルート", RouteChoices(), () => s.AfterMealRoute, v => s.AfterMealRoute = v,
+                        "キャラクター移動で記録したルート。ピクニックは町の中ではできないので、町の外まで歩くルートを選んでください");
                     break;
 
                 case GameState.StartPicnic:
@@ -122,14 +128,17 @@ namespace AutoGameApprication
                     break;
 
                 case GameState.WaitEggGeneration:
-                    AddDouble("バスケットを調べるまで待つ（分）", () => s.EggWaitMinutes, v => s.EggWaitMinutes = v, 0, 120);
+                    AddDouble("バスケットを確かめる間隔（分）", () => s.EggWaitMinutes, v => s.EggWaitMinutes = v, 0.1, 120);
+                    AddDouble("タマゴパワーが続く時間（分）", () => s.EggPowerMinutes, v => s.EggPowerMinutes = v, 0, 120,
+                        "食事をしてからこの時間が過ぎるまで、バスケットを確かめ続けます（この工程だけ実行したときは、始めた時から数えます）");
                     AddChoice("バスケットの前へ歩くルート", RouteChoices(), () => s.BasketRoute, v => s.BasketRoute = v,
                         "キャラクター移動で記録したルート。「（歩かない）」ならその場で A を押します");
                     AddInt("バスケットで A を押す回数", () => s.BasketAPresses, v => s.BasketAPresses = v, 1, 60);
-                    AddInt("待つ・受け取るを繰り返す回数", () => s.BasketCycles, v => s.BasketCycles = v, 1, 50);
                     break;
 
                 case GameState.SetupParty:
+                    AddHatcher();
+                    AddHeader("孵化用のポケモンが空欄のとき（親をボックスへ戻す）");
                     AddBoxChoice("親を戻すボックス", () => s.ParentReturnBox - 1, v => s.ParentReturnBox = v + 1, "（孵化メニューの親のボックス）");
                     AddInt("親1がいる手持ち（1〜6）", () => s.Parent1PartySlot, v => s.Parent1PartySlot = v, 1, 6);
                     AddInt("親2がいる手持ち（1〜6）", () => s.Parent2PartySlot, v => s.Parent2PartySlot = v, 1, 6);
@@ -142,6 +151,11 @@ namespace AutoGameApprication
                     AddInt("タマゴを入れる最初の手持ち（1〜6）", () => s.EggFirstPartySlot, v => s.EggFirstPartySlot = v, 1, 6,
                         "1 番目にほのおのからだのポケモンを置くなら 2");
                     AddInt("1 回に手持ちへ入れるタマゴの数", () => s.EggsPerBatch, v => s.EggsPerBatch = v, 1, 5);
+                    if (step == GameState.PrepareHatching)
+                    {
+                        AddHatcher();
+                    }
+
                     AddBoxCommon();
                     break;
 
@@ -169,22 +183,35 @@ namespace AutoGameApprication
             }
         }
 
+        /// <summary>孵化用のポケモンの設定欄（手持ちの整理と孵化の準備で同じ設定を使う）。</summary>
+        private void AddHatcher()
+        {
+            HatchStepSettings s = StepSettings;
+            AddHeader("孵化用のポケモン（孵化メニューと同じ設定。親1と入れかえる）");
+            AddPokemonSelection("孵化用のポケモン", Egg.Hatcher, "空欄なら孵化用のポケモンは手持ちに加えず、親をボックスへ戻します");
+            AddText("特性（これと一致するものだけ選ぶ）", () => s.HatcherAbility, v => s.HatcherAbility = v.Trim(),
+                "ボックスの右の欄の「とくせい」と比べます。ジャッジの表示のときは X で通常の表示に切りかえてから読みます");
+            AddBool("指定のボックスに居なければ全部のボックスを探す", () => s.SearchAllBoxes, v => s.SearchAllBoxes = v);
+        }
+
         private static string DescribeStep(GameState step) => step switch
         {
             GameState.GatherParents =>
-                "X → メニューの「ボックス」→ 親のボックスへ L/R で切りかえ（ボックス名を文字認識で確認）→ ポケモンのいるマスを順に選び、右上の名前（ニックネームと 2 行目）が親の名前と一致したら Y でつかんで手持ちへ置きます。" +
-                "先に手持ちを確かめ、もういれば探しません。最後に右上の名前で手持ちに入ったことを確かめて、B でボックスを閉じます。",
+                "X → メニューの「ボックス」→ 親のボックスへ L/R で切りかえ（ボックス名を文字認識で確認）→ ポケモンのいるマスを順に選び、右上の名前（ニックネームと 2 行目）が親1・親2の名前と一致したら Y でつかんで手持ちの指定の位置と入れかえます。" +
+                "親1・親2の位置以外の手持ちは、全部ボックスの空いているマスへ預けます。最後に右上の名前で確かめて、B でボックスを閉じます。",
             GameState.GetEggPower =>
-                "目的地が選ばれていれば、そらをとぶ → 着いた後のルートで店員の前へ。A で話しかけ、レストランのメニュー画面になったら黄色いカーソルを見ながら料理を選び、食事の会話を A で送ります。" +
-                "卵パワーの表示はまだ判定できないので、時間どおりに進めます。",
+                "目的地が選ばれていれば、そらをとぶ → 着いた後のルートで店員の前へ。A で話しかけ、レストランのメニュー画面になったら、右のページの料理名を読みながら設定の料理（フィスのコンポート）を選びます。" +
+                "支払い（おこづかいで払う）と会話を A で送り、食事の画面の右上に「タマゴパワー」が出たことを確かめます。「またのご来店を…」が出たら、ルートが選ばれていればレストランと町を出ます",
             GameState.StartPicnic =>
                 "X → メニューの「ピクニック」を黄色いカーソルで選んで A。画面左下の「ピクニックをおわる」が見えたらピクニック開始と判定します。",
             GameState.WaitEggGeneration =>
-                "設定した時間だけ待ちます（5 秒ごとにピクニック画面のままか確認し、見失ったら止めます）。待った後、ルートが選ばれていればバスケットの前へ歩き、A でタマゴを受け取ります。",
+                "タマゴパワーが続く間（既定 30 分）、間隔（既定 5 分）ごとにバスケットを確かめます。待っている間は 5 秒ごとにピクニック画面のままか確認し、見失ったら止めます。ルートが選ばれていればバスケットの前へ歩き、A でタマゴを受け取ります",
             GameState.SetupParty =>
-                "ボックスを開き、手持ちの親（右上の名前で確認）を、戻すボックスの空いているマスへ移します。",
+                "ボックスを開き、名前と特性（ほのおのからだ）が一致する孵化用のポケモンを探して、手持ちの親1と入れかえます（親1は孵化用のポケモンがいたマスへ入ります）。" +
+                "続けて残りの手持ち（親2など）を同じボックスの空いているマスへ預けます。孵化用のポケモンが空欄なら、手持ちの親を戻すボックスの空いているマスへ移します。",
             GameState.PrepareHatching =>
-                "ボックスを開いてタマゴのボックスへ切りかえ、右上の名前が「タマゴ」のマスを探して、手持ちの指定の位置から順に移します。",
+                "孵化用のポケモンが手持ちにいるか確かめます（いなければ手持ちの整理と同じく親1と入れかえ、残りを預けます。名前が同じでも特性が違えば選びません）。" +
+                "続けてタマゴのボックスへ切りかえ、右上の名前が「タマゴ」のマスを探して、手持ちの 2 番目から順に移します",
             GameState.Hatching =>
                 "ピクニック中なら終わってから、左スティックで円を描いて走り回ります。会話の文字を読み、「おや？」なら A、「うまれた」なら孵化として数え、手持ちのタマゴの数だけ孵ったら終わります。",
             GameState.CheckShiny =>
@@ -208,6 +235,13 @@ namespace AutoGameApprication
 
         private void AddParent(string label, PokemonBoxSelection selection, Func<byte[]> getIcon, Action<byte[]> setIcon)
         {
+            AddPokemonSelection(label, selection, null);
+            AddIcon($"{label}の見本のアイコン（任意）", getIcon, setIcon);
+        }
+
+        /// <summary>ポケモン名とボックスの欄（孵化メニューの設定と同じものを編集する）。</summary>
+        private void AddPokemonSelection(string label, PokemonBoxSelection selection, string? emptyNote)
+        {
             AddText($"{label}のポケモン名", () => selection.PokemonName, text =>
             {
                 text = text.Trim();
@@ -218,14 +252,13 @@ namespace AutoGameApprication
                     ? $"「{text}」は図鑑に見つかりません（ニックネームならこのまま名前で探します）"
                     : "";
                 _eggSettingsChanged?.Invoke();
-            }, "ボックスの右上に出る名前（ニックネームか 2 行目のポケモン名）と比べます");
+            }, "ボックスの右上に出る名前（ニックネームか 2 行目のポケモン名）と比べます" + (emptyNote is null ? "" : "。" + emptyNote));
             AddBoxChoice($"{label}のボックス", () => selection.BoxIndex, index =>
             {
                 selection.BoxIndex = index;
                 selection.BoxName = index >= 0 && index < Egg.BoxNames.Count ? Egg.BoxNames[index] : string.Empty;
                 _eggSettingsChanged?.Invoke();
             }, "（未選択：全部のボックスを探す）");
-            AddIcon($"{label}の見本のアイコン（任意）", getIcon, setIcon);
         }
 
         /// <summary>見本のアイコン（ゲーム画面のボックスのマスを切り出した画像）を選ぶ欄。</summary>
