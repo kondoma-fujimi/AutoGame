@@ -208,12 +208,40 @@ namespace AutoGameApprication.Navigation
         /// <summary>目的地のエリアへ向かうとき・目的地の近くへ向かうときに、スティックを倒す回数の上限。</summary>
         public int ReferenceTravelMaxPulses { get; set; } = 60;
 
-        /// <summary>カーソルを合わせた後に押すボタン（そらをとぶの決定と確認）。</summary>
-        public List<TimedButton> ConfirmSequence { get; set; } = new()
+        /// <summary>
+        /// カーソルを合わせた後に押すボタン。実機では A で「そらをとぶ・目的地に設定する・やめる」のメニュー、
+        /// A で「そらをとぶ」を選ぶと「はい・いいえ」の確認、A で「はい」の 3 回。
+        /// </summary>
+        public List<TimedButton> ConfirmSequence { get; set; } = DefaultConfirmSequence();
+
+        /// <summary>
+        /// そらをとぶの前に、マップを開いた直後（縮尺を変える前）に左スティックを上下左右へ倒して近くの札を確かめる時間（ミリ秒）。
+        /// 0 なら確かめない。
+        /// </summary>
+        public int NearbyNudgeMilliseconds { get; set; } = 50;
+
+        public static List<TimedButton> DefaultConfirmSequence() => new()
         {
             new TimedButton { Button = SwitchButton.A, WaitAfterMilliseconds = 1200 },
+            new TimedButton { Button = SwitchButton.A, WaitAfterMilliseconds = 1000 },
             new TimedButton { Button = SwitchButton.A, WaitAfterMilliseconds = 500 }
         };
+
+        /// <summary>
+        /// 古いプロジェクトファイルの項目を直す。そらをとぶの決定が前の既定（A 2 回）のままなら、今の既定（A 3 回）にする。
+        /// 自分で変えた値はそのまま。
+        /// </summary>
+        public void Normalize()
+        {
+            ConfirmSequence ??= DefaultConfirmSequence();
+            bool oldDefault = ConfirmSequence.Count == 2 &&
+                ConfirmSequence[0] is { Button: SwitchButton.A, PressMilliseconds: 100, WaitAfterMilliseconds: 1200 } &&
+                ConfirmSequence[1] is { Button: SwitchButton.A, PressMilliseconds: 100, WaitAfterMilliseconds: 500 };
+            if (oldDefault)
+            {
+                ConfirmSequence = DefaultConfirmSequence();
+            }
+        }
 
         /// <summary>マップ画面が閉じてから、着地して操作できるようになるまで待つ時間。</summary>
         public int ArrivalWaitMilliseconds { get; set; } = 6000;

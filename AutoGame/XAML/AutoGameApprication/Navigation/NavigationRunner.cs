@@ -68,6 +68,18 @@ namespace AutoGameApprication.Navigation
 
         public void FlyTo(MapDestination destination, CancellationToken cancellationToken)
         {
+            if (Map.NearbyNudgeMilliseconds > 0 && WindowsOcrLabelReader.Shared.IsAvailable)
+            {
+                // 目的地のすぐ近くでは、縮尺を変える前に少しだけカーソルを動かして札を読むほうが確か（町のすぐ外のピクニックの場所など）。
+                OpenMap(cancellationToken);
+                _log($"マップを開いたまま、近くに「{destination.Name}」の札が出ないか確かめます。");
+                if (CreateNavigator().TryNearbyLabel(destination.Name, Map.NearbyNudgeMilliseconds, cancellationToken))
+                {
+                    ConfirmFly(destination.Name, cancellationToken);
+                    return;
+                }
+            }
+
             if (UsableAtlas() is { } namedAtlas && namedAtlas.FindNamed(destination.Name) is { } namedIcon)
             {
                 // 地図作成で札の名前を読んだ地図があれば、それを使う（左上を原点にした座標で向かい、札で確かめる）。
@@ -127,6 +139,40 @@ namespace AutoGameApprication.Navigation
             }
 
             ConfirmFly(destination.Name, cancellationToken);
+        }
+
+        /// <summary>
+        /// マップを開き、全体図でプレイヤーのアイコンを探して、地図画像での現在地とエリアを返す。
+        /// マップは開いたまま（縮尺は元に戻す）。分からなければ null。
+        /// </summary>
+        public (Point2d Position, string? Area)? LocatePlayer(CancellationToken cancellationToken)
+        {
+            MapReference? reference = MapReference.GetShared(out string? error);
+            if (reference is null)
+            {
+                _log($"地図画像を読み込めないので、現在地は調べません: {error}");
+                return null;
+            }
+
+            OpenMapAndZoom(cancellationToken);
+            Point2d? player = CreateNavigator().LocatePlayer(reference, cancellationToken);
+            return player is Point2d position ? (position, reference.AreaAt(position.X, position.Y)) : null;
+        }
+
+        /// <summary>町の名前から、地図画像での位置（町のポケモンセンターなど）を見積もる。分からなければ null。</summary>
+        public static Point2d? TownPosition(string name) =>
+            MapReference.GetShared(out _)?.GuessPosition(name.Trim())?.Position;
+
+        /// <summary>目的地の名前（町の名前など）が地図画像のどのエリアか。分からなければ null。</summary>
+        public static string? AreaOf(string name)
+        {
+            if (MapReference.GetShared(out _) is not { } reference)
+            {
+                return null;
+            }
+
+            string area = reference.ResolveArea(name.Trim());
+            return reference.AreaNames.Contains(area) ? area : null;
         }
 
         /// <summary>カーソルを合わせた後、そらをとぶを決定して着くのを待つ。</summary>
@@ -307,6 +353,9 @@ namespace AutoGameApprication.Navigation
             public void Press(SwitchButton button, int pressMilliseconds, int waitAfterMilliseconds, CancellationToken cancellationToken) =>
                 _runner.Press(button, pressMilliseconds, waitAfterMilliseconds, cancellationToken);
         }
+
+        /// <summary>マップを開く（もう開いていれば何もしない）。開いた直後は主人公が画面の真ん中に来る。</summary>
+        public void OpenMapView(CancellationToken cancellationToken) => OpenMap(cancellationToken);
 
         private void OpenMap(CancellationToken cancellationToken)
         {

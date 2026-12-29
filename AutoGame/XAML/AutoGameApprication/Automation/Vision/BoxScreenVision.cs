@@ -191,9 +191,29 @@ public static class BoxScreenVision
             return 0;
         }
 
+        using (var whole = new Mat(baseBgr, rect))
+        {
+            if (YellowFraction(whole) >= 0.3)
+            {
+                // カーソルのあるマスは黄色地で、上に三角の印が出る。三角をポケモンと数えないよう、上の 4 割を除いて比べる。
+                int top = rect.Height * 2 / 5;
+                rect = new Rect(rect.X, rect.Y + top, rect.Width, rect.Height - top);
+            }
+        }
+
         using var region = new Mat(baseBgr, rect);
         using Mat mask = ForegroundMask(region);
         return Cv2.CountNonZero(mask) / (double)(rect.Width * rect.Height);
+    }
+
+    /// <summary>黄色（カーソルのマスの地の色）の画素の割合。</summary>
+    private static double YellowFraction(Mat region)
+    {
+        using var hsv = new Mat();
+        using var yellow = new Mat();
+        Cv2.CvtColor(region, hsv, ColorConversionCodes.BGR2HSV);
+        Cv2.InRange(hsv, new Scalar(18, 120, 150), new Scalar(38, 255, 255), yellow);
+        return Cv2.CountNonZero(yellow) / (double)(region.Width * region.Height);
     }
 
     /// <summary>空の欄はほぼ背景色だけなので、この割合より多く背景と違う色があればポケモンがいるとみなす。</summary>
@@ -406,9 +426,121 @@ public sealed class IconFeature : IDisposable
     }
 }
 
+/// <summary>ボックスの右上の名前の文字から見分けたポケモンの言語（国際孵化の判定に使う）。</summary>
+public enum NameLanguage
+{
+    Unknown,
+    Japanese,
+    /// <summary>アルファベット（英語・フランス語・ドイツ語・イタリア語・スペイン語。文字だけでは見分けない）。</summary>
+    Latin,
+    Korean,
+    Chinese
+}
+
 /// <summary>文字認識で読んだ名前と、指定したポケモン名を比べる。</summary>
 public static class PokemonNameMatcher
 {
+    /// <summary>
+    /// 名前の文字の種類から言語を見分ける。かながあれば日本語、ハングルなら韓国語、アルファベットならアルファベットの言語、
+    /// 漢字だけなら中国語。外国のポケモンはニックネームの欄に、その国の言葉のポケモン名が出る（例: Foongus）。
+    /// </summary>
+    public static NameLanguage LanguageOf(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return NameLanguage.Unknown;
+        }
+
+        int kana = 0, hangul = 0, han = 0, latin = 0;
+        foreach (char c in text.Normalize(NormalizationForm.FormKC))
+        {
+            if (c is >= '\u3041' and <= '\u30FF' || c is >= '\uFF66' and <= '\uFF9F')
+            {
+                kana++;
+            }
+            else if (c is >= '\uAC00' and <= '\uD7AF' || c is >= '\u1100' and <= '\u11FF' || c is >= '\u3130' and <= '\u318F')
+            {
+                hangul++;
+            }
+            else if (c is >= '\u4E00' and <= '\u9FFF')
+            {
+                han++;
+            }
+            else if (c is >= 'A' and <= 'Z' || c is >= 'a' and <= 'z' || c is >= '\u00C0' and <= '\u024F')
+            {
+                latin++;
+            }
+        }
+
+        if (kana > 0)
+        {
+            return NameLanguage.Japanese;
+        }
+
+        if (hangul > 0)
+        {
+            return NameLanguage.Korean;
+        }
+
+        if (latin >= 2)
+        {
+            return NameLanguage.Latin;
+        }
+
+        return han > 0 ? NameLanguage.Chinese : NameLanguage.Unknown;
+    }
+
+    public static string DisplayLanguage(NameLanguage language) => language switch
+    {
+        NameLanguage.Japanese => "日本語",
+        NameLanguage.Latin => "アルファベットの言語（英語など）",
+        NameLanguage.Korean => "韓国語",
+        NameLanguage.Chinese => "中国語",
+        _ => "言語不明"
+    };
+
+    /// <summary>
+    /// アルファベットの名前（英語名など）と比べる。大文字・小文字やアクセントは区別せず、
+    /// 文字認識の読み違い（0 と o、1 と l など）を 1 文字まで許す（5 文字以上の名前）。
+    /// </summary>
+    public static bool MatchesLatin(string? recognized, string? name)
+    {
+        string text = LatinKey(recognized);
+        string target = LatinKey(name);
+        if (target.Length < 3 || text.Length == 0)
+        {
+            return false;
+        }
+
+        if (text.Contains(target, StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        int allowed = target.Length >= 5 ? 1 : 0;
+        return allowed > 0 && Math.Abs(text.Length - target.Length) <= allowed && Distance(text, target) <= allowed;
+    }
+
+    private static string LatinKey(string? text)
+    {
+        if (string.IsNullOrEmpty(text))
+        {
+            return string.Empty;
+        }
+
+        var builder = new StringBuilder();
+        foreach (char c in text.Normalize(NormalizationForm.FormKD).ToLowerInvariant())
+        {
+            char mapped = c switch { '0' => 'o', '1' => 'l', '|' => 'l', _ => c };
+            if (mapped is >= 'a' and <= 'z')
+            {
+                builder.Append(mapped);
+            }
+        }
+
+        return builder.ToString();
+    }
+
     /// <summary>比べやすい形にする（空白を除き、全角・半角とひらがな・カタカナをそろえる）。</summary>
     public static string Normalize(string? text)
     {
@@ -481,10 +613,32 @@ public static class PokemonNameMatcher
     /// </summary>
     public static int FindBoxIndex(string? recognized, IReadOnlyList<string> boxNames)
     {
+        // ひらがなとカタカナだけが違う名前（ちゃんぴおんず と チャンピオンズ など）のボックスがあるので、
+        // まずはかなをそろえずに、文字がそのまま同じボックスを探す。
+        string exact = Exact(recognized);
+        if (exact.Length > 0)
+        {
+            var same = Enumerable.Range(0, boxNames.Count).Where(i => Exact(boxNames[i]) == exact).ToList();
+            if (same.Count == 1)
+            {
+                return same[0];
+            }
+        }
+
         int index = FindBoxIndexCore(Normalize(recognized), boxNames, Normalize);
         // 濁点・小さい文字の読み違い（ボックス → ホッワス など）は、濁点と小さい文字をそろえてもう一度比べる。
         return index >= 0 ? index : FindBoxIndexCore(Loose(recognized), boxNames, Loose);
     }
+
+    /// <summary>全角・半角と空白だけをそろえる（ひらがな・カタカナはそろえない）。</summary>
+    private static string Exact(string? text) =>
+        string.IsNullOrEmpty(text)
+            ? string.Empty
+            : new string(text.Normalize(NormalizationForm.FormKC).Where(c => !char.IsWhiteSpace(c)).ToArray());
+
+    /// <summary>2 つのボックス名が、かなや読み違いをそろえると同じ名前になるか（読んだ名前だけでは区別できない）。</summary>
+    public static bool SameBoxName(string a, string b) =>
+        Normalize(a) == Normalize(b) || Loose(a) == Loose(b);
 
     /// <summary>
     /// 濁点・半濁点を外し、小さい文字を大きい文字に、形の似た文字（あ/お、シ/ツ、ソ/ン など）を 1 つにそろえる（読み違いを許すための比較用）。

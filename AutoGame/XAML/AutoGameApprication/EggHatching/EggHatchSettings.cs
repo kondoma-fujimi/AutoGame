@@ -14,6 +14,12 @@ namespace AutoGameApprication.EggHatching
 
         /// <summary>選んだときのボックス名（表示・確認用）。</summary>
         public string BoxName { get; set; } = string.Empty;
+
+        /// <summary>
+        /// 親の言語（右上の名前の文字で見分ける）。Unknown は指定なし（国際孵化になるよう言語の違う 2 匹を優先する）。
+        /// 例: 英語のタマゲタケ（Foongus）を使うなら Latin。
+        /// </summary>
+        public AutoGameApprication.Automation.Vision.NameLanguage Language { get; set; }
     }
 
     /// <summary>孵化メニューの設定。プロジェクトファイルに保存する。</summary>

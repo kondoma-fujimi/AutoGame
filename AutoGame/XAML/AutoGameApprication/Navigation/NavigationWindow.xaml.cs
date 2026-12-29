@@ -536,7 +536,8 @@ namespace AutoGameApprication.Navigation
             {
                 GameScreen screen = Classify(frame!);
                 RouteStep checkpoint;
-                if (screen != GameScreen.Unknown)
+                // フィールドは場所の違い（町の中か外か）を確かめたいので、画面の種類ではなく見た目で比べる。
+                if (screen != GameScreen.Unknown && screen != GameScreen.Overworld)
                 {
                     // メニューやマップなど判定できる画面は、画面の種類で確かめる（明るさや背景が変わっても合う）。
                     checkpoint = new RouteStep { Kind = RouteStepKind.WaitScreen, Screen = screen };

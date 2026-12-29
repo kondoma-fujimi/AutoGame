@@ -29,6 +29,23 @@ namespace AutoGameApprication.EggHatching
         /// <summary>つかんだポケモンを置くボタン。</summary>
         public SwitchButton DropButton { get; set; } = SwitchButton.A;
 
+        // ---- 0. 町へ移動する（そらをとぶ） ----
+
+        /// <summary>
+        /// そらをとぶで向かう町（既定はレストランのあるベイクタウン）。キャラクター移動に同じ名前の目的地があればその登録を、
+        /// 無ければ地図画像の町の名前で向かう。空欄ならこの工程は何もしない。
+        /// </summary>
+        public string TownName { get; set; } = "ベイクタウン";
+
+        /// <summary>もう町のあるエリア（ベイクタウンなら南6番エリア）にいれば、そらをとぶを飛ばす。</summary>
+        public bool SkipFlyIfNearTown { get; set; } = true;
+
+        /// <summary>町のあるエリアのほかに「近く」とみなすエリア（読点・カンマ区切り。例: 南4番エリア）。</summary>
+        public string NearTownAreas { get; set; } = string.Empty;
+
+        /// <summary>現在地から町（ポケモンセンター）までがこの距離（地図画像の px）以内なら、エリアが違っても近くとみなす。</summary>
+        public int NearTownRadius { get; set; } = 60;
+
         // ---- 1. 親1・親2を手持ちに加える ----
 
         /// <summary>親1を入れる手持ちの位置（1〜6）。そこにいたポケモンはボックスの親1がいたマスへ入れかわる。</summary>
@@ -46,14 +63,29 @@ namespace AutoGameApprication.EggHatching
         /// <summary>親2の見本のアイコン。</summary>
         public byte[] Parent2IconPng { get; set; } = Array.Empty<byte>();
 
+        /// <summary>
+        /// 国際孵化（言語の違う親どうし）になる組み合わせを選ぶ。同じ名前の候補が何匹もいるとき、もう一方の親と言語の違う個体を選び、
+        /// 同じ言語の 2 匹になったら、探すボックスの中で言語の違う個体と入れかえる。見つからなければ同じ言語のまま続ける。
+        /// </summary>
+        public bool PreferInternational { get; set; } = true;
+
         /// <summary>指定したボックスに親・孵化用のポケモンがいなければ、ほかのボックスも順に探す。</summary>
         public bool SearchAllBoxes { get; set; }
 
         // ---- 2. 卵パワーを得る（レストラン） ----
 
         /// <summary>
-        /// キャラクター移動に登録した目的地の名前（そらをとぶ → 着いた後のルートで店員の前まで行く）。
-        /// 空欄なら移動せず、店員の前に立っている前提で話しかける。
+        /// 町の中でレストランの店員の前まで歩くルート（キャラクター移動で記録したもの）。
+        /// 町へは最初の工程のそらをとぶで着いているので、ここでは歩くだけ。空欄なら歩かずに、店員の前に立っている前提で話しかける。
+        /// </summary>
+        public string RestaurantRoute { get; set; } = string.Empty;
+
+        /// <summary>レストランのメニューが出ないとき（歩いている人にぶつかったなど）、そらをとぶからルートを歩き直す最大の回数（最初の 1 回を含む）。</summary>
+        public int RestaurantRouteAttempts { get; set; } = 3;
+
+        /// <summary>
+        /// 古いプロジェクトファイルの読み込み用（前はここで目的地へそらをとぶをしていた）。
+        /// RestaurantRoute が空なら、この目的地の「着いた後のルート」を歩くルートとして使う。
         /// </summary>
         public string RestaurantDestination { get; set; } = string.Empty;
 
@@ -94,8 +126,8 @@ namespace AutoGameApprication.EggHatching
         /// <summary>待った後にバスケットの前まで歩くルート（キャラクター移動で記録したルート名）。空欄なら歩かない。</summary>
         public string BasketRoute { get; set; } = string.Empty;
 
-        /// <summary>バスケットを調べるために A を押す回数（受け取りの会話も A で送る）。</summary>
-        public int BasketAPresses { get; set; } = 12;
+        /// <summary>バスケットを調べるために A を押す最大の回数（受け取りの会話も A で送る。空のときや会話が終わったら途中でやめる）。</summary>
+        public int BasketAPresses { get; set; } = 60;
 
         // ---- 5. 手持ちを整理する（親をボックスへ戻す） ----
 
@@ -127,8 +159,45 @@ namespace AutoGameApprication.EggHatching
         /// <summary>ピクニック画面のままなら、ピクニックを終わるボタン（画面左下の案内）。</summary>
         public SwitchButton PicnicQuitButton { get; set; } = SwitchButton.Y;
 
+        /// <summary>ピクニックを終わるボタンの後、「やめますか」の確認が出るまで待つ時間（ミリ秒）。</summary>
+        public int PicnicQuitConfirmWaitMilliseconds { get; set; } = 2000;
+
+        /// <summary>確認に A で答えた後、フィールドに戻るまで待つ時間（ミリ秒）。</summary>
+        public int PicnicQuitDoneWaitMilliseconds { get; set; } = 7000;
+
         /// <summary>孵化を待つ最大の時間（分）。</summary>
         public double HatchTimeoutMinutes { get; set; } = 10;
+
+        /// <summary>
+        /// ピクニックの場所（バスケットの前でピクニックを終えたところ）から、走り回る場所（ベイクタウンの大通りなど）へ歩くルート。
+        /// 空欄なら、そらをとぶで町へ飛んでから HatchRoute を歩く。
+        /// </summary>
+        public string WalkToHatchRoute { get; set; } = string.Empty;
+
+        /// <summary>WalkToHatchRoute を歩いた後、町に着いたかをどう確かめるか。着いていなければそらをとぶで町へ飛ぶ。</summary>
+        public HatchArrivalCheck ArrivalCheck { get; set; } = HatchArrivalCheck.Picnic;
+
+        /// <summary>
+        /// マップの町の色で確かめるとき、開いた直後のマップで主人公の印のまわり（半径 22〜40px、1280x720）にある町の色（建物の薄い赤）の割合がこの値以上なら町の中とみなす。
+        /// 大通り 0.32、ピクニックの場所 0.07 だった。
+        /// </summary>
+        public double TownColorThreshold { get; set; } = 0.18;
+
+        /// <summary>歩いた後、町（地図画像の町の位置）からこの距離（地図画像の px）以内にいれば着いたとみなす。</summary>
+        public double HatchArrivalRadius { get; set; } = 40;
+
+        /// <summary>そらをとぶで着いた町のポケモンセンターの前から、走り回る場所へ歩くルート。空欄ならその場で走る。</summary>
+        public string HatchRoute { get; set; } = string.Empty;
+
+        /// <summary>歩くルートがあっても、走り回る前に必ずそらをとぶで町（ポケモンセンターの前）へ飛ぶ。</summary>
+        public bool AlwaysFlyBeforeHatch { get; set; }
+
+        /// <summary>
+        /// 古いプロジェクトファイルの読み込み用。false（飛ばずに HatchRoute をピクニックの場所から歩く）だったときは、
+        /// HatchRoute を WalkToHatchRoute へ移す。
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public bool? FlyBeforeHatch { get; set; }
 
         /// <summary>ぐるぐる走るとき、スティックの向きを変える間隔（ミリ秒）。小さいほど小さな円になる。</summary>
         public int CircleStepMilliseconds { get; set; } = 120;
@@ -146,10 +215,16 @@ namespace AutoGameApprication.EggHatching
         public int ShinyMarkHeight { get; set; } = 40;
 
         /// <summary>範囲の中の白い画素の割合がこの値以上なら色違い候補とする。</summary>
-        public double ShinyMarkThreshold { get; set; } = 0.03;
+        public double ShinyMarkThreshold { get; set; } = 0.015;
 
         /// <summary>色違いでなかったポケモンを、孵化メニューで選んだ「孵化ポケモン」のボックスへ移す。</summary>
-        public bool MoveHatchedToBox { get; set; } = true;
+        public bool MoveHatchedToBox { get; set; }
+
+        /// <summary>
+        /// ボックスのタマゴが無くなったら、町へ移動するところから（レストラン → ピクニック → 孵化）やり直す。
+        /// オフならそこで終わる（デバッグ用）。色違いが出たら、どちらでも止まる。
+        /// </summary>
+        public bool RepeatUntilShiny { get; set; }
 
         /// <summary>古いプロジェクトファイルなどの範囲外の値を直す。</summary>
         public void Normalize()
@@ -166,15 +241,54 @@ namespace AutoGameApprication.EggHatching
             HatcherAbility ??= string.Empty;
             DishName ??= string.Empty;
             AfterMealRoute ??= string.Empty;
-            BasketAPresses = Math.Max(1, BasketAPresses);
+            // 1 個ごとに会話が 3 つ出るので、前の既定（12 回）では 10 個受け取る途中で終わる。
+            BasketAPresses = BasketAPresses == 12 ? 60 : Math.Max(1, BasketAPresses);
             ButtonWaitMilliseconds = Math.Max(50, ButtonWaitMilliseconds);
             CursorWaitMilliseconds = Math.Max(50, CursorWaitMilliseconds);
             CircleStepMilliseconds = Math.Max(30, CircleStepMilliseconds);
             DialogCheckMilliseconds = Math.Max(300, DialogCheckMilliseconds);
             RestaurantDestination ??= string.Empty;
+            RestaurantRoute ??= string.Empty;
+            TownName ??= string.Empty;
+            NearTownAreas ??= string.Empty;
             Parent1IconPng ??= Array.Empty<byte>();
             Parent2IconPng ??= Array.Empty<byte>();
             BasketRoute ??= string.Empty;
+            HatchRoute ??= string.Empty;
+            WalkToHatchRoute ??= string.Empty;
+            if (FlyBeforeHatch == false && WalkToHatchRoute.Length == 0 && HatchRoute.Length > 0)
+            {
+                WalkToHatchRoute = HatchRoute;
+                HatchRoute = string.Empty;
+            }
+
+            FlyBeforeHatch = null;
+            HatchArrivalRadius = Math.Max(0, HatchArrivalRadius);
+            if (!Enum.IsDefined(ArrivalCheck))
+            {
+                ArrivalCheck = HatchArrivalCheck.Picnic;
+            }
+            // 本物の色違いは 0.040〜0.044、通常は 0.000 だったので、前の既定（0.03）は見落としを防ぐため下げる。
+            if (Math.Abs(ShinyMarkThreshold - 0.03) < 1e-9)
+            {
+                ShinyMarkThreshold = 0.015;
+            }
         }
+    }
+
+    /// <summary>歩いて走り回る場所へ向かった後、町に着いたかの確かめ方。</summary>
+    public enum HatchArrivalCheck
+    {
+        /// <summary>確かめない（着いたとみなす）。</summary>
+        None = 0,
+
+        /// <summary>メニューからピクニックを選ぶ。町の中なら「この場所で ピクニックは やめておこう」と出て始まらない。始まったら町の外。</summary>
+        Picnic = 1,
+
+        /// <summary>マップを開いて現在地を調べ、町から HatchArrivalRadius 以内なら着いた（地図画像と合わせる。今は現在地が見つからないことが多い）。</summary>
+        Map = 2,
+
+        /// <summary>マップを開いた直後、主人公の印のまわりが町の色（建物の薄い赤）かで確かめる。町のすぐ外の草地も見分けられる。</summary>
+        MapColor = 3
     }
 }

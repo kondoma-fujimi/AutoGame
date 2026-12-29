@@ -86,6 +86,9 @@ namespace AutoGameApprication.EggHatching
         /// <summary>この実行で孵化させて確認した数。</summary>
         public int HatchedTotal { get; private set; }
 
+        /// <summary>直前の孵化で孵ったタマゴの数（孵した数を数えるため）。-1 は不明（色違いの確認だけを実行したときなど）。</summary>
+        private int _lastHatchedCount = -1;
+
         private EggHatchSettings Egg => _settings.EggHatch;
 
         /// <summary>孵化用のポケモンの名前（孵化メニューで選ぶ）。</summary>
@@ -97,6 +100,7 @@ namespace AutoGameApprication.EggHatching
 
         public static string DisplayName(GameState state) => state switch
         {
+            GameState.FlyToTown => "町へ移動する（そらをとぶ）",
             GameState.GatherParents => "親1・親2を手持ちに加える",
             GameState.GetEggPower => "卵パワーを得る（レストラン）",
             GameState.StartPicnic => "ピクニックを始める",
@@ -116,6 +120,9 @@ namespace AutoGameApprication.EggHatching
             _log($"―― {DisplayName(step)} ――");
             switch (step)
             {
+                case GameState.FlyToTown:
+                    FlyToTown(cancellationToken);
+                    return GameState.GatherParents;
                 case GameState.GatherParents:
                     GatherParents(cancellationToken);
                     return GameState.GetEggPower;
@@ -135,7 +142,7 @@ namespace AutoGameApprication.EggHatching
                     EnsureHatcherInParty(false, cancellationToken);
                     if (MoveEggsToParty(cancellationToken) == 0)
                     {
-                        throw new HatchStepException($"ボックス{S.EggBox}にタマゴが見つかりません。タマゴのボックスの設定を確認してください。");
+                        throw new HatchStepException($"手持ちにも、ボックス{S.EggBox}から後ろのボックスにもタマゴが見つかりません。タマゴのボックスの設定を確認してください。");
                     }
 
                     return GameState.Hatching;
@@ -143,13 +150,8 @@ namespace AutoGameApprication.EggHatching
                     Hatch(cancellationToken);
                     return GameState.CheckShiny;
                 case GameState.CheckShiny:
+                    // 色違いが出たら ShinyFoundException で止まる。それ以外はタマゴを補充して続ける。
                     CheckShiny(cancellationToken);
-                    if (HatchedTotal >= Egg.DesiredCount)
-                    {
-                        _log($"欲しい数（{Egg.DesiredCount}）に達しました（この実行で {HatchedTotal}）。");
-                        return GameState.Completed;
-                    }
-
                     return GameState.RefillEgg;
                 case GameState.RefillEgg:
                     if (MoveEggsToParty(cancellationToken) > 0)
@@ -157,12 +159,101 @@ namespace AutoGameApprication.EggHatching
                         return GameState.Hatching;
                     }
 
-                    _log("タマゴが無くなったので、親を手持ちに加えるところからやり直します。");
                     CloseToField(cancellationToken);
-                    return GameState.GatherParents;
+                    if (!S.RepeatUntilShiny)
+                    {
+                        _log($"ボックスのタマゴが無くなったので終わります（この実行で {HatchedTotal} 匹孵しました）。色違いが出るまで続けるときは「タマゴが無くなったら最初からやり直す」をオンにしてください。");
+                        return GameState.Completed;
+                    }
+
+                    _log("タマゴが無くなったので、町へ移動するところからやり直します（町の近くにいれば移動は飛ばします）。");
+                    _eggBoxOffset = 0;
+                    return GameState.FlyToTown;
                 default:
                     throw new HatchStepException($"{step} は実行できる工程ではありません。");
             }
+        }
+
+        // ------------------------------------------------------------------
+        // 0. 町へ移動する（そらをとぶ）
+        // ------------------------------------------------------------------
+
+        /// <summary>
+        /// そらをとぶで町（ベイクタウン）へ移動する。マップを開いたら、まず全体図でプレイヤーの現在地を調べ、
+        /// 町のあるエリア（ベイクタウンなら南6番エリア）か、近くとみなすエリアにいれば、マップを閉じて移動を飛ばす。
+        /// 現在地が分からなければ、そのまま移動する。
+        /// </summary>
+        private void FlyToTown(CancellationToken cancellationToken)
+        {
+            string town = S.TownName.Trim();
+            if (town.Length == 0)
+            {
+                _log("移動する町が設定されていないので、この工程は飛ばします。");
+                return;
+            }
+
+            NavigationRunner navigation = CreateNavigationRunner();
+            if (S.SkipFlyIfNearTown)
+            {
+                var nearAreas = new HashSet<string>(
+                    S.NearTownAreas.Split(new[] { ',', '、', '，', ' ', '　' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+                string? townArea = NavigationRunner.AreaOf(town);
+                if (townArea is not null)
+                {
+                    nearAreas.Add(townArea);
+                }
+
+                if (nearAreas.Count == 0)
+                {
+                    _log($"「{town}」のエリアが地図画像に見つからないので、現在地は調べずに移動します。");
+                }
+                else
+                {
+                    Confirm("マップを開いて現在地を調べる", cancellationToken);
+                    var here = navigation.LocatePlayer(cancellationToken);
+                    if (here is null)
+                    {
+                        _log("現在地が分からなかったので、そのまま移動します。");
+                    }
+                    else
+                    {
+                        Point2d? townPosition = NavigationRunner.TownPosition(town);
+                        double distance = townPosition is Point2d p ? Math.Sqrt(Math.Pow(p.X - here.Value.Position.X, 2) + Math.Pow(p.Y - here.Value.Position.Y, 2)) : double.NaN;
+                        string where = $"地図画像の ({here.Value.Position.X:F0}, {here.Value.Position.Y:F0})・{here.Value.Area ?? "エリア不明"}" +
+                                       (double.IsNaN(distance) ? "" : $"、「{town}」まで {distance:F0}px");
+                        if ((here.Value.Area is { } area && nearAreas.Contains(area)) || distance <= S.NearTownRadius)
+                        {
+                            _log($"今は{where}で「{town}」の近くなので、そらをとぶは飛ばします。");
+                            Press(SwitchButton.B, 800, "マップを閉じる", cancellationToken);
+                            return;
+                        }
+
+                        _log($"今は{where}にいて、「{town}」の近く（{string.Join("・", nearAreas)}、または {S.NearTownRadius}px 以内）ではないので移動します。");
+                    }
+                }
+            }
+
+            FlyToTownStart(navigation, cancellationToken);
+        }
+
+        /// <summary>そらをとぶで町のポケモンセンターの前（レストランへ歩くルートの出発点）に着いた直後か。</summary>
+        private bool _atTownStart;
+
+        /// <summary>そらをとぶで町（ポケモンセンターの前に着く）へ移動する。</summary>
+        private void FlyToTownStart(NavigationRunner navigation, CancellationToken cancellationToken)
+        {
+            string town = S.TownName.Trim();
+            if (town.Length == 0)
+            {
+                throw new HatchStepException("そらをとぶで向かう町が設定されていません（「町へ移動する」の設定）。");
+            }
+
+            MapDestination destination = _settings.Navigation.FindDestination(town) ?? new MapDestination { Name = town };
+            Confirm($"そらをとぶで「{town}」へ移動する", cancellationToken);
+            // 戦闘中はマップが開かないので先に逃げる（逃げた後はその場で歩かず、すぐにマップを開く）。
+            EscapeIfInBattle(cancellationToken);
+            navigation.FlyTo(destination, cancellationToken);
+            _atTownStart = true;
         }
 
         // ------------------------------------------------------------------
@@ -184,7 +275,43 @@ namespace AutoGameApprication.EggHatching
             public int Slot { get; }
             public byte[] IconPng { get; }
             public string Name => Selection.PokemonName;
+
+            /// <summary>手持ちの位置に入れたか。</summary>
+            public bool Settled { get; set; }
+
+            /// <summary>手持ちに入れた個体の言語（右上のニックネームの文字で見分ける）。</summary>
+            public NameLanguage Language { get; set; }
+
+            /// <summary>設定で指定した言語（Unknown は指定なし）。</summary>
+            public NameLanguage RequiredLanguage => Selection.Language;
+
+            /// <summary>この言語の個体を親にしてよいか。</summary>
+            public bool Accepts(NameLanguage language) => RequiredLanguage == NameLanguage.Unknown || language == RequiredLanguage;
+
+            /// <summary>ログ用の名前（言語の指定があれば付ける）。</summary>
+            public string Describe => RequiredLanguage == NameLanguage.Unknown
+                ? Name
+                : $"{Name}（{PokemonNameMatcher.DisplayLanguage(RequiredLanguage)}）";
         }
+
+        /// <summary>2 匹の親の言語が分かっていて違えば国際孵化。</summary>
+        private static bool IsInternational(IReadOnlyList<ParentTarget> parents) =>
+            parents.All(parent => parent.Settled && parent.Language != NameLanguage.Unknown) &&
+            parents[0].Language != parents[1].Language;
+
+        private bool ParentsDone(IReadOnlyList<ParentTarget> parents) =>
+            parents.All(parent => parent.Settled) &&
+            (!S.PreferInternational || IsInternational(parents) || _noInternationalPair ||
+             parents.All(parent => parent.RequiredLanguage != NameLanguage.Unknown));
+
+        /// <summary>この実行で、ボックスを探しても国際孵化になる組み合わせが無かった（次の回からは探さない）。</summary>
+        private bool _noInternationalPair;
+
+        /// <summary>親の名前と一致したが、その時は入れかえなかった個体（国際孵化の組み合わせに後で使う）。</summary>
+        private readonly List<(ParentTarget Parent, int Box, BoxPosition Cell, NameLanguage Language)> _alternates = new();
+
+        /// <summary>今探しているボックスの位置（ボックス名が読めなかったときは -1）。</summary>
+        private int _currentBoxIndex = -1;
 
         private void GatherParents(CancellationToken cancellationToken)
         {
@@ -219,31 +346,62 @@ namespace AutoGameApprication.EggHatching
                     }
                 }
 
+                // まず手持ちを読み、親がもういればそのまま使う（前回の続きなど）。違う位置にいれば指定の位置へ入れかえる。
+                foreach (ParentTarget parent in parents)
+                {
+                    var excluded = new HashSet<int>(parents.Where(other => other.Settled).Select(other => other.Slot));
+                    int inParty = FindParentInParty(parent, excluded, cancellationToken);
+                    if (inParty < 0)
+                    {
+                        continue;
+                    }
+
+                    if (inParty != parent.Slot)
+                    {
+                        _log($"{parent.Label}「{parent.Name}」が手持ち{inParty + 1}にいるので、手持ち{parent.Slot + 1}へ入れかえます。");
+                        MovePokemon(BoxPosition.PartySlot(inParty), BoxPosition.PartySlot(parent.Slot), cancellationToken);
+                    }
+
+                    parent.Language = VerifyParentInParty(parent, cancellationToken);
+                    parent.Settled = true;
+                    _log($"{parent.Label}「{parent.Name}」はもう手持ち{parent.Slot + 1}にいます（{PokemonNameMatcher.DisplayLanguage(parent.Language)}）。");
+                }
+
+                if (parents.All(parent => parent.Settled) && S.PreferInternational && !IsInternational(parents) && _noInternationalPair)
+                {
+                    _log("国際孵化になる組み合わせは、この実行の前の回にボックスを探して見つからなかったので、今の親のまま続けます。");
+                }
+
                 // ボックスの中を隅々まで探し、親1・親2のどちらでも見つけたらその場で手持ちに加える。
-                var pending = new List<ParentTarget>(parents);
-                var settledSlots = new HashSet<int>();
+                // 国際孵化を選ぶときは、2 匹そろっても同じ言語なら、言語の違う個体が見つかるまで探し続ける。
                 var searched = new HashSet<int>();
+                _alternates.Clear();
+                _currentBoxIndex = -1;
 
                 // まず孵化メニューで選んだ親のボックスを探す。
                 foreach (int box in parents.Select(parent => parent.Selection.BoxIndex).Where(box => box >= 0 && box < BoxCount).Distinct())
                 {
-                    if (pending.Count == 0)
+                    if (ParentsDone(parents))
                     {
                         break;
                     }
 
                     GoToBox(box, cancellationToken);
-                    SearchBoxForParents(BoxName(box), pending, settledSlots, icons, cancellationToken);
+                    _currentBoxIndex = box;
+                    SearchBoxForParents(BoxName(box), parents, icons, cancellationToken);
                     searched.Add(box);
                 }
 
                 // 見つからなければ、今のボックスから R で順に全部のボックスを回る（ボックス名で移動はしない）。
                 // 空のボックスと、もう探したボックスはすぐに次へ進む。
                 bool anyUnknown = parents.Any(parent => parent.Selection.BoxIndex < 0 || parent.Selection.BoxIndex >= BoxCount);
-                if (pending.Count > 0 && (S.SearchAllBoxes || anyUnknown))
+                if (!ParentsDone(parents) && (S.SearchAllBoxes || anyUnknown))
                 {
-                    _log("ほかのボックスを R で順に探します。");
-                    for (int i = 0; i < BoxCount && pending.Count > 0; i++)
+                    _log(parents.All(parent => parent.Settled)
+                        ? "国際孵化になる組み合わせを探して、ほかのボックスも R で順に探します。"
+                        : "ほかのボックスを R で順に探します。");
+                    int previous = -1;
+                    for (int i = 0; i < BoxCount && !ParentsDone(parents); i++)
                     {
                         if (i > 0)
                         {
@@ -253,6 +411,8 @@ namespace AutoGameApprication.EggHatching
                         MoveCursorForBoxName(cancellationToken);
                         using Mat frame = CaptureBase(cancellationToken);
                         (string text, int index) = ReadBoxName(frame);
+                        index = Disambiguate(index, previous < 0 ? -1 : (previous + 1) % BoxCount);
+                        previous = index;
                         string label = index >= 0 ? BoxName(index) : $"ボックス「{PokemonNameMatcher.Display(text)}」";
                         if (index >= 0 && searched.Contains(index))
                         {
@@ -260,7 +420,8 @@ namespace AutoGameApprication.EggHatching
                             continue;
                         }
 
-                        SearchBoxForParents(label, pending, settledSlots, icons, cancellationToken);
+                        _currentBoxIndex = index;
+                        SearchBoxForParents(label, parents, icons, cancellationToken);
                         if (index >= 0)
                         {
                             searched.Add(index);
@@ -269,14 +430,16 @@ namespace AutoGameApprication.EggHatching
                 }
 
                 // ボックスのどこにもいなかった親だけ、手持ちを確かめる（前回の続きで手持ちに残っている場合）。
-                foreach (ParentTarget parent in pending.ToList())
+                var settledSlots = new HashSet<int>(parents.Where(parent => parent.Settled).Select(parent => parent.Slot));
+                foreach (ParentTarget parent in parents.Where(parent => !parent.Settled))
                 {
                     _log($"{parent.Label}「{parent.Name}」がボックスにいないので、手持ちを確かめます。");
-                    int inParty = FindInParty(parent.Name, settledSlots, cancellationToken);
+                    int inParty = FindParentInParty(parent, settledSlots, cancellationToken);
                     if (inParty < 0)
                     {
                         throw new HatchStepException(
-                            $"{parent.Label}「{parent.Name}」がボックスにも手持ちにも見つかりません。" +
+                            $"{parent.Label}「{parent.Describe}」がボックスにも手持ちにも見つかりません。" +
+                            (parent.RequiredLanguage == NameLanguage.Unknown ? "" : "（言語の指定に合う個体がいません。言語を「指定なし」にすると、ほかの言語の個体も使います）") +
                             (S.SearchAllBoxes ? "" : "ほかのボックスも探すときは「全部のボックスを探す」をオンにしてください。"));
                     }
 
@@ -290,9 +453,49 @@ namespace AutoGameApprication.EggHatching
                         MovePokemon(BoxPosition.PartySlot(inParty), BoxPosition.PartySlot(parent.Slot), cancellationToken);
                     }
 
-                    VerifyParentInParty(parent, cancellationToken);
+                    parent.Language = VerifyParentInParty(parent, cancellationToken);
+                    parent.Settled = true;
                     settledSlots.Add(parent.Slot);
-                    pending.Remove(parent);
+                }
+
+                // 探している途中で、もう一方の親がまだ決まっていなかったために入れかえなかった個体を使って、国際孵化の組み合わせにする。
+                if (S.PreferInternational && !IsInternational(parents) && parents.All(parent => parent.Settled))
+                {
+                    foreach (var alternate in _alternates)
+                    {
+                        ParentTarget other = parents[0] == alternate.Parent ? parents[1] : parents[0];
+                        if (alternate.Box < 0 || alternate.Language == NameLanguage.Unknown || alternate.Language == other.Language ||
+                            (alternate.Parent.Language != other.Language && alternate.Parent.Language != NameLanguage.Unknown))
+                        {
+                            continue;
+                        }
+
+                        _log($"{alternate.Parent.Label}を、前に見つけた{BoxName(alternate.Box)}の{alternate.Cell}の個体（{PokemonNameMatcher.DisplayLanguage(alternate.Language)}）と入れかえます（国際孵化）。");
+                        GoToBox(alternate.Box, cancellationToken);
+                        (string nickname, string species) = ReadSelectedName(alternate.Cell, cancellationToken);
+                        if (!IsName(nickname, species, alternate.Parent.Name) || PokemonNameMatcher.LanguageOf(nickname) != alternate.Language)
+                        {
+                            _log($"  {alternate.Cell}の個体が変わっていたので使いません（{PokemonNameMatcher.Display(nickname)}）。");
+                            continue;
+                        }
+
+                        MovePokemon(alternate.Cell, BoxPosition.PartySlot(alternate.Parent.Slot), cancellationToken);
+                        alternate.Parent.Language = VerifyParentInParty(alternate.Parent, cancellationToken);
+                        break;
+                    }
+
+                    if (!IsInternational(parents))
+                    {
+                        _noInternationalPair = true;
+                    }
+                }
+
+                if (S.PreferInternational)
+                {
+                    string languages = $"親1: {PokemonNameMatcher.DisplayLanguage(parents[0].Language)}、親2: {PokemonNameMatcher.DisplayLanguage(parents[1].Language)}";
+                    _log(IsInternational(parents)
+                        ? $"国際孵化になる組み合わせです（{languages}）。"
+                        : $"国際孵化になる組み合わせ（言語の違う親）は見つかりませんでした。このまま続けます（{languages}）。");
                 }
 
                 // 親1・親2の位置以外の手持ちは、全部ボックスへ預ける。
@@ -321,6 +524,18 @@ namespace AutoGameApprication.EggHatching
                 }
             }
 
+            // バスケットで受け取ったタマゴは、手持ちがいっぱいなら最後に開いていたボックスの空きから入るので、そのボックスを覚えておく。
+            MoveCursorForBoxName(cancellationToken);
+            using (Mat lastBox = CaptureBase(cancellationToken))
+            {
+                (string text, int index) = ReadBoxName(lastBox);
+                _eggLandingBox = index;
+                _eggBoxOffset = 0;
+                _log(index >= 0
+                    ? $"最後に開いていたボックスは{BoxName(index)}です。受け取ったタマゴはここから探します。"
+                    : $"最後に開いていたボックスの名前が読めません（{PokemonNameMatcher.Display(text)}）。タマゴは設定のボックスから探します。");
+            }
+
             _log("親1・親2を手持ちに加えました。");
             CloseToField(cancellationToken);
         }
@@ -328,8 +543,10 @@ namespace AutoGameApprication.EggHatching
         /// <summary>
         /// 今のボックスのポケモンを全部順に選び、右上の名前がまだ手持ちに入れていない親（親1 → 親2 の順に比べる）と
         /// 一致したら、その場で手持ちへ移す。見本のアイコンがあれば、似ているマスから先に確かめる。
+        /// 国際孵化を選ぶときは、2 匹とも同じ言語なら、もう一方の親と言語の違う個体を見つけた時点で入れかえる
+        /// （入れかえた個体はそのマスへ戻る）。
         /// </summary>
-        private void SearchBoxForParents(string boxLabel, List<ParentTarget> pending, ISet<int> settledSlots, IReadOnlyList<IconFeature> icons, CancellationToken cancellationToken)
+        private void SearchBoxForParents(string boxLabel, IReadOnlyList<ParentTarget> parents, IReadOnlyList<IconFeature> icons, CancellationToken cancellationToken)
         {
             List<BoxPosition> cells = OccupiedCells(cancellationToken);
             if (cells.Count == 0)
@@ -351,33 +568,64 @@ namespace AutoGameApprication.EggHatching
             _log($"{boxLabel}のポケモンのいるマス {cells.Count} 個を確かめます。");
             foreach (BoxPosition cell in cells)
             {
-                if (pending.Count == 0)
+                if (ParentsDone(parents))
                 {
                     return;
                 }
 
                 (string nickname, string species) = ReadSelectedName(cell, cancellationToken);
-                _log($"  {cell}: {PokemonNameMatcher.Display(nickname)} / {PokemonNameMatcher.Display(species)}");
-                ParentTarget? found = pending.FirstOrDefault(parent => IsName(nickname, species, parent.Name));
-                if (found is null)
+                NameLanguage language = PokemonNameMatcher.LanguageOf(nickname);
+                _log($"  {cell}: {PokemonNameMatcher.Display(nickname)} / {PokemonNameMatcher.Display(species)}（{PokemonNameMatcher.DisplayLanguage(language)}）");
+                ParentTarget? found = parents.FirstOrDefault(parent => !parent.Settled && IsName(nickname, species, parent.Name) && parent.Accepts(language));
+                if (found is not null)
+                {
+                    _log($"{found.Label}「{found.Name}」を{boxLabel}の{cell}で見つけました。手持ち{found.Slot + 1}へ移します。");
+                    MovePokemon(cell, BoxPosition.PartySlot(found.Slot), cancellationToken);
+                    found.Language = VerifyParentInParty(found, cancellationToken);
+                    found.Settled = true;
+                    continue;
+                }
+
+                if (!S.PreferInternational || language == NameLanguage.Unknown)
                 {
                     continue;
                 }
 
-                _log($"{found.Label}「{found.Name}」を{boxLabel}の{cell}で見つけました。手持ち{found.Slot + 1}へ移します。");
-                MovePokemon(cell, BoxPosition.PartySlot(found.Slot), cancellationToken);
-                VerifyParentInParty(found, cancellationToken);
-                settledSlots.Add(found.Slot);
-                pending.Remove(found);
+                // 2 匹とも手持ちにいて同じ言語なら、もう一方と言語の違う個体と入れかえる。
+                // もう一方がまだ決まっていなくて入れかえられないときは、覚えておいて最後に使う。
+                foreach (ParentTarget parent in parents.Where(parent => parent.Settled && parent.RequiredLanguage == NameLanguage.Unknown &&
+                                                                       IsName(nickname, species, parent.Name) && parent.Language != language))
+                {
+                    _alternates.Add((parent, _currentBoxIndex, cell, language));
+                }
+
+                foreach (ParentTarget parent in parents)
+                {
+                    ParentTarget other = parents[0] == parent ? parents[1] : parents[0];
+                    bool sameAsOther = parent.Language == other.Language || parent.Language == NameLanguage.Unknown;
+                    if (!parent.Settled || !other.Settled || other.Language == NameLanguage.Unknown || parent.RequiredLanguage != NameLanguage.Unknown ||
+                        !sameAsOther || language == other.Language || !IsName(nickname, species, parent.Name))
+                    {
+                        continue;
+                    }
+
+                    _log($"{parent.Label}を、{other.Label}（{PokemonNameMatcher.DisplayLanguage(other.Language)}）と言語の違う{boxLabel}の{cell}の個体" +
+                         $"（{PokemonNameMatcher.DisplayLanguage(language)}）と入れかえます（国際孵化）。");
+                    MovePokemon(cell, BoxPosition.PartySlot(parent.Slot), cancellationToken);
+                    parent.Language = VerifyParentInParty(parent, cancellationToken);
+                    break;
+                }
             }
 
-            if (pending.Count > 0)
+            List<ParentTarget> missing = parents.Where(parent => !parent.Settled).ToList();
+            if (missing.Count > 0)
             {
-                _log($"{boxLabel}に{string.Join("・", pending.Select(parent => $"{parent.Label}「{parent.Name}」"))}はいませんでした。");
+                _log($"{boxLabel}に{string.Join("・", missing.Select(parent => $"{parent.Label}「{parent.Name}」"))}はいませんでした。");
             }
         }
 
-        private void VerifyParentInParty(ParentTarget parent, CancellationToken cancellationToken)
+        /// <summary>手持ちの位置に親が入ったか名前で確かめ、その個体の言語を返す。</summary>
+        private NameLanguage VerifyParentInParty(ParentTarget parent, CancellationToken cancellationToken)
         {
             (string nickname, string species) = ReadSelectedName(BoxPosition.PartySlot(parent.Slot), cancellationToken);
             if (!IsName(nickname, species, parent.Name))
@@ -385,8 +633,46 @@ namespace AutoGameApprication.EggHatching
                 throw new HatchStepException(
                     $"手持ち{parent.Slot + 1}に{parent.Label}「{parent.Name}」を入れられませんでした（右上の名前: {PokemonNameMatcher.Display(nickname)} / {PokemonNameMatcher.Display(species)}）。");
             }
+
+            return PokemonNameMatcher.LanguageOf(nickname);
         }
 
+
+        /// <summary>手持ちから親（名前が一致し、言語の指定があればその言語）を探す。いなければ -1。</summary>
+        private int FindParentInParty(ParentTarget parent, ISet<int> excludedSlots, CancellationToken cancellationToken)
+        {
+            for (int slot = 0; slot < BoxScreenVision.PartyCount; slot++)
+            {
+                if (excludedSlots.Contains(slot))
+                {
+                    continue;
+                }
+
+                BoxPosition position = BoxPosition.PartySlot(slot);
+                MoveCursor(position, cancellationToken);
+                using Mat frame = CaptureBase(cancellationToken);
+                if (!BoxScreenVision.IsOccupied(frame, position))
+                {
+                    continue;
+                }
+
+                (string nickname, string species) = ReadNames(frame);
+                if (!IsName(nickname, species, parent.Name))
+                {
+                    continue;
+                }
+
+                NameLanguage language = PokemonNameMatcher.LanguageOf(nickname);
+                if (parent.Accepts(language))
+                {
+                    return slot;
+                }
+
+                _log($"手持ち{slot + 1}は{parent.Label}「{parent.Name}」ですが、{PokemonNameMatcher.DisplayLanguage(language)}なので使いません（指定: {PokemonNameMatcher.DisplayLanguage(parent.RequiredLanguage)}）。");
+            }
+
+            return -1;
+        }
 
         /// <summary>手持ちから名前の一致するポケモンを探す。いなければ -1。</summary>
         private int FindInParty(string name, ISet<int> excludedSlots, CancellationToken cancellationToken)
@@ -435,24 +721,53 @@ namespace AutoGameApprication.EggHatching
         private void GetEggPower(CancellationToken cancellationToken)
         {
             RequireAnalyzer("レストランのメニュー画面");
-            if (!string.IsNullOrWhiteSpace(S.RestaurantDestination))
+            // 町へは最初の工程（そらをとぶ）で着いているので、ここではレストランまで歩くだけ。
+            string routeName = S.RestaurantRoute;
+            if (string.IsNullOrWhiteSpace(routeName) && !string.IsNullOrWhiteSpace(S.RestaurantDestination))
             {
-                MapDestination destination = _settings.Navigation.FindDestination(S.RestaurantDestination)
-                    ?? throw new HatchStepException($"キャラクター移動に目的地「{S.RestaurantDestination}」がありません。");
-                Confirm($"「{destination.Name}」へ移動する（そらをとぶ・着いた後のルート）", cancellationToken);
-                CreateNavigationRunner().GoTo(destination, cancellationToken);
+                // 古い設定: 目的地の「着いた後のルート」を歩くルートとして使う（そらをとぶはしない）。
+                routeName = _settings.Navigation.FindDestination(S.RestaurantDestination)?.RouteAfterArrival ?? string.Empty;
             }
 
-            _log("店員に話しかけて、メニューが出るまで A を押します。");
-            var clock = Stopwatch.StartNew();
-            while (Analyze(cancellationToken).Screen != GameScreen.RestaurantMenu)
+            MovementRoute? route = null;
+            if (!string.IsNullOrWhiteSpace(routeName))
             {
-                if (clock.Elapsed.TotalSeconds > S.RestaurantMenuTimeoutSeconds)
+                route = _settings.Navigation.FindRoute(routeName)
+                    ?? throw new HatchStepException($"キャラクター移動にルート「{routeName}」がありません。");
+            }
+
+            // ルートはポケモンセンターの前から歩くので、そらをとぶで着いた直後でなければ（最初の工程で移動を飛ばしたときなど）、
+            // 先にそらをとぶで出発点へ戻る。歩いている人にぶつかってメニューが出なければ、そらをとぶからやり直す。
+            int attempts = route is null ? 1 : Math.Max(1, S.RestaurantRouteAttempts);
+            for (int attempt = 1; ; attempt++)
+            {
+                if (route is not null)
                 {
-                    throw new HatchStepException("レストランのメニューが出ません。店員の前に立っているか確認してください。");
+                    if (!_atTownStart)
+                    {
+                        _log("レストランへのルートの出発点（ポケモンセンターの前）へ、そらをとぶで移動します。");
+                        FlyToTownStart(CreateNavigationRunner(), cancellationToken);
+                    }
+
+                    Confirm($"ルート「{route.Name}」でレストランの店員の前まで歩く", cancellationToken);
+                    _atTownStart = false;
+                    CreateNavigationRunner().PlayRoute(route, cancellationToken);
                 }
 
-                Press(SwitchButton.A, 700, "話しかける / 会話を送る", cancellationToken);
+                if (WaitRestaurantMenu(cancellationToken))
+                {
+                    break;
+                }
+
+                if (attempt >= attempts)
+                {
+                    throw new HatchStepException(
+                        "レストランのメニューが出ません。店に入ったか（ドアから入ると店員の会話が始まります）確認してください。" +
+                        (route is null ? "" : $"（ルートを {attempts} 回歩き直しました）"));
+                }
+
+                _log($"レストランのメニューが出ないので、そらをとぶからやり直します（{attempt + 1}/{attempts} 回目）。");
+                FinishDialog(cancellationToken);
             }
 
             SelectDish(cancellationToken);
@@ -463,9 +778,19 @@ namespace AutoGameApprication.EggHatching
             _log($"食事の会話を A で送ります（最大 {S.EatingSeconds} 秒）。");
             bool eggPower = false;
             bool farewell = false;
-            clock.Restart();
+            int quietReads = 0;
+            var clock = Stopwatch.StartNew();
             while (clock.Elapsed.TotalSeconds < S.EatingSeconds && !farewell)
             {
+                // 会話が終わった後に A を押し続けると、店員にまた話しかけてメニューが出てしまう。
+                // メニューに戻っていたら B で閉じて終わる。
+                if (eggPower && Analyze(cancellationToken).Screen == GameScreen.RestaurantMenu)
+                {
+                    _log("食事の後にまたメニューが出たので、B で閉じて終わります。");
+                    Press(SwitchButton.B, 700, "メニューを閉じる", cancellationToken);
+                    break;
+                }
+
                 using (Mat frame = CaptureBase(cancellationToken))
                 {
                     if (!eggPower)
@@ -485,15 +810,23 @@ namespace AutoGameApprication.EggHatching
                         farewell = true;
                         _log($"食事が終わりました: {dialog}");
                     }
+
+                    // タマゴパワーを見た後、会話の欄に文字が無い状態が続けば、会話は終わってフィールドに戻っている。
+                    quietReads = eggPower && string.IsNullOrWhiteSpace(dialog) && string.IsNullOrWhiteSpace(ReadText(frame, MealPowerArea)) ? quietReads + 1 : 0;
+                    if (quietReads >= 3)
+                    {
+                        _log("会話が終わったので、A を送るのをやめます。");
+                        break;
+                    }
                 }
 
+                // パワーの画面は A を押すまで進まない。支払いの選択は最初の「おこづかいで払う」のまま A で決める（LP でも払える）。
                 Press(SwitchButton.A, 700, "会話を送る", cancellationToken);
             }
 
-            for (int i = 0; i < 2; i++)
-            {
-                Press(SwitchButton.B, 500, "会話を閉じる", cancellationToken);
-            }
+            // 「またのご来店を…」などの残りの会話は A で送る。フィールドの B は「しゃがむ」なので押さない
+            // （しゃがんだまま歩くと遅く、ルートが途中で止まる）。
+            FinishDialog(cancellationToken);
 
             if (!eggPower)
             {
@@ -508,13 +841,33 @@ namespace AutoGameApprication.EggHatching
 
             if (!string.IsNullOrWhiteSpace(S.AfterMealRoute))
             {
-                MovementRoute route = _settings.Navigation.FindRoute(S.AfterMealRoute)
+                MovementRoute afterMeal = _settings.Navigation.FindRoute(S.AfterMealRoute)
                     ?? throw new HatchStepException($"キャラクター移動にルート「{S.AfterMealRoute}」がありません。");
-                Confirm($"ルート「{route.Name}」でレストランと町を出る", cancellationToken);
-                CreateNavigationRunner().PlayRoute(route, cancellationToken);
+                Confirm($"ルート「{afterMeal.Name}」でレストランと町を出る", cancellationToken);
+                CreateNavigationRunner().PlayRoute(afterMeal, cancellationToken);
             }
 
             _log($"タマゴパワーがつきました（{S.EggPowerMinutes:0.#} 分続きます）。");
+        }
+
+        /// <summary>A を押してレストランのメニューが出るのを待つ。出たら true、時間内に出なければ false。</summary>
+        private bool WaitRestaurantMenu(CancellationToken cancellationToken)
+        {
+            _log("店員の会話を送り、メニューが出るまで A を押します。");
+            var clock = Stopwatch.StartNew();
+            while (Analyze(cancellationToken).Screen != GameScreen.RestaurantMenu)
+            {
+                if (clock.Elapsed.TotalSeconds > S.RestaurantMenuTimeoutSeconds)
+                {
+                    return false;
+                }
+
+                // 店のドアから入ると話しかけなくても会話が始まり、A を 1 回送るとメニューが出る。
+                // 会話が始まっていなければ、店員の前で A を押すと話しかけになる。
+                Press(SwitchButton.A, 700, "会話を送る / 話しかける", cancellationToken);
+            }
+
+            return true;
         }
 
         /// <summary>
@@ -569,6 +922,8 @@ namespace AutoGameApprication.EggHatching
             Press(SwitchButton.A, S.ButtonWaitMilliseconds, "ピクニックを選ぶ", cancellationToken);
             WaitScreen(screen => screen == GameScreen.Picnic, TimeSpan.FromSeconds(S.PicnicStartTimeoutSeconds),
                 "ピクニック画面になりません。ピクニックができる場所か確認してください。", cancellationToken);
+            _atBasket = false;
+            _atHatchSpot = false;
             _log("ピクニックを始めました。");
         }
 
@@ -603,7 +958,24 @@ namespace AutoGameApprication.EggHatching
                     EnsurePicnic("待っている間", cancellationToken);
                 }
 
-                CollectBasket(cancellationToken);
+                // タマゴがあれば受け取り、「まだ 中には 何も 入っていないようだ」が出るまでバスケットを確かめ直す。
+                int receivedNow = 0;
+                for (int look = 0; look < 10; look++)
+                {
+                    (int received, bool empty) = CollectBasket(receivedNow > 0, cancellationToken);
+                    receivedNow += received;
+                    EggsReceived += received;
+                    if (empty || received == 0)
+                    {
+                        break;
+                    }
+
+                    _log($"タマゴを {received} 個受け取りました。空の表示が出るまで、もう一度バスケットを確かめます。");
+                }
+
+                _log(receivedNow > 0
+                    ? $"[{cycle} 回目] タマゴを {receivedNow} 個受け取りました（この実行で {EggsReceived} 個）。"
+                    : $"[{cycle} 回目] バスケットはまだ空でした。");
             }
             while (DateTimeOffset.UtcNow < end);
 
@@ -611,35 +983,100 @@ namespace AutoGameApprication.EggHatching
             EnsurePicnic("受け取った後", cancellationToken);
         }
 
-        private void CollectBasket(CancellationToken cancellationToken)
+        /// <summary>ピクニックの中でバスケットの前まで歩いた後か（同じピクニックの間は、2 回目からは歩かない）。</summary>
+        private bool _atBasket;
+
+        /// <summary>
+        /// バスケットの前で A を押して中を確かめる。空なら「（名前）は バスケットの中を のぞきこんだ！」→
+        /// 「まだ 中には 何も 入っていないようだ」と出る（選択肢は無い）。会話の文字を読み、空なら A で閉じて終わる。
+        /// タマゴが入っていれば「タマゴを 引きとりますか？」と「はい / いいえ」が出るので、A（はい）で受け取る。
+        /// 会話が終わった（文字が消えた）ら A を押すのをやめる（押し続けるとまたバスケットを調べてしまう）。
+        /// </summary>
+        /// <summary>バスケットから受け取ったタマゴの数（この実行の間）。</summary>
+        public int EggsReceived { get; private set; }
+
+
+        private (int Received, bool Empty) CollectBasket(bool afterReceiving, CancellationToken cancellationToken)
         {
-            if (!string.IsNullOrWhiteSpace(S.BasketRoute))
+            if (!string.IsNullOrWhiteSpace(S.BasketRoute) && !_atBasket)
             {
                 MovementRoute route = _settings.Navigation.FindRoute(S.BasketRoute)
                     ?? throw new HatchStepException($"キャラクター移動にルート「{S.BasketRoute}」がありません。");
-                Confirm($"ルート「{route.Name}」でバスケットの前へ歩く", cancellationToken);
+                Confirm($"ルート「{route.Name}」でテーブルを回り込んでバスケットの前へ歩く", cancellationToken);
                 CreateNavigationRunner().PlayRoute(route, cancellationToken);
+                _atBasket = true;
+            }
+            else if (string.IsNullOrWhiteSpace(S.BasketRoute))
+            {
+                _log("バスケットの前へ歩くルートが無いので、今の場所で A を押します（ピクニックを始めた位置からはバスケットがテーブルの反対側にあるので、ルートを記録してください）。");
             }
 
-            _log("バスケットを調べてタマゴを受け取ります。");
+            _log("バスケットを調べます。");
+            bool readable = _ocr is { IsAvailable: true };
+            bool sawDialog = false;
+            bool finished = false;
+            int received = 0;
+            string lastCounted = string.Empty;
             for (int i = 0; i < S.BasketAPresses; i++)
             {
                 Press(SwitchButton.A, 800, $"バスケットを調べる / 会話を送る（{i + 1}/{S.BasketAPresses}）", cancellationToken);
-                if (_ocr is { IsAvailable: true } && i < 3)
+                if (!readable)
                 {
-                    string dialog = ReadDialog(cancellationToken);
-                    if (dialog.Length > 0)
+                    continue;
+                }
+
+                string dialog = ReadDialog(cancellationToken);
+                if (dialog.Length == 0)
+                {
+                    if (sawDialog)
                     {
-                        _log($"  会話: {dialog}");
+                        _log("バスケットの会話が終わりました。");
+                        finished = true;
+                        break;
                     }
+
+                    continue;
+                }
+
+                sawDialog = true;
+                _log($"  会話: {dialog}");
+                string normalized = dialog.Normalize(System.Text.NormalizationForm.FormKC);
+                // 1 個ごとに「入っていた」「引きとりますか？」（はい で受け取る）「引きとりました」と出るので、
+                // 数えるのは「引きとりました」の時だけ（同じ文が続けて読めたときは 1 回だけ）。
+                if (BasketReceivedPattern.IsMatch(normalized))
+                {
+                    if (normalized != lastCounted)
+                    {
+                        var count = System.Text.RegularExpressions.Regex.Match(normalized, @"(\d+)\s*個");
+                        int eggs = count.Success && int.TryParse(count.Groups[1].Value, out int n) && n > 0 ? n : 1;
+                        received += eggs;
+                        lastCounted = normalized;
+                        _log($"  タマゴを受け取りました（このバスケットで {received} 個）。");
+                    }
+
+                    continue;
+                }
+
+                lastCounted = string.Empty;
+                if (dialog.Contains("何も", StringComparison.Ordinal) || dialog.Contains("入っていない", StringComparison.Ordinal))
+                {
+                    _log(afterReceiving || received > 0 ? "バスケットは空になりました。" : "バスケットの中は空でした。");
+                    Press(SwitchButton.A, 800, "会話を閉じる", cancellationToken);
+                    return (received, true);
                 }
             }
 
-            for (int i = 0; i < 3; i++)
+            if (!finished)
             {
-                Press(SwitchButton.B, 500, "会話を閉じる", cancellationToken);
+                FinishDialog(cancellationToken);
             }
+
+            return (received, false);
         }
+
+        /// <summary>タマゴを受け取った後の文（「引きとりました」など）。</summary>
+        private static readonly System.Text.RegularExpressions.Regex BasketReceivedPattern =
+            new(@"(引き?と|引き?取|受け?と|受け?取)(りました|った)");
 
         private void EnsurePicnic(string when, CancellationToken cancellationToken)
         {
@@ -747,7 +1184,7 @@ namespace AutoGameApprication.EggHatching
                         GoToBox(HatcherBoxIndex, cancellationToken);
                     }
 
-                    DepositPartyExcept(new HashSet<int> { inParty }, cancellationToken);
+                    DepositPartyExcept(new HashSet<int> { inParty }, cancellationToken, keepEggs: true);
                     VerifyHatcherInParty(cancellationToken);
                 }
 
@@ -809,7 +1246,7 @@ namespace AutoGameApprication.EggHatching
             }
 
             // 残りの手持ちは、親1を入れかえたのと同じボックスへ預ける（空きが無ければ次のボックスへ）。
-            DepositPartyExcept(new HashSet<int> { slot }, cancellationToken);
+            DepositPartyExcept(new HashSet<int> { slot }, cancellationToken, keepEggs: true);
             VerifyHatcherInParty(cancellationToken);
         }
 
@@ -817,7 +1254,7 @@ namespace AutoGameApprication.EggHatching
         /// 手持ちの keep 以外の位置にいるポケモンを、今のボックスの空いているマスへ預ける。空きが無ければ R で次のボックスへ進む。
         /// 手持ちは抜けたところが上に詰まるので、下の位置から順に預ける。預けた数を返す。
         /// </summary>
-        private int DepositPartyExcept(ISet<int> keep, CancellationToken cancellationToken)
+        private int DepositPartyExcept(ISet<int> keep, CancellationToken cancellationToken, bool keepEggs = false)
         {
             int deposited = 0;
             int boxesTried = 0;
@@ -839,7 +1276,20 @@ namespace AutoGameApprication.EggHatching
                     }
 
                     (string nickname, string species) = ReadNames(frame);
+                    if (string.IsNullOrWhiteSpace(nickname) && string.IsNullOrWhiteSpace(species))
+                    {
+                        // 空のマスがポケモンありと判定されることがある。右上に名前が出なければ空とみなす。
+                        _log($"手持ち{slot + 1}は名前が出ないので、空とみなします。");
+                        continue;
+                    }
+
                     name = PokemonNameMatcher.Display(string.IsNullOrWhiteSpace(species) ? nickname : species);
+                    if (keepEggs && IsName(nickname, species, EggName))
+                    {
+                        // バスケットで受け取ったタマゴは、手持ちに空きがあれば手持ちに入る。孵化に使うので手持ちに残す。
+                        _log($"手持ち{slot + 1}はタマゴなので、手持ちに残します。");
+                        continue;
+                    }
                 }
 
                 BoxPosition empty = EmptyCells(cancellationToken).FirstOrDefault(BoxPosition.None);
@@ -955,8 +1405,8 @@ namespace AutoGameApprication.EggHatching
         }
 
         /// <summary>
-        /// 選んでいるポケモンの特性を読む。右の欄に「とくせい」が出ていない（ジャッジの表示など）ときは、
-        /// X（モード切りかえ）で表示を切りかえてから読む。
+        /// 選んでいるポケモンの特性を読む。右の欄に「とくせい」が出ていない（ジャッジやポケモンの絵の表示）ときは、
+        /// ＋で表示を切りかえてから読む（＋でジャッジ → ポケモンの絵 → ステータス（とくせいが出る）の順に回る。X はモード切りかえなので使わない）。
         /// </summary>
         private string ReadAbility(CancellationToken cancellationToken)
         {
@@ -973,67 +1423,358 @@ namespace AutoGameApprication.EggHatching
 
                 if (attempt < 3)
                 {
-                    Press(SwitchButton.X, S.ButtonWaitMilliseconds, "表示を切りかえる（特性を出す）", cancellationToken);
+                    Press(SwitchButton.Plus, S.ButtonWaitMilliseconds, "右の欄の表示を切りかえる（特性を出す）", cancellationToken);
                 }
             }
 
-            throw new HatchStepException("ボックスの右の欄に特性（とくせい）が出ません。X で通常の表示にしてください。");
+            throw new HatchStepException("ボックスの右の欄に特性（とくせい）が出ません。＋でステータスの表示にしてください。");
         }
 
-        /// <summary>タマゴのボックスからタマゴを探して手持ちへ移す。移した数を返す。</summary>
+        /// <summary>タマゴのボックス（設定のボックス）から何個目のボックスまでタマゴを使い切ったか。次はそこから探す。</summary>
+        private int _eggBoxOffset;
+
+        /// <summary>
+        /// バスケットで受け取ったタマゴが入るボックス（親を手持ちに加えた時に最後に開いていたボックス）。分からなければ -1。
+        /// 手持ちがいっぱいのとき、タマゴは設定のボックスではなく、最後に開いていたボックスの空きから入る。
+        /// </summary>
+        private int _eggLandingBox = -1;
+
+        private int EggStartBox => _eggLandingBox >= 0 && _eggLandingBox < BoxCount ? _eggLandingBox : S.EggBox - 1;
+
+        /// <summary>
+        /// 手持ちのタマゴを入れる位置（設定の位置から下）を確かめ、空いているところと、孵ったポケモンがいるところに、
+        /// ボックスのタマゴを入れる。孵ったポケモンとは入れかえになる（孵ったポケモンはタマゴがいたマスへ入る）。
+        /// タマゴは設定のボックスから探し、無くなったら R で次のボックスへ進む。手持ちのタマゴの数を返す（0 ならタマゴが無い）。
+        /// </summary>
         private int MoveEggsToParty(CancellationToken cancellationToken)
         {
             RequireOcr("タマゴを名前で確かめる");
             OpenBox(cancellationToken);
-            int box = S.EggBox - 1;
-            GoToBox(box, cancellationToken);
 
-            int wanted = Math.Min(S.EggsPerBatch, BoxScreenVision.PartyCount - (S.EggFirstPartySlot - 1));
-            var eggs = new List<BoxPosition>();
-            foreach (BoxPosition cell in OccupiedCells(cancellationToken))
+            int first = S.EggFirstPartySlot - 1;
+            int eggsInParty = 0;
+            var targets = new List<int>();
+            for (int slot = first; slot < BoxScreenVision.PartyCount; slot++)
             {
-                (string nickname, string species) = ReadSelectedName(cell, cancellationToken);
+                BoxPosition position = BoxPosition.PartySlot(slot);
+                MoveCursor(position, cancellationToken);
+                using Mat frame = CaptureBase(cancellationToken);
+                if (!BoxScreenVision.IsOccupied(frame, position))
+                {
+                    targets.Add(slot);
+                    continue;
+                }
+
+                (string nickname, string species) = ReadNames(frame);
+                if (string.IsNullOrWhiteSpace(nickname) && string.IsNullOrWhiteSpace(species))
+                {
+                    // 空のマスがポケモンありと判定されることがある。名前が出なければ空とみなす。
+                    targets.Add(slot);
+                    continue;
+                }
+
                 if (IsName(nickname, species, EggName))
                 {
-                    eggs.Add(cell);
-                    if (eggs.Count >= wanted)
+                    eggsInParty++;
+                }
+                else
+                {
+                    _log($"手持ち{slot + 1}の「{PokemonNameMatcher.Display(nickname)}」をボックスのタマゴと入れかえます。");
+                    targets.Add(slot);
+                }
+            }
+
+            int wanted = Math.Min(S.EggsPerBatch - eggsInParty, targets.Count);
+            _log($"手持ちのタマゴは {eggsInParty} 個です。" + (wanted > 0 ? $"ボックスからあと {wanted} 個入れます。" : ""));
+            int moved = 0;
+            if (wanted > 0)
+            {
+                for (int offset = _eggBoxOffset; offset < BoxCount && moved < wanted; offset++)
+                {
+                    int box = (EggStartBox + offset) % BoxCount;
+                    if (offset == _eggBoxOffset)
                     {
-                        break;
+                        GoToBox(box, cancellationToken);
+                    }
+                    else
+                    {
+                        Press(SwitchButton.R, 700, "次のボックスへ", cancellationToken);
+                    }
+
+                    int movedHere = 0;
+                    foreach (BoxPosition cell in OccupiedCells(cancellationToken))
+                    {
+                        if (moved >= wanted)
+                        {
+                            break;
+                        }
+
+                        (string nickname, string species) = ReadSelectedName(cell, cancellationToken);
+                        if (!IsName(nickname, species, EggName))
+                        {
+                            continue;
+                        }
+
+                        int slot = targets[moved];
+                        _log($"{BoxName(box)}のタマゴ（{cell}）を手持ち{slot + 1}へ移します。");
+                        MovePokemon(cell, BoxPosition.PartySlot(slot), cancellationToken);
+                        moved++;
+                        movedHere++;
+                    }
+
+                    if (moved < wanted)
+                    {
+                        _log($"{BoxName(box)}のタマゴは{(movedHere > 0 ? "使い切りました" : "ありません")}。");
+                        _eggBoxOffset = offset + 1;
+                    }
+                    else
+                    {
+                        _eggBoxOffset = offset;
                     }
                 }
             }
 
-            _log($"{BoxName(box)}でタマゴを {eggs.Count} 個見つけました。");
-            for (int i = 0; i < eggs.Count; i++)
-            {
-                int slot = S.EggFirstPartySlot - 1 + i;
-                _log($"タマゴ（{eggs[i]}）を手持ち{slot + 1}へ移します。");
-                MovePokemon(eggs[i], BoxPosition.PartySlot(slot), cancellationToken);
-            }
-
-            EggsInParty = eggs.Count;
-            if (eggs.Count > 0)
+            EggsInParty = eggsInParty + moved;
+            if (EggsInParty > 0)
             {
                 CloseToField(cancellationToken);
             }
 
-            return eggs.Count;
+            return EggsInParty;
         }
 
         // ------------------------------------------------------------------
         // 7. 孵化（走り回る）
         // ------------------------------------------------------------------
 
+        /// <summary>ピクニックの後に、走り回る場所へ歩いた後か（タマゴの補充はボックスの中だけなので、続けて同じ場所で走る）。</summary>
+        private bool _atHatchSpot;
+
+        /// <summary>
+        /// ピクニックの場所から走り回る場所へ移動する。歩くルートがあれば歩き、町に着けなかったと分かった時だけそらをとぶで町へ飛ぶ。
+        /// 歩くルートが無い（または必ず飛ぶ設定の）ときは、そらをとぶで町へ飛んでから HatchRoute を歩く。
+        /// </summary>
+        private void GoToHatchSpot(CancellationToken cancellationToken)
+        {
+            if (!S.AlwaysFlyBeforeHatch && !string.IsNullOrWhiteSpace(S.WalkToHatchRoute))
+            {
+                _atTownStart = false;
+                MovementRoute walk = _settings.Navigation.FindRoute(S.WalkToHatchRoute)
+                    ?? throw new HatchStepException($"キャラクター移動にルート「{S.WalkToHatchRoute}」がありません。");
+                Confirm($"ルート「{walk.Name}」でピクニックの場所から走り回る場所へ歩く", cancellationToken);
+                _log($"ルート「{walk.Name}」で走り回る場所へ歩きます。");
+                bool walked;
+                try
+                {
+                    CreateNavigationRunner().PlayRoute(walk, cancellationToken);
+                    walked = true;
+                }
+                catch (NavigationException exception)
+                {
+                    // ルートの最後に大通りの画面のチェックポイント（WaitImage）を入れておくと、着けなかった時にここへ来る。
+                    _log($"歩くルートの途中で画面が合いませんでした（{exception.Message}）。");
+                    _controller.ReleaseAutomaticInputs();
+                    walked = false;
+                }
+
+                if (walked && ArrivedAfterWalk(cancellationToken))
+                {
+                    return;
+                }
+
+                _log("町に着けなかったので、そらをとぶで町へ移動してから歩きます。");
+            }
+            else
+            {
+                // ピクニックを終わった時の向きでルートの行き先が変わるので、そらをとぶで町（ポケモンセンターの前）へ飛んでから歩く。
+                _log("走り回る前に、そらをとぶで町へ移動します。");
+            }
+
+            FlyToTownStart(CreateNavigationRunner(), cancellationToken);
+            if (!string.IsNullOrWhiteSpace(S.HatchRoute))
+            {
+                _atTownStart = false;
+                MovementRoute route = _settings.Navigation.FindRoute(S.HatchRoute)
+                    ?? throw new HatchStepException($"キャラクター移動にルート「{S.HatchRoute}」がありません。");
+                Confirm($"ルート「{route.Name}」で走り回る場所（ベイクタウンの中など）へ歩く", cancellationToken);
+                CreateNavigationRunner().PlayRoute(route, cancellationToken);
+            }
+        }
+
+        private bool ArrivedAfterWalk(CancellationToken cancellationToken) => S.ArrivalCheck switch
+        {
+            HatchArrivalCheck.Picnic => ArrivedByPicnicRefusal(cancellationToken),
+            HatchArrivalCheck.Map => ArrivedAtTown(cancellationToken),
+            HatchArrivalCheck.MapColor => ArrivedByTownColor(cancellationToken),
+            _ => true
+        };
+
+        /// <summary>
+        /// メニューからピクニックを選んで、町の中かを確かめる。町の中なら「この場所で ピクニックは やめておこう……」と出て始まらない（A で閉じる）。
+        /// ピクニックが始まったら町の外なので、ピクニックを終わって false を返す。どちらとも分からなければ着いたとみなす。
+        /// </summary>
+        private bool ArrivedByPicnicRefusal(CancellationToken cancellationToken)
+        {
+            if (_analyzer is null)
+            {
+                _log("画面判定が使えないので、着いたかは確かめずに走ります。");
+                return true;
+            }
+
+            Confirm("ピクニックを選んで、町の中か確かめる", cancellationToken);
+            if (EscapeIfInBattle(cancellationToken))
+            {
+                // 戦闘になったのはルートが草むらへ外れたから。その場にいるとまた戦闘になるので、すぐにそらをとぶ（マップを開く）。
+                _log("歩いた後に戦闘になっていたので、町には着いていないとみなし、逃げてすぐにそらをとぶで町へ移動します。");
+                return false;
+            }
+
+            OpenMainMenu(cancellationToken);
+            SelectCursorItem(GameScreen.MainMenu, S.MenuPicnicIndex, "メニュー", cancellationToken);
+            Press(SwitchButton.A, S.ButtonWaitMilliseconds, "ピクニックを選ぶ（町の中か確かめる）", cancellationToken);
+            var clock = Stopwatch.StartNew();
+            var timeout = TimeSpan.FromSeconds(Math.Max(3, S.PicnicStartTimeoutSeconds));
+            while (clock.Elapsed < timeout)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (Analyze(cancellationToken).Screen == GameScreen.Picnic)
+                {
+                    _log("ピクニックが始まったので、町の外にいます。ピクニックを終わってから、そらをとぶで町へ移動します。");
+                    QuitPicnicIfOpen(cancellationToken);
+                    _atBasket = false;
+                    return false;
+                }
+
+                string text = _ocr is null ? string.Empty : ReadDialog(cancellationToken);
+                if (text.Contains("やめておこう", StringComparison.Ordinal) ||
+                    (text.Contains("ピクニック", StringComparison.Ordinal) && text.Contains("この場所", StringComparison.Ordinal)))
+                {
+                    _log("「この場所で ピクニックは やめておこう」と出たので、町の中に着いています。");
+                    FinishDialog(cancellationToken);
+                    CloseToField(cancellationToken);
+                    return true;
+                }
+
+                Sleep(300, cancellationToken);
+            }
+
+            _log("ピクニックも始まらず、「やめておこう」も読めなかったので、着いたとみなして走ります。");
+            CloseToField(cancellationToken);
+            return true;
+        }
+
+        /// <summary>
+        /// マップを開いた直後（主人公の印が真ん中に来る）、印のまわりに町の色（建物の薄い赤）がどれだけあるかで町の中か確かめる。
+        /// </summary>
+        private bool ArrivedByTownColor(CancellationToken cancellationToken)
+        {
+            Confirm("マップを開いて、まわりが町の色か確かめる", cancellationToken);
+            if (EscapeIfInBattle(cancellationToken))
+            {
+                _log("歩いた後に戦闘になっていたので、町には着いていないとみなし、逃げてすぐにそらをとぶで町へ移動します。");
+                return false;
+            }
+
+            CreateNavigationRunner().OpenMapView(cancellationToken);
+            Sleep(500, cancellationToken);
+            double score;
+            using (Mat frame = CaptureBase(cancellationToken))
+            {
+                score = TownColorScore(frame);
+            }
+
+            Press(SwitchButton.B, 800, "マップを閉じる", cancellationToken);
+            bool arrived = score >= S.TownColorThreshold;
+            _log($"マップの主人公のまわりの町の色 {score:F3}（しきい値 {S.TownColorThreshold:F3}）→ {(arrived ? "町の中です" : "町の外です")}。");
+            return arrived;
+        }
+
+        /// <summary>1280x720 の画面の真ん中（主人公の印）のまわり、半径 22〜40px の輪の中の町の色の割合。</summary>
+        public static double TownColorScore(Mat baseBgr)
+        {
+            const int cx = 640, cy = 360, inner = 22, outer = 40;
+            var area = new Rect(cx - outer, cy - outer, outer * 2, outer * 2);
+            using var region = new Mat(baseBgr, area);
+            using var hsv = new Mat();
+            Cv2.CvtColor(region, hsv, ColorConversionCodes.BGR2HSV);
+            int total = 0, town = 0;
+            for (int y = 0; y < hsv.Rows; y++)
+            {
+                for (int x = 0; x < hsv.Cols; x++)
+                {
+                    double d = Math.Sqrt(Math.Pow(x - outer, 2) + Math.Pow(y - outer, 2));
+                    if (d < inner || d >= outer)
+                    {
+                        continue;
+                    }
+
+                    total++;
+                    Vec3b p = hsv.At<Vec3b>(y, x);
+                    if ((p.Item0 <= 10 || p.Item0 >= 175) && p.Item1 is >= 80 and <= 150 && p.Item2 is >= 165 and <= 225)
+                    {
+                        town++;
+                    }
+                }
+            }
+
+            return total == 0 ? 0 : town / (double)total;
+        }
+
+        /// <summary>マップを開いて現在地を調べ、町から HatchArrivalRadius 以内なら着いたとみなす。分からなければ着いたとみなす。</summary>
+        private bool ArrivedAtTown(CancellationToken cancellationToken)
+        {
+            string town = S.TownName.Trim();
+            Point2d? townPosition = town.Length == 0 ? null : NavigationRunner.TownPosition(town);
+            if (townPosition is not Point2d target)
+            {
+                _log($"「{town}」の位置が地図画像に無いので、着いたかは確かめずに走ります。");
+                return true;
+            }
+
+            Confirm("マップを開いて町に着いたか確かめる", cancellationToken);
+            if (EscapeIfInBattle(cancellationToken))
+            {
+                _log("歩いた後に戦闘になっていたので、町には着いていないとみなします。");
+                return false;
+            }
+
+            var here = CreateNavigationRunner().LocatePlayer(cancellationToken);
+            Press(SwitchButton.B, 800, "マップを閉じる", cancellationToken);
+            if (here is null)
+            {
+                _log("現在地が分からなかったので、着いたとみなして走ります。");
+                return true;
+            }
+
+            double distance = Math.Sqrt(Math.Pow(target.X - here.Value.Position.X, 2) + Math.Pow(target.Y - here.Value.Position.Y, 2));
+            bool arrived = distance <= S.HatchArrivalRadius;
+            _log($"歩いた後の現在地は地図画像の ({here.Value.Position.X:F0}, {here.Value.Position.Y:F0})・{here.Value.Area ?? "エリア不明"}、「{town}」まで {distance:F0}px（{S.HatchArrivalRadius:F0}px 以内なら着いた）→ {(arrived ? "着きました" : "着いていません")}。");
+            return arrived;
+        }
+
         private void Hatch(CancellationToken cancellationToken)
         {
             RequireOcr("「うまれた」の会話を読んで孵化を数える");
-            if (_analyzer is not null && Analyze(cancellationToken).Screen == GameScreen.Picnic)
-            {
-                Press(S.PicnicQuitButton, 3000, "ピクニックを終わる", cancellationToken);
-            }
+            QuitPicnicIfOpen(cancellationToken);
 
             CloseToField(cancellationToken);
-            int expected = EggsInParty > 0 ? EggsInParty : S.EggsPerBatch;
+            if (!_atHatchSpot)
+            {
+                GoToHatchSpot(cancellationToken);
+            }
+
+            _atHatchSpot = true;
+            if (EggsInParty < 0)
+            {
+                // この工程だけ実行したときなど、手持ちのタマゴの数が分からなければボックスを開いて数える。
+                EggsInParty = CountEggsInParty(cancellationToken);
+                if (EggsInParty == 0)
+                {
+                    throw new HatchStepException("手持ちにタマゴがありません。");
+                }
+            }
+
+            int expected = EggsInParty;
             var timeout = TimeSpan.FromMinutes(Math.Max(0.1, S.HatchTimeoutMinutes));
             Confirm($"ぐるぐる走ってタマゴ {expected} 個の孵化を待つ（最大 {timeout.TotalMinutes:0.#} 分）", cancellationToken);
             _log($"タマゴ {expected} 個が孵るまで走り回ります（最大 {timeout.TotalMinutes:0.#} 分）。");
@@ -1041,7 +1782,6 @@ namespace AutoGameApprication.EggHatching
             int hatched = 0;
             var clock = Stopwatch.StartNew();
             var dialogClock = Stopwatch.StartNew();
-            double angle = 0;
             try
             {
                 while (hatched < expected)
@@ -1052,10 +1792,9 @@ namespace AutoGameApprication.EggHatching
                         throw new HatchStepException($"{timeout.TotalMinutes:0.#} 分走っても {expected} 個中 {hatched} 個しか孵りませんでした。");
                     }
 
-                    byte x = (byte)Math.Clamp(128 + Math.Round(127 * Math.Cos(angle)), 0, 255);
-                    byte y = (byte)Math.Clamp(128 + Math.Round(127 * Math.Sin(angle)), 0, 255);
-                    _controller.SendAutomaticReport(0, leftX: x, leftY: y);
-                    angle += Math.PI / 8;
+                    // 左スティックを前、右スティック（視点）を右に倒し続けると、ほぼ同じ場所で回る
+                    // （左スティックだけを回すと視点が追いかけて少しずつずれ、町の外へ出てしまう）。
+                    _controller.SendAutomaticReport(0, leftX: 0x80, leftY: 0x00, rightX: 0xFF, rightY: 0x80);
                     Sleep(S.CircleStepMilliseconds, cancellationToken);
 
                     if (dialogClock.ElapsedMilliseconds < S.DialogCheckMilliseconds)
@@ -1064,6 +1803,13 @@ namespace AutoGameApprication.EggHatching
                     }
 
                     dialogClock.Restart();
+                    if (IsInBattle(cancellationToken))
+                    {
+                        _controller.ReleaseAutomaticInputs();
+                        EscapeBattle(cancellationToken);
+                        continue;
+                    }
+
                     string text = ReadDialog(cancellationToken);
                     if (text.Contains("うまれた", StringComparison.Ordinal) || text.Contains("生まれた", StringComparison.Ordinal))
                     {
@@ -1086,9 +1832,122 @@ namespace AutoGameApprication.EggHatching
             }
 
             _log($"タマゴ {hatched} 個が孵りました。");
+            _lastHatchedCount = hatched;
         }
 
+        /// <summary>ボックスを開いて、手持ちのタマゴを数える（閉じてフィールドへ戻る）。</summary>
+        private int CountEggsInParty(CancellationToken cancellationToken)
+        {
+            RequireOcr("手持ちのタマゴを名前で数える");
+            OpenBox(cancellationToken);
+            int eggs = 0;
+            for (int slot = 0; slot < BoxScreenVision.PartyCount; slot++)
+            {
+                BoxPosition position = BoxPosition.PartySlot(slot);
+                MoveCursor(position, cancellationToken);
+                using Mat frame = CaptureBase(cancellationToken);
+                if (!BoxScreenVision.IsOccupied(frame, position))
+                {
+                    continue;
+                }
+
+                (string nickname, string species) = ReadNames(frame);
+                if (IsName(nickname, species, EggName))
+                {
+                    eggs++;
+                }
+            }
+
+            _log($"手持ちのタマゴは {eggs} 個です。");
+            CloseToField(cancellationToken);
+            return eggs;
+        }
+
+        /// <summary>戦闘のコマンドの「にげる」の欄（1280x720）。</summary>
+        private static readonly Rect RunCommandArea = new(1030, 640, 160, 50);
+
+        /// <summary>野生のポケモンとの戦闘中か（右下のコマンドに「にげる」が出ているか）。</summary>
+        /// <summary>戦闘中なら逃げて true を返す。文字認識が使えなければ何もしない。</summary>
+        private bool EscapeIfInBattle(CancellationToken cancellationToken)
+        {
+            if (_ocr is null || !IsInBattle(cancellationToken))
+            {
+                return false;
+            }
+
+            EscapeBattle(cancellationToken);
+            return true;
+        }
+
+        private bool IsInBattle(CancellationToken cancellationToken)
+        {
+            using Mat frame = CaptureBase(cancellationToken);
+            return ReadText(frame, RunCommandArea).Contains("げる", StringComparison.Ordinal);
+        }
+
+        /// <summary>↓で「にげる」（行が黄色になる）に合わせて A で逃げる。逃げられなければ何度かやり直す。</summary>
+        private void EscapeBattle(CancellationToken cancellationToken)
+        {
+            BattlesEscaped++;
+            _log($"野生のポケモンとの戦闘になったので、にげます（この実行で {BattlesEscaped} 回目）。");
+            for (int attempt = 0; attempt < 5; attempt++)
+            {
+                for (int move = 0; move < 4; move++)
+                {
+                    using Mat frame = CaptureBase(cancellationToken);
+                    using var area = new Mat(frame, RunCommandArea);
+                    using var hsv = new Mat();
+                    using var yellow = new Mat();
+                    Cv2.CvtColor(area, hsv, ColorConversionCodes.BGR2HSV);
+                    Cv2.InRange(hsv, new Scalar(18, 120, 150), new Scalar(38, 255, 255), yellow);
+                    if (Cv2.CountNonZero(yellow) >= RunCommandArea.Width * RunCommandArea.Height * 0.3)
+                    {
+                        break;
+                    }
+
+                    Press(SwitchButton.DpadDown, 500, "「にげる」に合わせる", cancellationToken, confirm: false);
+                }
+
+                Press(SwitchButton.A, 7000, "にげる", cancellationToken, confirm: false);
+                FinishDialog(cancellationToken);
+                if (!IsInBattle(cancellationToken))
+                {
+                    _log("にげました。走るのを続けます。");
+                    return;
+                }
+            }
+
+            throw new HatchStepException("戦闘からにげられませんでした。");
+        }
+
+        /// <summary>この実行で戦闘からにげた回数。</summary>
+        public int BattlesEscaped { get; private set; }
+
         /// <summary>「うまれた」の会話が消えるまで A で送る。</summary>
+        /// <summary>
+        /// 会話の欄に文字が残っていれば、消えるまで A で送る（最大 8 回）。フィールドの B は「しゃがむ」なので、会話を閉じるのに B は使わない。
+        /// </summary>
+        private void FinishDialog(CancellationToken cancellationToken)
+        {
+            if (_ocr is not { IsAvailable: true })
+            {
+                return;
+            }
+
+            for (int i = 0; i < 8; i++)
+            {
+                string text = ReadDialog(cancellationToken);
+                if (text.Length == 0)
+                {
+                    return;
+                }
+
+                Press(SwitchButton.A, 800, $"残りの会話を送る（{PokemonNameMatcher.Display(text)}）", cancellationToken);
+            }
+
+            _log("会話の欄の文字が消えません。そのまま進みます。");
+        }
+
         private void AdvanceDialog(CancellationToken cancellationToken)
         {
             for (int i = 0; i < 6; i++)
@@ -1115,17 +1974,10 @@ namespace AutoGameApprication.EggHatching
         private void CheckShiny(CancellationToken cancellationToken)
         {
             OpenBox(cancellationToken);
-            int count = EggsInParty > 0 ? EggsInParty : S.EggsPerBatch;
             Rect shinyArea = new(S.ShinyMarkX, S.ShinyMarkY, S.ShinyMarkWidth, S.ShinyMarkHeight);
             var hatched = new List<int>();
-            for (int i = 0; i < count; i++)
+            for (int slot = S.EggFirstPartySlot - 1; slot < BoxScreenVision.PartyCount; slot++)
             {
-                int slot = S.EggFirstPartySlot - 1 + i;
-                if (slot >= BoxScreenVision.PartyCount)
-                {
-                    break;
-                }
-
                 BoxPosition position = BoxPosition.PartySlot(slot);
                 MoveCursor(position, cancellationToken);
                 Sleep(S.CursorWaitMilliseconds, cancellationToken);
@@ -1137,6 +1989,12 @@ namespace AutoGameApprication.EggHatching
                 }
 
                 (string nickname, string species) = ReadNames(frame);
+                if (string.IsNullOrWhiteSpace(nickname) && string.IsNullOrWhiteSpace(species))
+                {
+                    _log($"手持ち{slot + 1}は名前が出ないので、空とみなします。");
+                    continue;
+                }
+
                 if (IsName(nickname, species, EggName))
                 {
                     _log($"手持ち{slot + 1}はまだタマゴです。");
@@ -1154,8 +2012,11 @@ namespace AutoGameApprication.EggHatching
                 hatched.Add(slot);
             }
 
-            HatchedTotal += hatched.Count;
-            _log($"色違いはいませんでした（今回 {hatched.Count} 匹、この実行で {HatchedTotal} 匹）。");
+            // 最後の回のようにタマゴが 5 個より少ないときは、前の回に孵ったポケモンが手持ちに残っているので、孵った数だけ数える。
+            int newlyHatched = _lastHatchedCount >= 0 ? Math.Min(_lastHatchedCount, hatched.Count) : hatched.Count;
+            _lastHatchedCount = -1;
+            HatchedTotal += newlyHatched;
+            _log($"色違いはいませんでした（確かめたのは {hatched.Count} 匹、今回孵ったのは {newlyHatched} 匹、この実行で {HatchedTotal} 匹）。");
             EggsInParty = -1;
             if (!S.MoveHatchedToBox || hatched.Count == 0)
             {
@@ -1171,6 +2032,8 @@ namespace AutoGameApprication.EggHatching
 
             GoToBox(box, cancellationToken);
             List<BoxPosition> empty = EmptyCells(cancellationToken).ToList();
+            // 手持ちは抜けると上に詰まるので、下の位置から移す。
+            hatched.Reverse();
             for (int i = 0; i < hatched.Count; i++)
             {
                 if (i >= empty.Count)
@@ -1196,6 +2059,8 @@ namespace AutoGameApprication.EggHatching
                     return;
                 }
 
+                // 草むらで野生のポケモンとの戦闘になっていると X ではメニューが開かないので、先に逃げる。
+                EscapeIfInBattle(cancellationToken);
                 Press(SwitchButton.X, S.ButtonWaitMilliseconds, "メニューを開く", cancellationToken);
                 if (TryWaitScreen(screen => screen == GameScreen.MainMenu, TimeSpan.FromSeconds(3), cancellationToken))
                 {
@@ -1225,6 +2090,14 @@ namespace AutoGameApprication.EggHatching
 
                 if (result.CursorIndex < 0)
                 {
+                    if (screen == GameScreen.MainMenu && unknown == 0)
+                    {
+                        // メニューのカーソルは前に選んだ場所を覚えているので、決まった回数ではなく画面のカーソルの位置を見て動かす。
+                        // カーソルが左の手持ちの列にあると右の列（バッグ・ボックス・ピクニック…）のカーソルとして判定できないので、
+                        // 右を 1 回押して右の列へ移す（初めて開いたときは X → 右 → 下 → 下 → A でピクニック）。
+                        Press(SwitchButton.DpadRight, S.CursorWaitMilliseconds, $"{what}のカーソルを右の列へ", cancellationToken);
+                    }
+
                     if (++unknown > 5)
                     {
                         throw new HatchStepException($"{what}のカーソルの位置が分かりません。");
@@ -1250,6 +2123,55 @@ namespace AutoGameApprication.EggHatching
         private string BoxName(int index) =>
             index >= 0 && index < Egg.BoxNames.Count ? Egg.BoxNames[index] : $"ボックス{index + 1}";
 
+        /// <summary>
+        /// ピクニック画面ならピクニックを終わる。Y の後に「やめますか」の確認が出るので A で終わる
+        /// （実機で毎回通った操作: Y 100ms → 2 秒待つ → A 100ms → 7 秒待つ）。
+        /// ピクニック中は X でメニューが開かない（ポケモンのそばでは「あらう」になる）ので、ボックスを開く前にも呼ぶ。
+        /// </summary>
+        private void QuitPicnicIfOpen(CancellationToken cancellationToken)
+        {
+            if (_analyzer is null || Analyze(cancellationToken).Screen != GameScreen.Picnic)
+            {
+                return;
+            }
+
+            // ピクニックが始まった直後などは、ボタンが効かずに確認が出ないことがあるので、確認が出るまで押し直す（10 秒くらいまで）。
+            var clock = Stopwatch.StartNew();
+            int attempt = 0;
+            while (true)
+            {
+                attempt++;
+                Press(S.PicnicQuitButton, S.PicnicQuitConfirmWaitMilliseconds, attempt == 1 ? "ピクニックを終わる" : $"ピクニックを終わる（{attempt} 回目）", cancellationToken);
+                if (_ocr is null)
+                {
+                    break;
+                }
+
+                string text = ReadDialog(cancellationToken);
+                if (text.Contains("やめよう", StringComparison.Ordinal) || text.Contains("やめますか", StringComparison.Ordinal) ||
+                    text.Contains("はい", StringComparison.Ordinal))
+                {
+                    break;
+                }
+
+                if (clock.ElapsedMilliseconds > 10000)
+                {
+                    throw new HatchStepException("ピクニックを終わるボタンを押しても「やめようか？」が出ません。ピクニックを終わるボタンの設定を確認してください。");
+                }
+
+                _log($"「ピクニックを やめようか？」が出ないので、少し待ってもう一度押します（読めた文字: {(text.Length == 0 ? "なし" : text)}）。");
+                Sleep(1000, cancellationToken);
+            }
+
+            Press(SwitchButton.A, S.PicnicQuitDoneWaitMilliseconds, "「やめようか？」に はい", cancellationToken);
+            if (Analyze(cancellationToken).Screen == GameScreen.Picnic)
+            {
+                throw new HatchStepException("ピクニックを終われませんでした。ピクニックを終わるボタンと待ち時間の設定を確認してください。");
+            }
+
+            _log("ピクニックを終わりました。");
+        }
+
         private void OpenBox(CancellationToken cancellationToken)
         {
             RequireAnalyzer("メニュー・ボックス画面");
@@ -1257,6 +2179,8 @@ namespace AutoGameApprication.EggHatching
             {
                 return;
             }
+
+            QuitPicnicIfOpen(cancellationToken);
 
             OpenMainMenu(cancellationToken);
             SelectCursorItem(GameScreen.MainMenu, S.MenuBoxIndex, "メニュー", cancellationToken);
@@ -1298,6 +2222,7 @@ namespace AutoGameApprication.EggHatching
             int presses = 0;
             // 一度決めた向き（R か L）は変えない。読み違いで今のボックスの番号が揺れても、行ったり来たりしないように。
             SwitchButton? direction = null;
+            int expected = -1;
             for (int attempt = 0; attempt < BoxCount * 4 + 12 && presses <= BoxCount + 2; attempt++)
             {
                 using Mat frame = CaptureBase(cancellationToken);
@@ -1310,6 +2235,8 @@ namespace AutoGameApprication.EggHatching
                 }
 
                 (string text, int current) = ReadBoxName(frame);
+                // 同じ名前と読めるボックスが並んでいても進めるよう、押した回数から数えた位置と名前が合えば、その位置とみなす。
+                current = Disambiguate(current, expected);
                 if (current == target)
                 {
                     return;
@@ -1343,10 +2270,25 @@ namespace AutoGameApprication.EggHatching
 
                 SwitchButton button = direction.Value;
                 presses++;
+                expected = current < 0 ? -1 : ((current + (button == SwitchButton.R ? 1 : -1)) % BoxCount + BoxCount) % BoxCount;
                 Press(button, 700, $"ボックスを切りかえる（今: {PokemonNameMatcher.Display(text)} → {BoxName(target)}）", cancellationToken);
             }
 
             throw new HatchStepException($"{BoxName(target)}に切りかえられませんでした。");
+        }
+
+        /// <summary>
+        /// 読んだボックスの位置 read が、L/R を押した回数から数えた位置 expected と違っても、
+        /// 2 つのボックス名が同じ名前と読める（ちゃんぴおんず と チャンピオンズ など）なら expected とみなす。
+        /// </summary>
+        private int Disambiguate(int read, int expected)
+        {
+            if (read < 0 || expected < 0 || read == expected || expected >= BoxCount)
+            {
+                return read;
+            }
+
+            return PokemonNameMatcher.SameBoxName(BoxName(read), BoxName(expected)) ? expected : read;
         }
 
         /// <summary>
@@ -1420,8 +2362,44 @@ namespace AutoGameApprication.EggHatching
         private (string Nickname, string Species) ReadNames(Mat baseBgr) =>
             (ReadText(baseBgr, BoxScreenVision.NicknameArea), ReadText(baseBgr, BoxScreenVision.SpeciesArea));
 
+        /// <summary>
+        /// 右上の名前（ニックネーム・2 行目）が name（日本語のポケモン名やニックネーム）と一致するか。
+        /// 外国のポケモンはその国の言葉の名前で出る（例: タマゲタケ → Foongus）ので、図鑑の英語名とも比べる。
+        /// </summary>
         private static bool IsName(string nickname, string species, string name) =>
-            PokemonNameMatcher.Matches(nickname, name) || PokemonNameMatcher.Matches(species, name);
+            PokemonNameMatcher.Matches(nickname, name) || PokemonNameMatcher.Matches(species, name) ||
+            (EnglishNameOf(name) is { Length: > 0 } english &&
+             (PokemonNameMatcher.MatchesLatin(nickname, english) || PokemonNameMatcher.MatchesLatin(species, english)));
+
+        private static readonly Dictionary<string, string> EnglishNames = new(StringComparer.Ordinal);
+
+        /// <summary>日本語のポケモン名から図鑑の英語名を引く（見つからなければ空）。</summary>
+        private static string EnglishNameOf(string name)
+        {
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                return string.Empty;
+            }
+
+            lock (EnglishNames)
+            {
+                if (!EnglishNames.TryGetValue(name, out string? english))
+                {
+                    try
+                    {
+                        english = PokemonData.PokemonDatabase.All.FirstOrDefault(entry => entry.Name == name.Trim())?.NameEn ?? string.Empty;
+                    }
+                    catch (Exception)
+                    {
+                        english = string.Empty;
+                    }
+
+                    EnglishNames[name] = english;
+                }
+
+                return english;
+            }
+        }
 
         /// <summary>
         /// 黄色いマスの位置を見ながら十字キーで target へ動かす。
@@ -1869,7 +2847,7 @@ namespace AutoGameApprication.EggHatching
                 string abilityLabel = Read(BoxScreenVision.AbilityLabelArea);
                 lines.Add(PokemonNameMatcher.Matches(abilityLabel, "とくせい")
                     ? $"特性：{PokemonNameMatcher.Display(Read(BoxScreenVision.AbilityArea))}（孵化用は「{egg.Steps.HatcherAbility}」）"
-                    : "特性：右の欄に出ていません（ジャッジの表示なら X で切りかえ）");
+                    : "特性：右の欄に出ていません（ジャッジやポケモンの絵の表示なら＋でステータスへ切りかえ）");
                 lines.Add($"レストランの料理名：{PokemonNameMatcher.Display(Read(DishTitleArea))}　食事パワー：{PokemonNameMatcher.Display(Read(DishPowerArea))}");
                 lines.Add($"食事の画面の食事パワー：{PokemonNameMatcher.Display(Read(MealPowerArea))}");
             }

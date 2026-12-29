@@ -95,6 +95,16 @@ namespace AutoGameApprication
 
             switch (step)
             {
+                case GameState.FlyToTown:
+                    AddText("そらをとぶで向かう町", () => s.TownName, v => s.TownName = v.Trim(),
+                        "キャラクター移動に同じ名前の目的地があればその登録で、無ければ地図画像の町の名前で向かいます。空欄ならこの工程は何もしません");
+                    AddBool("もう町か近くのエリアにいれば移動しない", () => s.SkipFlyIfNearTown, v => s.SkipFlyIfNearTown = v);
+                    AddText("ほかに近くとみなすエリア（、区切り）", () => s.NearTownAreas, v => s.NearTownAreas = v.Trim(),
+                        "町のあるエリア（ベイクタウンなら南6番エリア）は書かなくても近くとみなします。例: 南4番エリア");
+                    AddInt("町からこの距離以内なら近くとみなす（地図画像の px）", () => s.NearTownRadius, v => s.NearTownRadius = v, 0, 500,
+                        "エリアの境目の近くでエリアの判定が外れても、町の近くなら移動しません。ログに町までの距離が出ます");
+                    break;
+
                 case GameState.GatherParents:
                     AddHeader("親（孵化メニューと同じ設定）");
                     AddParent("親1", Egg.Parent1, () => s.Parent1IconPng, png => s.Parent1IconPng = png);
@@ -104,12 +114,15 @@ namespace AutoGameApprication
                         "そこにいたポケモンは、親1がいたボックスのマスへ入れかわります。親1・親2の位置以外の手持ちは、最後に全部ボックスへ預けます");
                     AddInt("親2を入れる手持ち（1〜6）", () => s.Parent2PartySlot, v => s.Parent2PartySlot = v, 1, 6);
                     AddBool("指定のボックスに居なければ全部のボックスを探す", () => s.SearchAllBoxes, v => s.SearchAllBoxes = v);
+                    AddBool("国際孵化になる組み合わせ（言語の違う親）を選ぶ", () => s.PreferInternational, v => s.PreferInternational = v);
                     AddBoxCommon();
                     break;
 
                 case GameState.GetEggPower:
-                    AddChoice("レストランへの移動（目的地）", DestinationChoices(), () => s.RestaurantDestination, v => s.RestaurantDestination = v,
-                        "キャラクター移動に登録した目的地へ「そらをとぶ」→「着いた後のルート」で店員の前まで行きます。「（移動しない）」なら今の場所で話しかけます");
+                    AddChoice("レストランの店員の前まで歩くルート", RouteChoices(), () => s.RestaurantRoute, v => s.RestaurantRoute = v,
+                        "キャラクター移動で記録したルート。ポケモンセンターの前から店のドアに入るところまでで足ります（入ると店員の会話が始まります）。そらをとぶで着いた直後でなければ、先に町へそらをとぶで戻ってから歩きます。「（歩かない）」なら今の場所で A を押します");
+                    AddInt("メニューが出なければ歩き直す最大の回数", () => s.RestaurantRouteAttempts, v => s.RestaurantRouteAttempts = v, 1, 10,
+                        "歩いている人にぶつかって止まったときなど、そらをとぶからルートを歩き直します（最初の 1 回を含む）");
                     AddText("注文する料理の名前", () => s.DishName, v => s.DishName = v.Trim(),
                         "メニューの右のページの料理名を読んで選びます（ベイクタウンのレストランならフィスのコンポートでタマゴパワー Lv.2）。空欄なら下の位置で選びます");
                     AddInt("料理名が空欄のときの位置（上から何番目）", () => s.DishIndex + 1, v => s.DishIndex = v - 1, 1, 5);
@@ -132,8 +145,9 @@ namespace AutoGameApprication
                     AddDouble("タマゴパワーが続く時間（分）", () => s.EggPowerMinutes, v => s.EggPowerMinutes = v, 0, 120,
                         "食事をしてからこの時間が過ぎるまで、バスケットを確かめ続けます（この工程だけ実行したときは、始めた時から数えます）");
                     AddChoice("バスケットの前へ歩くルート", RouteChoices(), () => s.BasketRoute, v => s.BasketRoute = v,
-                        "キャラクター移動で記録したルート。「（歩かない）」ならその場で A を押します");
-                    AddInt("バスケットで A を押す回数", () => s.BasketAPresses, v => s.BasketAPresses = v, 1, 60);
+                        "キャラクター移動で記録したルート。ピクニックを始めた位置からテーブルを回り込み、横の黄色い台のバスケットの前まで歩くものを選んでください。同じピクニックの 2 回目からは歩きません。「（歩かない）」ならその場で A を押します");
+                    AddInt("バスケットで A を押す最大の回数", () => s.BasketAPresses, v => s.BasketAPresses = v, 1, 200,
+                        "タマゴを受け取ったら、空の表示が出るまでバスケットを確かめ直します");
                     break;
 
                 case GameState.SetupParty:
@@ -161,9 +175,29 @@ namespace AutoGameApprication
 
                 case GameState.Hatching:
                     AddButton("ピクニックを終わるボタン", () => s.PicnicQuitButton, v => s.PicnicQuitButton = v);
+                    AddInt("「やめますか」が出るまで待つ（ミリ秒）", () => s.PicnicQuitConfirmWaitMilliseconds, v => s.PicnicQuitConfirmWaitMilliseconds = v, 0, 10000,
+                        "ボタンの後に確認が出るので A で終わります。手持ちの整理の前にもピクニックを終わります");
+                    AddInt("A の後フィールドに戻るまで待つ（ミリ秒）", () => s.PicnicQuitDoneWaitMilliseconds, v => s.PicnicQuitDoneWaitMilliseconds = v, 0, 30000);
+                    AddChoice("ピクニックの場所から走り回る場所へ歩くルート", RouteChoices(), () => s.WalkToHatchRoute, v => s.WalkToHatchRoute = v,
+                        "バスケットの前でピクニックを終えたところから、ベイクタウンの大通りなどへ歩くルート。空欄ならそらをとぶで町へ飛んでから下のルートを歩きます。ルートの最後に大通りの画面のチェックポイントを入れておくと、画面が合わなかった時はそらをとぶに切りかえます");
+                    AddChoice("歩いた後、町に着いたかの確かめ方", new List<(string Label, string Value)>
+                        {
+                            ("ピクニックを選ぶ（町の中なら始まらない）", ((int)HatchArrivalCheck.Picnic).ToString()),
+                            ("マップの町の色で調べる（町のすぐ外の草地も見分ける）", ((int)HatchArrivalCheck.MapColor).ToString()),
+                            ("マップで現在地を調べる", ((int)HatchArrivalCheck.Map).ToString()),
+                            ("確かめない", ((int)HatchArrivalCheck.None).ToString())
+                        }, () => ((int)s.ArrivalCheck).ToString(), v => s.ArrivalCheck = (HatchArrivalCheck)int.Parse(v),
+                        "着いていなければ、そらをとぶで町へ飛んでから下のルートを歩きます。どちらとも分からないときは着いたとみなします");
+                    AddDouble("町の色とみなす割合（マップの町の色で調べるとき）", () => s.TownColorThreshold, v => s.TownColorThreshold = v, 0.01, 1,
+                        "ログの「マップの主人公のまわりの町の色」を見て決めてください（大通り 0.32、ピクニックの場所 0.07 でした）");
+                    AddDouble("着いたとみなす町からの距離（マップで調べるとき・地図画像の px）", () => s.HatchArrivalRadius, v => s.HatchArrivalRadius = v, 0, 1000,
+                        "ログの「歩いた後の現在地」の距離を見て決めてください");
+                    AddBool("歩くルートがあっても必ずそらをとぶで町へ飛ぶ", () => s.AlwaysFlyBeforeHatch, v => s.AlwaysFlyBeforeHatch = v);
+                    AddChoice("そらをとぶの後、走り回る場所へ歩くルート", RouteChoices(), () => s.HatchRoute, v => s.HatchRoute = v,
+                        "そらをとぶで着いたポケモンセンターの前から、ベイクタウンの大通りなど走り回る場所まで歩くルート。タマゴの補充の後は歩かず、同じ場所で走ります");
                     AddDouble("孵化を待つ最大（分）", () => s.HatchTimeoutMinutes, v => s.HatchTimeoutMinutes = v, 0.1, 120);
-                    AddInt("スティックの向きを変える間隔（ミリ秒）", () => s.CircleStepMilliseconds, v => s.CircleStepMilliseconds = v, 30, 2000,
-                        "16 回で 1 周します。小さいほど小さな円を描きます");
+                    AddInt("スティックの入力を送り直す間隔（ミリ秒）", () => s.CircleStepMilliseconds, v => s.CircleStepMilliseconds = v, 30, 2000,
+                        "左スティックを前、右スティック（視点）を右に倒し続けて、ほぼ同じ場所で回ります。戦闘になったら「にげる」で逃げます");
                     AddInt("会話を読む間隔（ミリ秒）", () => s.DialogCheckMilliseconds, v => s.DialogCheckMilliseconds = v, 300, 10000);
                     AddInt("手持ちのタマゴの数（この工程だけ実行するとき）", () => s.EggsPerBatch, v => s.EggsPerBatch = v, 1, 5);
                     break;
@@ -175,10 +209,11 @@ namespace AutoGameApprication
                     AddInt("色違いマークの範囲 高さ", () => s.ShinyMarkHeight, v => s.ShinyMarkHeight = v, 1, 720);
                     AddDouble("色違いとみなす白の割合（しきい値）", () => s.ShinyMarkThreshold, v => s.ShinyMarkThreshold = v, 0.001, 1,
                         "右の「判定する」で、色違いのポケモンを選んだときの値と、通常のときの値を見比べて決めてください");
-                    AddBool("色違いでなければ孵化ポケモンのボックスへ移す", () => s.MoveHatchedToBox, v => s.MoveHatchedToBox = v);
+                    AddBool("色違いでなければ孵化ポケモンのボックスへ移す", () => s.MoveHatchedToBox, v => s.MoveHatchedToBox = v,
+                        "オフなら手持ちに残し、タマゴの補充でボックスのタマゴと入れかえます");
                     AddBoxChoice("孵化ポケモンのボックス", () => Egg.Hatch.BoxIndex, v => SetHatchBox(v), "（未選択）");
-                    AddInt("欲しい数（ここまで孵したら完了）", () => Egg.DesiredCount, v => { Egg.DesiredCount = v; _eggSettingsChanged?.Invoke(); }, 1, 9999);
-                    AddInt("手持ちのタマゴの数（この工程だけ実行するとき）", () => s.EggsPerBatch, v => s.EggsPerBatch = v, 1, 5);
+                    AddBool("タマゴが無くなったら最初からやり直す（色違いが出るまで）", () => s.RepeatUntilShiny, v => s.RepeatUntilShiny = v,
+                        "オフならボックスのタマゴが無くなったところで終わります");
                     break;
             }
         }
@@ -190,17 +225,20 @@ namespace AutoGameApprication
             AddHeader("孵化用のポケモン（孵化メニューと同じ設定。親1と入れかえる）");
             AddPokemonSelection("孵化用のポケモン", Egg.Hatcher, "空欄なら孵化用のポケモンは手持ちに加えず、親をボックスへ戻します");
             AddText("特性（これと一致するものだけ選ぶ）", () => s.HatcherAbility, v => s.HatcherAbility = v.Trim(),
-                "ボックスの右の欄の「とくせい」と比べます。ジャッジの表示のときは X で通常の表示に切りかえてから読みます");
+                "ボックスの右の欄の「とくせい」と比べます。ジャッジやポケモンの絵の表示のときは＋でステータスの表示に切りかえてから読みます");
             AddBool("指定のボックスに居なければ全部のボックスを探す", () => s.SearchAllBoxes, v => s.SearchAllBoxes = v);
         }
 
         private static string DescribeStep(GameState step) => step switch
         {
+            GameState.FlyToTown =>
+                "マップを開き、全体図でプレイヤーのアイコンを探して現在地のエリアを調べます。町のあるエリア（ベイクタウンなら南6番エリア）か、近くとみなすエリアにいればマップを閉じて次へ進みます。" +
+                "違えば町のアイコンにカーソルを合わせて A →「そらをとぶ」→「はい」で移動します。現在地が分からないときも移動します。",
             GameState.GatherParents =>
                 "X → メニューの「ボックス」→ 親のボックスへ L/R で切りかえ（ボックス名を文字認識で確認）→ ポケモンのいるマスを順に選び、右上の名前（ニックネームと 2 行目）が親1・親2の名前と一致したら Y でつかんで手持ちの指定の位置と入れかえます。" +
                 "親1・親2の位置以外の手持ちは、全部ボックスの空いているマスへ預けます。最後に右上の名前で確かめて、B でボックスを閉じます。",
             GameState.GetEggPower =>
-                "目的地が選ばれていれば、そらをとぶ → 着いた後のルートで店員の前へ。A で話しかけ、レストランのメニュー画面になったら、右のページの料理名を読みながら設定の料理（フィスのコンポート）を選びます。" +
+                "ルートが選ばれていれば、町の中を店員の前まで歩きます（町へは最初の工程のそらをとぶで着いています）。A で話しかけ、レストランのメニュー画面になったら、右のページの料理名を読みながら設定の料理（フィスのコンポート）を選びます。" +
                 "支払い（おこづかいで払う）と会話を A で送り、食事の画面の右上に「タマゴパワー」が出たことを確かめます。「またのご来店を…」が出たら、ルートが選ばれていればレストランと町を出ます",
             GameState.StartPicnic =>
                 "X → メニューの「ピクニック」を黄色いカーソルで選んで A。画面左下の「ピクニックをおわる」が見えたらピクニック開始と判定します。",
@@ -236,6 +274,11 @@ namespace AutoGameApprication
         private void AddParent(string label, PokemonBoxSelection selection, Func<byte[]> getIcon, Action<byte[]> setIcon)
         {
             AddPokemonSelection(label, selection, null);
+            AddChoice($"{label}の言語", LanguageChoices(), () => ((int)selection.Language).ToString(), value =>
+            {
+                selection.Language = (NameLanguage)int.Parse(value);
+                _eggSettingsChanged?.Invoke();
+            }, "右上の名前の文字で見分けます（英語のタマゲタケなら Foongus と出るので「英語など」）。指定なしなら、国際孵化になるよう言語の違う 2 匹を優先します");
             AddIcon($"{label}の見本のアイコン（任意）", getIcon, setIcon);
         }
 
@@ -339,12 +382,14 @@ namespace AutoGameApprication
             _eggSettingsChanged?.Invoke();
         }
 
-        private List<(string Label, string Value)> DestinationChoices()
+        public static List<(string Label, string Value)> LanguageChoices() => new()
         {
-            var choices = new List<(string, string)> { ("（移動しない）", string.Empty) };
-            choices.AddRange(Settings.Navigation.Destinations.Select(destination => (destination.Name, destination.Name)));
-            return choices;
-        }
+            ("指定なし", ((int)NameLanguage.Unknown).ToString()),
+            ("日本語", ((int)NameLanguage.Japanese).ToString()),
+            ("英語など（アルファベット）", ((int)NameLanguage.Latin).ToString()),
+            ("韓国語", ((int)NameLanguage.Korean).ToString()),
+            ("中国語", ((int)NameLanguage.Chinese).ToString())
+        };
 
         private List<(string Label, string Value)> RouteChoices()
         {
