@@ -520,10 +520,12 @@ namespace AutoGameApprication.EggHatching
             {
                 if (clock.Elapsed.TotalSeconds > S.RestaurantMenuTimeoutSeconds)
                 {
-                    throw new HatchStepException("レストランのメニューが出ません。店員の前に立っているか確認してください。");
+                    throw new HatchStepException("レストランのメニューが出ません。店に入ったか（ドアから入ると店員の会話が始まります）確認してください。");
                 }
 
-                Press(SwitchButton.A, 700, "話しかける / 会話を送る", cancellationToken);
+                // 店のドアから入ると話しかけなくても会話が始まり、A を 1 回送るとメニューが出る。
+                // 会話が始まっていなければ、店員の前で A を押すと話しかけになる。
+                Press(SwitchButton.A, 700, "会話を送る / 話しかける", cancellationToken);
             }
 
             SelectDish(cancellationToken);
@@ -534,9 +536,19 @@ namespace AutoGameApprication.EggHatching
             _log($"食事の会話を A で送ります（最大 {S.EatingSeconds} 秒）。");
             bool eggPower = false;
             bool farewell = false;
+            int quietReads = 0;
             clock.Restart();
             while (clock.Elapsed.TotalSeconds < S.EatingSeconds && !farewell)
             {
+                // 会話が終わった後に A を押し続けると、店員にまた話しかけてメニューが出てしまう。
+                // メニューに戻っていたら B で閉じて終わる。
+                if (eggPower && Analyze(cancellationToken).Screen == GameScreen.RestaurantMenu)
+                {
+                    _log("食事の後にまたメニューが出たので、B で閉じて終わります。");
+                    Press(SwitchButton.B, 700, "メニューを閉じる", cancellationToken);
+                    break;
+                }
+
                 using (Mat frame = CaptureBase(cancellationToken))
                 {
                     if (!eggPower)
@@ -556,8 +568,17 @@ namespace AutoGameApprication.EggHatching
                         farewell = true;
                         _log($"食事が終わりました: {dialog}");
                     }
+
+                    // タマゴパワーを見た後、会話の欄に文字が無い状態が続けば、会話は終わってフィールドに戻っている。
+                    quietReads = eggPower && string.IsNullOrWhiteSpace(dialog) && string.IsNullOrWhiteSpace(ReadText(frame, MealPowerArea)) ? quietReads + 1 : 0;
+                    if (quietReads >= 3)
+                    {
+                        _log("会話が終わったので、A を送るのをやめます。");
+                        break;
+                    }
                 }
 
+                // パワーの画面は A を押すまで進まない。支払いの選択は最初の「おこづかいで払う」のまま A で決める（LP でも払える）。
                 Press(SwitchButton.A, 700, "会話を送る", cancellationToken);
             }
 

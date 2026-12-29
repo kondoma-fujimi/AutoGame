@@ -117,7 +117,7 @@ namespace AutoGameApprication
 
                 case GameState.GetEggPower:
                     AddChoice("レストランの店員の前まで歩くルート", RouteChoices(), () => s.RestaurantRoute, v => s.RestaurantRoute = v,
-                        "キャラクター移動で記録したルート。町へは最初の工程のそらをとぶで着いているので、ここでは歩くだけです。「（歩かない）」なら今の場所で話しかけます");
+                        "キャラクター移動で記録したルート。ポケモンセンターの前から店のドアに入るところまでで足ります（入ると店員の会話が始まります）。「（歩かない）」なら今の場所で A を押します");
                     AddText("注文する料理の名前", () => s.DishName, v => s.DishName = v.Trim(),
                         "メニューの右のページの料理名を読んで選びます（ベイクタウンのレストランならフィスのコンポートでタマゴパワー Lv.2）。空欄なら下の位置で選びます");
                     AddInt("料理名が空欄のときの位置（上から何番目）", () => s.DishIndex + 1, v => s.DishIndex = v - 1, 1, 5);
