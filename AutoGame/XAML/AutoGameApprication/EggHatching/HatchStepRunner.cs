@@ -762,6 +762,7 @@ namespace AutoGameApprication.EggHatching
         /// <summary>
         /// バスケットの前で A を押して中を確かめる。空なら「（名前）は バスケットの中を のぞきこんだ！」→
         /// 「まだ 中には 何も 入っていないようだ」と出る（選択肢は無い）。会話の文字を読み、空なら A で閉じて終わる。
+        /// タマゴが入っていれば「タマゴを 引きとりますか？」と「はい / いいえ」が出るので、A（はい）で受け取る。
         /// 会話が終わった（文字が消えた）ら A を押すのをやめる（押し続けるとまたバスケットを調べてしまう）。
         /// </summary>
         private void CollectBasket(CancellationToken cancellationToken)
@@ -806,6 +807,12 @@ namespace AutoGameApprication.EggHatching
 
                 sawDialog = true;
                 _log($"  会話: {dialog}");
+                if (dialog.Contains("引きと", StringComparison.Ordinal) || dialog.Contains("引き取", StringComparison.Ordinal))
+                {
+                    // 「タマゴを 引きとりますか？」→ はい / いいえ。カーソルは「はい」にあるので、次の A で受け取る。
+                    _log("バスケットにタマゴが入っていました。「はい」で受け取ります。");
+                }
+
                 if (dialog.Contains("何も", StringComparison.Ordinal) || dialog.Contains("入っていない", StringComparison.Ordinal))
                 {
                     _log("バスケットはまだ空でした。");
@@ -1410,8 +1417,9 @@ namespace AutoGameApprication.EggHatching
                 {
                     if (screen == GameScreen.MainMenu && unknown == 0)
                     {
-                        // メニューを開いたときにカーソルが左の手持ちの列にあると、右の列（バッグ・ボックス・ピクニック…）の
-                        // カーソルとして判定できない。右を 1 回押して右の列へ移す（実機では X → 右 → 下 → 下 → A でピクニック）。
+                        // メニューのカーソルは前に選んだ場所を覚えているので、決まった回数ではなく画面のカーソルの位置を見て動かす。
+                        // カーソルが左の手持ちの列にあると右の列（バッグ・ボックス・ピクニック…）のカーソルとして判定できないので、
+                        // 右を 1 回押して右の列へ移す（初めて開いたときは X → 右 → 下 → 下 → A でピクニック）。
                         Press(SwitchButton.DpadRight, S.CursorWaitMilliseconds, $"{what}のカーソルを右の列へ", cancellationToken);
                     }
 
