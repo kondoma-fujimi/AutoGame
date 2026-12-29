@@ -2048,8 +2048,35 @@ namespace AutoGameApprication.EggHatching
                 return;
             }
 
-            Press(S.PicnicQuitButton, S.PicnicQuitConfirmWaitMilliseconds, "ピクニックを終わる", cancellationToken);
-            Press(SwitchButton.A, S.PicnicQuitDoneWaitMilliseconds, "「やめますか」に はい", cancellationToken);
+            // ピクニックが始まった直後などは、ボタンが効かずに確認が出ないことがあるので、確認が出るまで押し直す（10 秒くらいまで）。
+            var clock = Stopwatch.StartNew();
+            int attempt = 0;
+            while (true)
+            {
+                attempt++;
+                Press(S.PicnicQuitButton, S.PicnicQuitConfirmWaitMilliseconds, attempt == 1 ? "ピクニックを終わる" : $"ピクニックを終わる（{attempt} 回目）", cancellationToken);
+                if (_ocr is null)
+                {
+                    break;
+                }
+
+                string text = ReadDialog(cancellationToken);
+                if (text.Contains("やめよう", StringComparison.Ordinal) || text.Contains("やめますか", StringComparison.Ordinal) ||
+                    text.Contains("はい", StringComparison.Ordinal))
+                {
+                    break;
+                }
+
+                if (clock.ElapsedMilliseconds > 10000)
+                {
+                    throw new HatchStepException("ピクニックを終わるボタンを押しても「やめようか？」が出ません。ピクニックを終わるボタンの設定を確認してください。");
+                }
+
+                _log($"「ピクニックを やめようか？」が出ないので、少し待ってもう一度押します（読めた文字: {(text.Length == 0 ? "なし" : text)}）。");
+                Sleep(1000, cancellationToken);
+            }
+
+            Press(SwitchButton.A, S.PicnicQuitDoneWaitMilliseconds, "「やめようか？」に はい", cancellationToken);
             if (Analyze(cancellationToken).Screen == GameScreen.Picnic)
             {
                 throw new HatchStepException("ピクニックを終われませんでした。ピクニックを終わるボタンと待ち時間の設定を確認してください。");
