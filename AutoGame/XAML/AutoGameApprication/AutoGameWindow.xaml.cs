@@ -4,6 +4,8 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
 using AutoGameApprication.Automation;
+using AutoGameApprication.Automation.Vision;
+using AutoGameApprication.Navigation;
 using AutoGameApprication.EggHatching;
 using AutoGameApprication.PokemonData;
 using AutoGameApprication.Projects;
@@ -15,9 +17,11 @@ namespace AutoGameApprication
         private readonly MainWindow _mainWindow;
         private readonly Func<SwitchController?> _controllerAccessor;
         private readonly DispatcherTimer _statusTimer;
-        private AutomationRuntime? _runtime;
+        private CancellationTokenSource? _runCancellation;
+        private HatchStepRunner? _runner;
+        private volatile GameState _currentStep = GameState.FlyToTown;
 
-        public bool IsRunning => _runtime?.IsRunning == true;
+        public bool IsRunning => _runCancellation is not null;
 
         public AutoGameWindow(
             MainWindow mainWindow,
@@ -330,6 +334,11 @@ namespace AutoGameApprication
 
         private void StartButton_Click(object sender, RoutedEventArgs e)
         {
+            if (IsRunning)
+            {
+                return;
+            }
+
             try
             {
                 if (_controllerAccessor() is not SwitchController controller)
@@ -340,17 +349,81 @@ namespace AutoGameApprication
                 // キャプチャボードは開き直さず、ゲーム画面で表示中の映像をそのまま使う。
                 // 未接続のときだけ、ゲーム画面側で接続する。
                 _mainWindow.EnsureCapturing();
-                var source = new SharedFrameSource(_mainWindow.TryCopyLatestFrame, () => _mainWindow.IsCapturingForBackground);
-                _runtime = new AutomationRuntime(source, controller);
-                _runtime.Start();
+                if (!_mainWindow.IsCapturing)
+                {
+                    throw new InvalidOperationException("映像がありません。ゲーム操作画面の「接続」でキャプチャボードに接続してください。");
+                }
+
+                Keyboard.ClearFocus();
+                ApplyToSettings();
+                EggSettings.Normalize();
+                TemplateVisionAnalyzer? analyzer = TemplateVisionAnalyzer.TryLoadDefault(out string? error);
+                if (analyzer is null)
+                {
+                    AppLog.Write($"画面判定テンプレートを読み込めませんでした（{error}）。画面の判定が要る工程は止まります。");
+                }
+
+                // 「孵化ステップ実行」と同じ工程を、町へ移動するところから確認なしで続けて動かす。
+                // ルート・料理・町などの設定は「孵化ステップ実行」で入れたもの（プロジェクトの設定）を使う。
+                var runner = new HatchStepRunner(
+                    controller,
+                    _mainWindow.TryCopyLatestFrame,
+                    analyzer,
+                    WindowsOcrLabelReader.Shared,
+                    _mainWindow.Settings,
+                    _mainWindow.ControllerProfile,
+                    message => AppLog.Write($"[AUTO] {message}"));
+                var cancellation = new CancellationTokenSource();
+                _runCancellation = cancellation;
+                _runner = runner;
+                _currentStep = GameState.FlyToTown;
+                MessageText.Text = string.Empty;
+                CurrentCountTextBox.Text = "0";
                 _statusTimer.Start();
                 UpdateStatus();
                 AppLog.Write("自動孵化を開始しました。");
+
+                Task.Run(() =>
+                {
+                    GameState state = GameState.FlyToTown;
+                    NavigationRunner.RunWithAutomaticMode(controller, () =>
+                    {
+                        while (state != GameState.Completed)
+                        {
+                            _currentStep = state;
+                            state = runner.Run(state, cancellation.Token);
+                        }
+                    });
+                    return state;
+                }).ContinueWith(task =>
+                {
+                    analyzer?.Dispose();
+                    Exception? failure = task.Exception?.GetBaseException();
+                    string message = failure switch
+                    {
+                        null => $"タマゴが無くなったので終わりました（{runner.HatchedTotal} 匹孵しました）。",
+                        OperationCanceledException => $"停止しました（{runner.HatchedTotal} 匹孵しました）。",
+                        ShinyFoundException => $"色違い候補で止めました: {failure.Message}",
+                        HatchStepException or NavigationException => $"「{HatchStepRunner.DisplayName(_currentStep)}」で止まりました: {failure.Message}",
+                        _ => $"「{HatchStepRunner.DisplayName(_currentStep)}」でエラーになりました: {failure.Message}"
+                    };
+                    AppLog.Write($"自動孵化: {message}");
+                    _statusTimer.Stop();
+                    CurrentCountTextBox.Text = runner.HatchedTotal.ToString();
+                    MessageText.Text = message;
+                    if (ReferenceEquals(_runCancellation, cancellation))
+                    {
+                        _runCancellation = null;
+                    }
+
+                    cancellation.Dispose();
+                    UpdateStatus();
+                }, TaskScheduler.FromCurrentSynchronizationContext());
             }
             catch (Exception exception)
             {
-                _runtime?.Dispose();
-                _runtime = null;
+                _runCancellation = null;
+                _runner = null;
                 StatusText.Text = $"開始エラー: {exception.Message}";
                 AppLog.Write($"自動孵化開始エラー: {exception.Message}");
             }
@@ -361,27 +434,35 @@ namespace AutoGameApprication
             StopAutomation();
         }
 
+        /// <summary>実行中の工程を止める（ボタン操作の合間で止まり、押しっぱなしの入力は離す）。</summary>
         public void StopAutomation()
         {
-            _statusTimer.Stop();
-            _runtime?.Dispose();
-            _runtime = null;
+            try
+            {
+                _runCancellation?.Cancel();
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+
             UpdateStatus();
         }
 
         private void UpdateStatus()
         {
-            if (_runtime is null)
+            if (_runCancellation is null)
             {
                 StatusText.Text = "停止中";
                 return;
             }
 
-            GameStateSnapshot snapshot = _runtime.SharedState.Snapshot;
-            StatusText.Text = snapshot.Error is null
-                ? snapshot.State.ToString()
-                : $"{snapshot.State}: {snapshot.Error}";
-            CurrentCountTextBox.Text = snapshot.Vision.EggCount.ToString();
+            StatusText.Text = _runCancellation.IsCancellationRequested
+                ? "止めています…"
+                : $"実行中: {HatchStepRunner.DisplayName(_currentStep)}";
+            if (_runner is not null)
+            {
+                CurrentCountTextBox.Text = _runner.HatchedTotal.ToString();
+            }
         }
     }
 }

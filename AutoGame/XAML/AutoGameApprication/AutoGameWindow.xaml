@@ -124,16 +124,16 @@
                 ToolTip="ボックス名のリストを編集する" Click="EditBoxNamesButton_Click" />
 
         <StackPanel Grid.Row="5" Grid.ColumnSpan="7" Orientation="Horizontal" VerticalAlignment="Center">
-            <TextBlock Text="欲しい数" VerticalAlignment="Center" />
+            <TextBlock Text="欲しい数" VerticalAlignment="Center" ToolTip="今は使っていません。色違い候補が出たら止まります。" />
             <TextBox x:Name="DesiredCountTextBox" Width="70" Margin="8,2,20,2" Text="1" />
-            <TextBlock Text="ゲット数" VerticalAlignment="Center" />
-            <TextBox x:Name="CurrentCountTextBox" Width="70" Margin="8,2" IsReadOnly="True" />
+            <TextBlock Text="孵した数" VerticalAlignment="Center" />
+            <TextBox x:Name="CurrentCountTextBox" Width="70" Margin="8,2" IsReadOnly="True" ToolTip="この実行で孵して色違いでないと確かめた数" />
             <Button Content="画像から検索" Margin="8,2" Padding="8,2" IsEnabled="False" />
         </StackPanel>
         <TextBlock x:Name="MessageText" Grid.Row="6" Grid.ColumnSpan="7" TextWrapping="Wrap"
                    Foreground="{StaticResource DexErrorOnScreenBrush}" FontWeight="Bold" VerticalAlignment="Top" Margin="0,4,0,0" />
         <StackPanel Grid.Row="7" Grid.ColumnSpan="7" Orientation="Horizontal" HorizontalAlignment="Right">
-            <TextBlock x:Name="StatusText" Width="260" VerticalAlignment="Center" Text="停止中" />
+            <TextBlock x:Name="StatusText" Width="260" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Text="停止中" />
             <Button Content="保存" Width="90" Margin="4,0" Click="SaveButton_Click"
                     ToolTip="入力内容をプロジェクトに保存する" />
             <Button Content="Start" Width="90" Margin="4,0" Click="StartButton_Click"
