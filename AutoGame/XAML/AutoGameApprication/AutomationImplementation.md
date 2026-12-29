@@ -18,7 +18,7 @@ SwitchController / 8バイトHIDレポート
 
 UIスレッドは自動処理を実行せず、`AutoGameWindow`の状態表示だけを`DispatcherTimer`で更新します。
 
-> AUTO（`AutoGameWindow`）の Start は、上のスレッド構成（`AutomationRuntime` / `HatchStateMachine`）ではなく、「孵化ステップ実行」と同じ `HatchStepRunner` を使います。「町へ移動する」から確認なしで工程を続けて動かし、`Completed`（タマゴが無くなった）・色違い候補（`ShinyFoundException`）・エラー・End で止まります。親・言語・孵化用ポケモン・ボックスは AUTO の画面、ルートや料理・町などは「孵化ステップ実行」で入れた設定を使います。`AutomationRuntime` は Debug の「状態遷移」タブの確認用に残しています。
+> AUTO（`AutoGameWindow`）の Start は、上のスレッド構成（`AutomationRuntime` / `HatchStateMachine`）ではなく、「孵化ステップ実行」と同じ `HatchStepRunner` を使います。「町へ移動する」から確認なしで工程を続けて動かし、`Completed`（タマゴが無くなった）・色違い候補（`ShinyFoundException`）・エラー・End で止まります。親・言語・孵化用ポケモン・ボックスは AUTO の画面、ルートや料理・町などは「孵化ステップ実行」で入れた設定を使います。`AutomationRuntime` は今は使っていません（`HatchStateMachine` は Debug の「状態遷移」タブで使います）。
 
 ## Capture保存先
 
