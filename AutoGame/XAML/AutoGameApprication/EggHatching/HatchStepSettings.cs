@@ -174,8 +174,8 @@ namespace AutoGameApprication.EggHatching
         /// </summary>
         public string WalkToHatchRoute { get; set; } = string.Empty;
 
-        /// <summary>WalkToHatchRoute を歩いた後、マップで町に着いたか確かめ、着いていなければそらをとぶで町へ飛ぶ。</summary>
-        public bool CheckHatchArrival { get; set; } = true;
+        /// <summary>WalkToHatchRoute を歩いた後、町に着いたかをどう確かめるか。着いていなければそらをとぶで町へ飛ぶ。</summary>
+        public HatchArrivalCheck ArrivalCheck { get; set; } = HatchArrivalCheck.Picnic;
 
         /// <summary>歩いた後、町（地図画像の町の位置）からこの距離（地図画像の px）以内にいれば着いたとみなす。</summary>
         public double HatchArrivalRadius { get; set; } = 40;
@@ -258,11 +258,28 @@ namespace AutoGameApprication.EggHatching
 
             FlyBeforeHatch = null;
             HatchArrivalRadius = Math.Max(0, HatchArrivalRadius);
+            if (!Enum.IsDefined(ArrivalCheck))
+            {
+                ArrivalCheck = HatchArrivalCheck.Picnic;
+            }
             // 本物の色違いは 0.040〜0.044、通常は 0.000 だったので、前の既定（0.03）は見落としを防ぐため下げる。
             if (Math.Abs(ShinyMarkThreshold - 0.03) < 1e-9)
             {
                 ShinyMarkThreshold = 0.015;
             }
         }
+    }
+
+    /// <summary>歩いて走り回る場所へ向かった後、町に着いたかの確かめ方。</summary>
+    public enum HatchArrivalCheck
+    {
+        /// <summary>確かめない（着いたとみなす）。</summary>
+        None = 0,
+
+        /// <summary>メニューからピクニックを選ぶ。町の中なら「この場所で ピクニックは やめておこう」と出て始まらない。始まったら町の外。</summary>
+        Picnic = 1,
+
+        /// <summary>マップを開いて現在地を調べ、町から HatchArrivalRadius 以内なら着いた。</summary>
+        Map = 2
     }
 }

@@ -180,9 +180,14 @@ namespace AutoGameApprication
                     AddInt("A の後フィールドに戻るまで待つ（ミリ秒）", () => s.PicnicQuitDoneWaitMilliseconds, v => s.PicnicQuitDoneWaitMilliseconds = v, 0, 30000);
                     AddChoice("ピクニックの場所から走り回る場所へ歩くルート", RouteChoices(), () => s.WalkToHatchRoute, v => s.WalkToHatchRoute = v,
                         "バスケットの前でピクニックを終えたところから、ベイクタウンの大通りなどへ歩くルート。空欄ならそらをとぶで町へ飛んでから下のルートを歩きます。ルートの最後に大通りの画面のチェックポイントを入れておくと、画面が合わなかった時はそらをとぶに切りかえます");
-                    AddBool("歩いた後、マップで町に着いたか確かめる", () => s.CheckHatchArrival, v => s.CheckHatchArrival = v,
-                        "着いていなければ、そらをとぶで町へ飛んでから下のルートを歩きます。現在地が分からないときは着いたとみなします");
-                    AddDouble("着いたとみなす町からの距離（地図画像の px）", () => s.HatchArrivalRadius, v => s.HatchArrivalRadius = v, 0, 1000,
+                    AddChoice("歩いた後、町に着いたかの確かめ方", new List<(string Label, string Value)>
+                        {
+                            ("ピクニックを選ぶ（町の中なら始まらない）", ((int)HatchArrivalCheck.Picnic).ToString()),
+                            ("マップで現在地を調べる", ((int)HatchArrivalCheck.Map).ToString()),
+                            ("確かめない", ((int)HatchArrivalCheck.None).ToString())
+                        }, () => ((int)s.ArrivalCheck).ToString(), v => s.ArrivalCheck = (HatchArrivalCheck)int.Parse(v),
+                        "着いていなければ、そらをとぶで町へ飛んでから下のルートを歩きます。どちらとも分からないときは着いたとみなします");
+                    AddDouble("着いたとみなす町からの距離（マップで調べるとき・地図画像の px）", () => s.HatchArrivalRadius, v => s.HatchArrivalRadius = v, 0, 1000,
                         "ログの「歩いた後の現在地」の距離を見て決めてください");
                     AddBool("歩くルートがあっても必ずそらをとぶで町へ飛ぶ", () => s.AlwaysFlyBeforeHatch, v => s.AlwaysFlyBeforeHatch = v);
                     AddChoice("そらをとぶの後、走り回る場所へ歩くルート", RouteChoices(), () => s.HatchRoute, v => s.HatchRoute = v,

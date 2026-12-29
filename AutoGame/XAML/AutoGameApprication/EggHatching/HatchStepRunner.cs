@@ -1572,7 +1572,7 @@ namespace AutoGameApprication.EggHatching
                     walked = false;
                 }
 
-                if (walked && (!S.CheckHatchArrival || ArrivedAtTown(cancellationToken)))
+                if (walked && ArrivedAfterWalk(cancellationToken))
                 {
                     return;
                 }
@@ -1594,6 +1594,60 @@ namespace AutoGameApprication.EggHatching
                 Confirm($"ルート「{route.Name}」で走り回る場所（ベイクタウンの中など）へ歩く", cancellationToken);
                 CreateNavigationRunner().PlayRoute(route, cancellationToken);
             }
+        }
+
+        private bool ArrivedAfterWalk(CancellationToken cancellationToken) => S.ArrivalCheck switch
+        {
+            HatchArrivalCheck.Picnic => ArrivedByPicnicRefusal(cancellationToken),
+            HatchArrivalCheck.Map => ArrivedAtTown(cancellationToken),
+            _ => true
+        };
+
+        /// <summary>
+        /// メニューからピクニックを選んで、町の中かを確かめる。町の中なら「この場所で ピクニックは やめておこう……」と出て始まらない（A で閉じる）。
+        /// ピクニックが始まったら町の外なので、ピクニックを終わって false を返す。どちらとも分からなければ着いたとみなす。
+        /// </summary>
+        private bool ArrivedByPicnicRefusal(CancellationToken cancellationToken)
+        {
+            if (_analyzer is null)
+            {
+                _log("画面判定が使えないので、着いたかは確かめずに走ります。");
+                return true;
+            }
+
+            Confirm("ピクニックを選んで、町の中か確かめる", cancellationToken);
+            OpenMainMenu(cancellationToken);
+            SelectCursorItem(GameScreen.MainMenu, S.MenuPicnicIndex, "メニュー", cancellationToken);
+            Press(SwitchButton.A, S.ButtonWaitMilliseconds, "ピクニックを選ぶ（町の中か確かめる）", cancellationToken);
+            var clock = Stopwatch.StartNew();
+            var timeout = TimeSpan.FromSeconds(Math.Max(3, S.PicnicStartTimeoutSeconds));
+            while (clock.Elapsed < timeout)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (Analyze(cancellationToken).Screen == GameScreen.Picnic)
+                {
+                    _log("ピクニックが始まったので、町の外にいます。ピクニックを終わってから、そらをとぶで町へ移動します。");
+                    QuitPicnicIfOpen(cancellationToken);
+                    _atBasket = false;
+                    return false;
+                }
+
+                string text = _ocr is null ? string.Empty : ReadDialog(cancellationToken);
+                if (text.Contains("やめておこう", StringComparison.Ordinal) ||
+                    (text.Contains("ピクニック", StringComparison.Ordinal) && text.Contains("この場所", StringComparison.Ordinal)))
+                {
+                    _log("「この場所で ピクニックは やめておこう」と出たので、町の中に着いています。");
+                    FinishDialog(cancellationToken);
+                    CloseToField(cancellationToken);
+                    return true;
+                }
+
+                Sleep(300, cancellationToken);
+            }
+
+            _log("ピクニックも始まらず、「やめておこう」も読めなかったので、着いたとみなして走ります。");
+            CloseToField(cancellationToken);
+            return true;
         }
 
         /// <summary>マップを開いて現在地を調べ、町から HatchArrivalRadius 以内なら着いたとみなす。分からなければ着いたとみなす。</summary>
