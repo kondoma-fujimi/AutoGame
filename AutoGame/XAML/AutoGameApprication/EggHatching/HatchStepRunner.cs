@@ -1605,6 +1605,7 @@ namespace AutoGameApprication.EggHatching
         {
             HatchArrivalCheck.Picnic => ArrivedByPicnicRefusal(cancellationToken),
             HatchArrivalCheck.Map => ArrivedAtTown(cancellationToken),
+            HatchArrivalCheck.MapColor => ArrivedByTownColor(cancellationToken),
             _ => true
         };
 
@@ -1660,6 +1661,63 @@ namespace AutoGameApprication.EggHatching
             _log("ピクニックも始まらず、「やめておこう」も読めなかったので、着いたとみなして走ります。");
             CloseToField(cancellationToken);
             return true;
+        }
+
+        /// <summary>
+        /// マップを開いた直後（主人公の印が真ん中に来る）、印のまわりに町の色（建物の薄い赤）がどれだけあるかで町の中か確かめる。
+        /// </summary>
+        private bool ArrivedByTownColor(CancellationToken cancellationToken)
+        {
+            Confirm("マップを開いて、まわりが町の色か確かめる", cancellationToken);
+            if (EscapeIfInBattle(cancellationToken))
+            {
+                _log("歩いた後に戦闘になっていたので、町には着いていないとみなし、逃げてすぐにそらをとぶで町へ移動します。");
+                return false;
+            }
+
+            CreateNavigationRunner().OpenMapView(cancellationToken);
+            Sleep(500, cancellationToken);
+            double score;
+            using (Mat frame = CaptureBase(cancellationToken))
+            {
+                score = TownColorScore(frame);
+            }
+
+            Press(SwitchButton.B, 800, "マップを閉じる", cancellationToken);
+            bool arrived = score >= S.TownColorThreshold;
+            _log($"マップの主人公のまわりの町の色 {score:F3}（しきい値 {S.TownColorThreshold:F3}）→ {(arrived ? "町の中です" : "町の外です")}。");
+            return arrived;
+        }
+
+        /// <summary>1280x720 の画面の真ん中（主人公の印）のまわり、半径 22〜40px の輪の中の町の色の割合。</summary>
+        public static double TownColorScore(Mat baseBgr)
+        {
+            const int cx = 640, cy = 360, inner = 22, outer = 40;
+            var area = new Rect(cx - outer, cy - outer, outer * 2, outer * 2);
+            using var region = new Mat(baseBgr, area);
+            using var hsv = new Mat();
+            Cv2.CvtColor(region, hsv, ColorConversionCodes.BGR2HSV);
+            int total = 0, town = 0;
+            for (int y = 0; y < hsv.Rows; y++)
+            {
+                for (int x = 0; x < hsv.Cols; x++)
+                {
+                    double d = Math.Sqrt(Math.Pow(x - outer, 2) + Math.Pow(y - outer, 2));
+                    if (d < inner || d >= outer)
+                    {
+                        continue;
+                    }
+
+                    total++;
+                    Vec3b p = hsv.At<Vec3b>(y, x);
+                    if ((p.Item0 <= 10 || p.Item0 >= 175) && p.Item1 is >= 80 and <= 150 && p.Item2 is >= 165 and <= 225)
+                    {
+                        town++;
+                    }
+                }
+            }
+
+            return total == 0 ? 0 : town / (double)total;
         }
 
         /// <summary>マップを開いて現在地を調べ、町から HatchArrivalRadius 以内なら着いたとみなす。分からなければ着いたとみなす。</summary>

@@ -354,6 +354,9 @@ namespace AutoGameApprication.Navigation
                 _runner.Press(button, pressMilliseconds, waitAfterMilliseconds, cancellationToken);
         }
 
+        /// <summary>マップを開く（もう開いていれば何もしない）。開いた直後は主人公が画面の真ん中に来る。</summary>
+        public void OpenMapView(CancellationToken cancellationToken) => OpenMap(cancellationToken);
+
         private void OpenMap(CancellationToken cancellationToken)
         {
             SwitchButton mapButton = Map.OpenMapButton ?? _profile?.FindButton("Map") ?? SwitchButton.Y;

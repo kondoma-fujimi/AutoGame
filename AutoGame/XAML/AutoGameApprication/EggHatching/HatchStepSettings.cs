@@ -177,6 +177,12 @@ namespace AutoGameApprication.EggHatching
         /// <summary>WalkToHatchRoute を歩いた後、町に着いたかをどう確かめるか。着いていなければそらをとぶで町へ飛ぶ。</summary>
         public HatchArrivalCheck ArrivalCheck { get; set; } = HatchArrivalCheck.Picnic;
 
+        /// <summary>
+        /// マップの町の色で確かめるとき、開いた直後のマップで主人公の印のまわり（半径 22〜40px、1280x720）にある町の色（建物の薄い赤）の割合がこの値以上なら町の中とみなす。
+        /// 大通り 0.32、ピクニックの場所 0.07 だった。
+        /// </summary>
+        public double TownColorThreshold { get; set; } = 0.18;
+
         /// <summary>歩いた後、町（地図画像の町の位置）からこの距離（地図画像の px）以内にいれば着いたとみなす。</summary>
         public double HatchArrivalRadius { get; set; } = 40;
 
@@ -279,7 +285,10 @@ namespace AutoGameApprication.EggHatching
         /// <summary>メニューからピクニックを選ぶ。町の中なら「この場所で ピクニックは やめておこう」と出て始まらない。始まったら町の外。</summary>
         Picnic = 1,
 
-        /// <summary>マップを開いて現在地を調べ、町から HatchArrivalRadius 以内なら着いた。</summary>
-        Map = 2
+        /// <summary>マップを開いて現在地を調べ、町から HatchArrivalRadius 以内なら着いた（地図画像と合わせる。今は現在地が見つからないことが多い）。</summary>
+        Map = 2,
+
+        /// <summary>マップを開いた直後、主人公の印のまわりが町の色（建物の薄い赤）かで確かめる。町のすぐ外の草地も見分けられる。</summary>
+        MapColor = 3
     }
 }

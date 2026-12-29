@@ -183,10 +183,13 @@ namespace AutoGameApprication
                     AddChoice("歩いた後、町に着いたかの確かめ方", new List<(string Label, string Value)>
                         {
                             ("ピクニックを選ぶ（町の中なら始まらない）", ((int)HatchArrivalCheck.Picnic).ToString()),
+                            ("マップの町の色で調べる（町のすぐ外の草地も見分ける）", ((int)HatchArrivalCheck.MapColor).ToString()),
                             ("マップで現在地を調べる", ((int)HatchArrivalCheck.Map).ToString()),
                             ("確かめない", ((int)HatchArrivalCheck.None).ToString())
                         }, () => ((int)s.ArrivalCheck).ToString(), v => s.ArrivalCheck = (HatchArrivalCheck)int.Parse(v),
                         "着いていなければ、そらをとぶで町へ飛んでから下のルートを歩きます。どちらとも分からないときは着いたとみなします");
+                    AddDouble("町の色とみなす割合（マップの町の色で調べるとき）", () => s.TownColorThreshold, v => s.TownColorThreshold = v, 0.01, 1,
+                        "ログの「マップの主人公のまわりの町の色」を見て決めてください（大通り 0.32、ピクニックの場所 0.07 でした）");
                     AddDouble("着いたとみなす町からの距離（マップで調べるとき・地図画像の px）", () => s.HatchArrivalRadius, v => s.HatchArrivalRadius = v, 0, 1000,
                         "ログの「歩いた後の現在地」の距離を見て決めてください");
                     AddBool("歩くルートがあっても必ずそらをとぶで町へ飛ぶ", () => s.AlwaysFlyBeforeHatch, v => s.AlwaysFlyBeforeHatch = v);
