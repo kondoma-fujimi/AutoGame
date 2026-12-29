@@ -498,12 +498,20 @@ namespace AutoGameApprication.EggHatching
         private void GetEggPower(CancellationToken cancellationToken)
         {
             RequireAnalyzer("レストランのメニュー画面");
-            if (!string.IsNullOrWhiteSpace(S.RestaurantDestination))
+            // 町へは最初の工程（そらをとぶ）で着いているので、ここではレストランまで歩くだけ。
+            string routeName = S.RestaurantRoute;
+            if (string.IsNullOrWhiteSpace(routeName) && !string.IsNullOrWhiteSpace(S.RestaurantDestination))
             {
-                MapDestination destination = _settings.Navigation.FindDestination(S.RestaurantDestination)
-                    ?? throw new HatchStepException($"キャラクター移動に目的地「{S.RestaurantDestination}」がありません。");
-                Confirm($"「{destination.Name}」へ移動する（そらをとぶ・着いた後のルート）", cancellationToken);
-                CreateNavigationRunner().GoTo(destination, cancellationToken);
+                // 古い設定: 目的地の「着いた後のルート」を歩くルートとして使う（そらをとぶはしない）。
+                routeName = _settings.Navigation.FindDestination(S.RestaurantDestination)?.RouteAfterArrival ?? string.Empty;
+            }
+
+            if (!string.IsNullOrWhiteSpace(routeName))
+            {
+                MovementRoute route = _settings.Navigation.FindRoute(routeName)
+                    ?? throw new HatchStepException($"キャラクター移動にルート「{routeName}」がありません。");
+                Confirm($"ルート「{route.Name}」でレストランの店員の前まで歩く", cancellationToken);
+                CreateNavigationRunner().PlayRoute(route, cancellationToken);
             }
 
             _log("店員に話しかけて、メニューが出るまで A を押します。");

@@ -66,8 +66,14 @@ namespace AutoGameApprication.EggHatching
         // ---- 2. 卵パワーを得る（レストラン） ----
 
         /// <summary>
-        /// キャラクター移動に登録した目的地の名前（そらをとぶ → 着いた後のルートで店員の前まで行く）。
-        /// 空欄なら移動せず、店員の前に立っている前提で話しかける。
+        /// 町の中でレストランの店員の前まで歩くルート（キャラクター移動で記録したもの）。
+        /// 町へは最初の工程のそらをとぶで着いているので、ここでは歩くだけ。空欄なら歩かずに、店員の前に立っている前提で話しかける。
+        /// </summary>
+        public string RestaurantRoute { get; set; } = string.Empty;
+
+        /// <summary>
+        /// 古いプロジェクトファイルの読み込み用（前はここで目的地へそらをとぶをしていた）。
+        /// RestaurantRoute が空なら、この目的地の「着いた後のルート」を歩くルートとして使う。
         /// </summary>
         public string RestaurantDestination { get; set; } = string.Empty;
 
@@ -186,6 +192,7 @@ namespace AutoGameApprication.EggHatching
             CircleStepMilliseconds = Math.Max(30, CircleStepMilliseconds);
             DialogCheckMilliseconds = Math.Max(300, DialogCheckMilliseconds);
             RestaurantDestination ??= string.Empty;
+            RestaurantRoute ??= string.Empty;
             TownName ??= string.Empty;
             NearTownAreas ??= string.Empty;
             Parent1IconPng ??= Array.Empty<byte>();

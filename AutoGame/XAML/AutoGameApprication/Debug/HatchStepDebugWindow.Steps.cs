@@ -116,8 +116,8 @@ namespace AutoGameApprication
                     break;
 
                 case GameState.GetEggPower:
-                    AddChoice("レストランへの移動（目的地）", DestinationChoices(), () => s.RestaurantDestination, v => s.RestaurantDestination = v,
-                        "キャラクター移動に登録した目的地へ「そらをとぶ」→「着いた後のルート」で店員の前まで行きます。「（移動しない）」なら今の場所で話しかけます");
+                    AddChoice("レストランの店員の前まで歩くルート", RouteChoices(), () => s.RestaurantRoute, v => s.RestaurantRoute = v,
+                        "キャラクター移動で記録したルート。町へは最初の工程のそらをとぶで着いているので、ここでは歩くだけです。「（歩かない）」なら今の場所で話しかけます");
                     AddText("注文する料理の名前", () => s.DishName, v => s.DishName = v.Trim(),
                         "メニューの右のページの料理名を読んで選びます（ベイクタウンのレストランならフィスのコンポートでタマゴパワー Lv.2）。空欄なら下の位置で選びます");
                     AddInt("料理名が空欄のときの位置（上から何番目）", () => s.DishIndex + 1, v => s.DishIndex = v - 1, 1, 5);
@@ -211,7 +211,7 @@ namespace AutoGameApprication
                 "X → メニューの「ボックス」→ 親のボックスへ L/R で切りかえ（ボックス名を文字認識で確認）→ ポケモンのいるマスを順に選び、右上の名前（ニックネームと 2 行目）が親1・親2の名前と一致したら Y でつかんで手持ちの指定の位置と入れかえます。" +
                 "親1・親2の位置以外の手持ちは、全部ボックスの空いているマスへ預けます。最後に右上の名前で確かめて、B でボックスを閉じます。",
             GameState.GetEggPower =>
-                "目的地が選ばれていれば、そらをとぶ → 着いた後のルートで店員の前へ。A で話しかけ、レストランのメニュー画面になったら、右のページの料理名を読みながら設定の料理（フィスのコンポート）を選びます。" +
+                "ルートが選ばれていれば、町の中を店員の前まで歩きます（町へは最初の工程のそらをとぶで着いています）。A で話しかけ、レストランのメニュー画面になったら、右のページの料理名を読みながら設定の料理（フィスのコンポート）を選びます。" +
                 "支払い（おこづかいで払う）と会話を A で送り、食事の画面の右上に「タマゴパワー」が出たことを確かめます。「またのご来店を…」が出たら、ルートが選ばれていればレストランと町を出ます",
             GameState.StartPicnic =>
                 "X → メニューの「ピクニック」を黄色いカーソルで選んで A。画面左下の「ピクニックをおわる」が見えたらピクニック開始と判定します。",
@@ -348,13 +348,6 @@ namespace AutoGameApprication
             Egg.Hatch.BoxIndex = index;
             Egg.Hatch.BoxName = index >= 0 && index < Egg.BoxNames.Count ? Egg.BoxNames[index] : string.Empty;
             _eggSettingsChanged?.Invoke();
-        }
-
-        private List<(string Label, string Value)> DestinationChoices()
-        {
-            var choices = new List<(string, string)> { ("（移動しない）", string.Empty) };
-            choices.AddRange(Settings.Navigation.Destinations.Select(destination => (destination.Name, destination.Name)));
-            return choices;
         }
 
         private List<(string Label, string Value)> RouteChoices()
