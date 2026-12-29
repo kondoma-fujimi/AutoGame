@@ -127,7 +127,7 @@ namespace AutoGameApprication.EggHatching
         public string BasketRoute { get; set; } = string.Empty;
 
         /// <summary>バスケットを調べるために A を押す最大の回数（受け取りの会話も A で送る。空のときや会話が終わったら途中でやめる）。</summary>
-        public int BasketAPresses { get; set; } = 12;
+        public int BasketAPresses { get; set; } = 60;
 
         // ---- 5. 手持ちを整理する（親をボックスへ戻す） ----
 
@@ -219,7 +219,8 @@ namespace AutoGameApprication.EggHatching
             HatcherAbility ??= string.Empty;
             DishName ??= string.Empty;
             AfterMealRoute ??= string.Empty;
-            BasketAPresses = Math.Max(1, BasketAPresses);
+            // 1 個ごとに会話が 3 つ出るので、前の既定（12 回）では 10 個受け取る途中で終わる。
+            BasketAPresses = BasketAPresses == 12 ? 60 : Math.Max(1, BasketAPresses);
             ButtonWaitMilliseconds = Math.Max(50, ButtonWaitMilliseconds);
             CursorWaitMilliseconds = Math.Max(50, CursorWaitMilliseconds);
             CircleStepMilliseconds = Math.Max(30, CircleStepMilliseconds);

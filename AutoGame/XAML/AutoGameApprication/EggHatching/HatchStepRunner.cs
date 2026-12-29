@@ -957,15 +957,15 @@ namespace AutoGameApprication.EggHatching
                 int receivedNow = 0;
                 for (int look = 0; look < 10; look++)
                 {
-                    BasketResult result = CollectBasket(receivedNow > 0, cancellationToken);
-                    if (result != BasketResult.Received)
+                    (int received, bool empty) = CollectBasket(receivedNow > 0, cancellationToken);
+                    receivedNow += received;
+                    EggsReceived += received;
+                    if (empty || received == 0)
                     {
                         break;
                     }
 
-                    receivedNow += _lastBasketEggs;
-                    EggsReceived += _lastBasketEggs;
-                    _log($"タマゴを {_lastBasketEggs} 個受け取りました。もう一度バスケットを確かめます。");
+                    _log($"タマゴを {received} 個受け取りました。空の表示が出るまで、もう一度バスケットを確かめます。");
                 }
 
                 _log(receivedNow > 0
@@ -987,21 +987,11 @@ namespace AutoGameApprication.EggHatching
         /// タマゴが入っていれば「タマゴを 引きとりますか？」と「はい / いいえ」が出るので、A（はい）で受け取る。
         /// 会話が終わった（文字が消えた）ら A を押すのをやめる（押し続けるとまたバスケットを調べてしまう）。
         /// </summary>
-        private enum BasketResult
-        {
-            /// <summary>会話を読めなかったなど、中身が分からない。</summary>
-            Unknown,
-            Empty,
-            Received
-        }
-
-        /// <summary>バスケットからタマゴを受け取った回数（この実行の間）。</summary>
+        /// <summary>バスケットから受け取ったタマゴの数（この実行の間）。</summary>
         public int EggsReceived { get; private set; }
 
-        /// <summary>最後にバスケットで受け取ったタマゴの数（「タマゴを 2個 引きとりますか？」の数。読めなければ 1）。</summary>
-        private int _lastBasketEggs;
 
-        private BasketResult CollectBasket(bool afterReceiving, CancellationToken cancellationToken)
+        private (int Received, bool Empty) CollectBasket(bool afterReceiving, CancellationToken cancellationToken)
         {
             if (!string.IsNullOrWhiteSpace(S.BasketRoute) && !_atBasket)
             {
@@ -1020,7 +1010,8 @@ namespace AutoGameApprication.EggHatching
             bool readable = _ocr is { IsAvailable: true };
             bool sawDialog = false;
             bool finished = false;
-            BasketResult result = BasketResult.Unknown;
+            int received = 0;
+            string lastCounted = string.Empty;
             for (int i = 0; i < S.BasketAPresses; i++)
             {
                 Press(SwitchButton.A, 800, $"バスケットを調べる / 会話を送る（{i + 1}/{S.BasketAPresses}）", cancellationToken);
@@ -1044,20 +1035,29 @@ namespace AutoGameApprication.EggHatching
 
                 sawDialog = true;
                 _log($"  会話: {dialog}");
-                if (dialog.Contains("引きと", StringComparison.Ordinal) || dialog.Contains("引き取", StringComparison.Ordinal))
+                string normalized = dialog.Normalize(System.Text.NormalizationForm.FormKC);
+                // 1 個ごとに「入っていた」「引きとりますか？」（はい で受け取る）「引きとりました」と出るので、
+                // 数えるのは「引きとりました」の時だけ（同じ文が続けて読めたときは 1 回だけ）。
+                if (BasketReceivedPattern.IsMatch(normalized))
                 {
-                    // 「タマゴを 引きとりますか？」→ はい / いいえ。カーソルは「はい」にあるので、次の A で受け取る。
-                    var count = System.Text.RegularExpressions.Regex.Match(dialog.Normalize(System.Text.NormalizationForm.FormKC), @"(\d+)\s*個");
-                    _lastBasketEggs = count.Success && int.TryParse(count.Groups[1].Value, out int n) && n > 0 ? n : 1;
-                    _log($"バスケットにタマゴが入っていました（{_lastBasketEggs} 個）。「はい」で受け取ります。");
-                    result = BasketResult.Received;
+                    if (normalized != lastCounted)
+                    {
+                        var count = System.Text.RegularExpressions.Regex.Match(normalized, @"(\d+)\s*個");
+                        int eggs = count.Success && int.TryParse(count.Groups[1].Value, out int n) && n > 0 ? n : 1;
+                        received += eggs;
+                        lastCounted = normalized;
+                        _log($"  タマゴを受け取りました（このバスケットで {received} 個）。");
+                    }
+
+                    continue;
                 }
 
+                lastCounted = string.Empty;
                 if (dialog.Contains("何も", StringComparison.Ordinal) || dialog.Contains("入っていない", StringComparison.Ordinal))
                 {
-                    _log(afterReceiving ? "バスケットは空になりました。" : "バスケットの中は空でした。");
+                    _log(afterReceiving || received > 0 ? "バスケットは空になりました。" : "バスケットの中は空でした。");
                     Press(SwitchButton.A, 800, "会話を閉じる", cancellationToken);
-                    return BasketResult.Empty;
+                    return (received, true);
                 }
             }
 
@@ -1066,8 +1066,12 @@ namespace AutoGameApprication.EggHatching
                 FinishDialog(cancellationToken);
             }
 
-            return result;
+            return (received, false);
         }
+
+        /// <summary>タマゴを受け取った後の文（「引きとりました」など）。</summary>
+        private static readonly System.Text.RegularExpressions.Regex BasketReceivedPattern =
+            new(@"(引き?と|引き?取|受け?と|受け?取)(りました|った)");
 
         private void EnsurePicnic(string when, CancellationToken cancellationToken)
         {

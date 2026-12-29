@@ -146,7 +146,7 @@ namespace AutoGameApprication
                         "食事をしてからこの時間が過ぎるまで、バスケットを確かめ続けます（この工程だけ実行したときは、始めた時から数えます）");
                     AddChoice("バスケットの前へ歩くルート", RouteChoices(), () => s.BasketRoute, v => s.BasketRoute = v,
                         "キャラクター移動で記録したルート。ピクニックを始めた位置からテーブルを回り込み、横の黄色い台のバスケットの前まで歩くものを選んでください。同じピクニックの 2 回目からは歩きません。「（歩かない）」ならその場で A を押します");
-                    AddInt("バスケットで A を押す最大の回数", () => s.BasketAPresses, v => s.BasketAPresses = v, 1, 60,
+                    AddInt("バスケットで A を押す最大の回数", () => s.BasketAPresses, v => s.BasketAPresses = v, 1, 200,
                         "タマゴを受け取ったら、空の表示が出るまでバスケットを確かめ直します");
                     break;
 

@@ -3274,7 +3274,36 @@ namespace AutoGameApprication.Navigation
             Frame current = Frame.Capture(_io, cancellationToken);
             try
             {
-                return FindPlayerOnOverview(ref current, cancellationToken);
+                if (FindPlayerOnOverview(ref current, cancellationToken) is Point2d player)
+                {
+                    return player;
+                }
+
+                // 全体図でプレイヤーのアイコンが見つからない（町の中など、アイコンが建物に重なる）ときは、
+                // 開いた直後のマップ画面（カーソルがプレイヤーの現在地にある）を地図画像と重ねて現在地を調べる。
+                double scale = _options.ReferenceScale > 0 ? _options.ReferenceScale : 4.4;
+                if (_learning?.FindMotion(scale) is { Scale: > 0 } learned)
+                {
+                    scale = learned.Scale;
+                }
+
+                _referenceScale = scale;
+                MapReferenceMatch match = reference.Locate(current.Bgr, _options, baseScaleOverride: scale);
+                if (match.Score >= _options.ReferenceLocateThreshold && match.Margin >= _options.ReferenceMarginThreshold)
+                {
+                    _log($"マップ画面を地図画像と重ねて現在地が分かりました: 地図画像の ({match.Cursor.X:F0}, {match.Cursor.Y:F0})・" +
+                         $"{reference.AreaAt(match.Cursor.X, match.Cursor.Y) ?? "エリア不明"}（一致度 {match.Score:F2}, 2 番目との差 {match.Margin:F2}）。");
+                    return match.Cursor;
+                }
+
+                if (LocateByVisibleIcons(current, null, 0) is { } byIcons)
+                {
+                    _log($"画面のアイコンの並びから現在地が分かりました: 地図画像の ({byIcons.Cursor.X:F0}, {byIcons.Cursor.Y:F0})。");
+                    return byIcons.Cursor;
+                }
+
+                _log($"マップ画面からも現在地が分かりませんでした（一致度 {match.Score:F2}, 2 番目との差 {match.Margin:F2}）。");
+                return null;
             }
             finally
             {
