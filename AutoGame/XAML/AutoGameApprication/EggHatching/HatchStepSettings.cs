@@ -77,6 +77,9 @@ namespace AutoGameApprication.EggHatching
         /// </summary>
         public string RestaurantRoute { get; set; } = string.Empty;
 
+        /// <summary>レストランのメニューが出ないとき（歩いている人にぶつかったなど）、そらをとぶからルートを歩き直す最大の回数（最初の 1 回を含む）。</summary>
+        public int RestaurantRouteAttempts { get; set; } = 3;
+
         /// <summary>
         /// 古いプロジェクトファイルの読み込み用（前はここで目的地へそらをとぶをしていた）。
         /// RestaurantRoute が空なら、この目的地の「着いた後のルート」を歩くルートとして使う。
@@ -152,6 +155,12 @@ namespace AutoGameApprication.EggHatching
 
         /// <summary>ピクニック画面のままなら、ピクニックを終わるボタン（画面左下の案内）。</summary>
         public SwitchButton PicnicQuitButton { get; set; } = SwitchButton.Y;
+
+        /// <summary>ピクニックを終わるボタンの後、「やめますか」の確認が出るまで待つ時間（ミリ秒）。</summary>
+        public int PicnicQuitConfirmWaitMilliseconds { get; set; } = 2000;
+
+        /// <summary>確認に A で答えた後、フィールドに戻るまで待つ時間（ミリ秒）。</summary>
+        public int PicnicQuitDoneWaitMilliseconds { get; set; } = 7000;
 
         /// <summary>孵化を待つ最大の時間（分）。</summary>
         public double HatchTimeoutMinutes { get; set; } = 10;

@@ -118,7 +118,9 @@ namespace AutoGameApprication
 
                 case GameState.GetEggPower:
                     AddChoice("レストランの店員の前まで歩くルート", RouteChoices(), () => s.RestaurantRoute, v => s.RestaurantRoute = v,
-                        "キャラクター移動で記録したルート。ポケモンセンターの前から店のドアに入るところまでで足ります（入ると店員の会話が始まります）。「（歩かない）」なら今の場所で A を押します");
+                        "キャラクター移動で記録したルート。ポケモンセンターの前から店のドアに入るところまでで足ります（入ると店員の会話が始まります）。そらをとぶで着いた直後でなければ、先に町へそらをとぶで戻ってから歩きます。「（歩かない）」なら今の場所で A を押します");
+                    AddInt("メニューが出なければ歩き直す最大の回数", () => s.RestaurantRouteAttempts, v => s.RestaurantRouteAttempts = v, 1, 10,
+                        "歩いている人にぶつかって止まったときなど、そらをとぶからルートを歩き直します（最初の 1 回を含む）");
                     AddText("注文する料理の名前", () => s.DishName, v => s.DishName = v.Trim(),
                         "メニューの右のページの料理名を読んで選びます（ベイクタウンのレストランならフィスのコンポートでタマゴパワー Lv.2）。空欄なら下の位置で選びます");
                     AddInt("料理名が空欄のときの位置（上から何番目）", () => s.DishIndex + 1, v => s.DishIndex = v - 1, 1, 5);
@@ -171,6 +173,9 @@ namespace AutoGameApprication
 
                 case GameState.Hatching:
                     AddButton("ピクニックを終わるボタン", () => s.PicnicQuitButton, v => s.PicnicQuitButton = v);
+                    AddInt("「やめますか」が出るまで待つ（ミリ秒）", () => s.PicnicQuitConfirmWaitMilliseconds, v => s.PicnicQuitConfirmWaitMilliseconds = v, 0, 10000,
+                        "ボタンの後に確認が出るので A で終わります。手持ちの整理の前にもピクニックを終わります");
+                    AddInt("A の後フィールドに戻るまで待つ（ミリ秒）", () => s.PicnicQuitDoneWaitMilliseconds, v => s.PicnicQuitDoneWaitMilliseconds = v, 0, 30000);
                     AddChoice("走り回る場所へ歩くルート", RouteChoices(), () => s.HatchRoute, v => s.HatchRoute = v,
                         "ピクニックを終えた場所から、ベイクタウンの中など走り回る場所まで歩くルート。タマゴの補充の後は歩かず、同じ場所で走ります");
                     AddDouble("孵化を待つ最大（分）", () => s.HatchTimeoutMinutes, v => s.HatchTimeoutMinutes = v, 0.1, 120);

@@ -225,9 +225,25 @@ namespace AutoGameApprication.EggHatching
                 }
             }
 
+            FlyToTownStart(navigation, cancellationToken);
+        }
+
+        /// <summary>そらをとぶで町のポケモンセンターの前（レストランへ歩くルートの出発点）に着いた直後か。</summary>
+        private bool _atTownStart;
+
+        /// <summary>そらをとぶで町（ポケモンセンターの前に着く）へ移動する。</summary>
+        private void FlyToTownStart(NavigationRunner navigation, CancellationToken cancellationToken)
+        {
+            string town = S.TownName.Trim();
+            if (town.Length == 0)
+            {
+                throw new HatchStepException("そらをとぶで向かう町が設定されていません（「町へ移動する」の設定）。");
+            }
+
             MapDestination destination = _settings.Navigation.FindDestination(town) ?? new MapDestination { Name = town };
             Confirm($"そらをとぶで「{town}」へ移動する", cancellationToken);
             navigation.FlyTo(destination, cancellationToken);
+            _atTownStart = true;
         }
 
         // ------------------------------------------------------------------
@@ -560,26 +576,48 @@ namespace AutoGameApprication.EggHatching
                 routeName = _settings.Navigation.FindDestination(S.RestaurantDestination)?.RouteAfterArrival ?? string.Empty;
             }
 
+            MovementRoute? route = null;
             if (!string.IsNullOrWhiteSpace(routeName))
             {
-                MovementRoute route = _settings.Navigation.FindRoute(routeName)
+                route = _settings.Navigation.FindRoute(routeName)
                     ?? throw new HatchStepException($"キャラクター移動にルート「{routeName}」がありません。");
-                Confirm($"ルート「{route.Name}」でレストランの店員の前まで歩く", cancellationToken);
-                CreateNavigationRunner().PlayRoute(route, cancellationToken);
             }
 
-            _log("店員に話しかけて、メニューが出るまで A を押します。");
-            var clock = Stopwatch.StartNew();
-            while (Analyze(cancellationToken).Screen != GameScreen.RestaurantMenu)
+            // ルートはポケモンセンターの前から歩くので、そらをとぶで着いた直後でなければ（最初の工程で移動を飛ばしたときなど）、
+            // 先にそらをとぶで出発点へ戻る。歩いている人にぶつかってメニューが出なければ、そらをとぶからやり直す。
+            int attempts = route is null ? 1 : Math.Max(1, S.RestaurantRouteAttempts);
+            for (int attempt = 1; ; attempt++)
             {
-                if (clock.Elapsed.TotalSeconds > S.RestaurantMenuTimeoutSeconds)
+                if (route is not null)
                 {
-                    throw new HatchStepException("レストランのメニューが出ません。店に入ったか（ドアから入ると店員の会話が始まります）確認してください。");
+                    if (!_atTownStart)
+                    {
+                        _log("レストランへのルートの出発点（ポケモンセンターの前）へ、そらをとぶで移動します。");
+                        FlyToTownStart(CreateNavigationRunner(), cancellationToken);
+                    }
+
+                    Confirm($"ルート「{route.Name}」でレストランの店員の前まで歩く", cancellationToken);
+                    _atTownStart = false;
+                    CreateNavigationRunner().PlayRoute(route, cancellationToken);
                 }
 
-                // 店のドアから入ると話しかけなくても会話が始まり、A を 1 回送るとメニューが出る。
-                // 会話が始まっていなければ、店員の前で A を押すと話しかけになる。
-                Press(SwitchButton.A, 700, "会話を送る / 話しかける", cancellationToken);
+                if (WaitRestaurantMenu(cancellationToken))
+                {
+                    break;
+                }
+
+                if (attempt >= attempts)
+                {
+                    throw new HatchStepException(
+                        "レストランのメニューが出ません。店に入ったか（ドアから入ると店員の会話が始まります）確認してください。" +
+                        (route is null ? "" : $"（ルートを {attempts} 回歩き直しました）"));
+                }
+
+                _log($"レストランのメニューが出ないので、そらをとぶからやり直します（{attempt + 1}/{attempts} 回目）。");
+                for (int i = 0; i < 2; i++)
+                {
+                    Press(SwitchButton.B, 500, "会話を閉じる", cancellationToken);
+                }
             }
 
             SelectDish(cancellationToken);
@@ -591,7 +629,7 @@ namespace AutoGameApprication.EggHatching
             bool eggPower = false;
             bool farewell = false;
             int quietReads = 0;
-            clock.Restart();
+            var clock = Stopwatch.StartNew();
             while (clock.Elapsed.TotalSeconds < S.EatingSeconds && !farewell)
             {
                 // 会話が終わった後に A を押し続けると、店員にまた話しかけてメニューが出てしまう。
@@ -654,13 +692,33 @@ namespace AutoGameApprication.EggHatching
 
             if (!string.IsNullOrWhiteSpace(S.AfterMealRoute))
             {
-                MovementRoute route = _settings.Navigation.FindRoute(S.AfterMealRoute)
+                MovementRoute afterMeal = _settings.Navigation.FindRoute(S.AfterMealRoute)
                     ?? throw new HatchStepException($"キャラクター移動にルート「{S.AfterMealRoute}」がありません。");
-                Confirm($"ルート「{route.Name}」でレストランと町を出る", cancellationToken);
-                CreateNavigationRunner().PlayRoute(route, cancellationToken);
+                Confirm($"ルート「{afterMeal.Name}」でレストランと町を出る", cancellationToken);
+                CreateNavigationRunner().PlayRoute(afterMeal, cancellationToken);
             }
 
             _log($"タマゴパワーがつきました（{S.EggPowerMinutes:0.#} 分続きます）。");
+        }
+
+        /// <summary>A を押してレストランのメニューが出るのを待つ。出たら true、時間内に出なければ false。</summary>
+        private bool WaitRestaurantMenu(CancellationToken cancellationToken)
+        {
+            _log("店員の会話を送り、メニューが出るまで A を押します。");
+            var clock = Stopwatch.StartNew();
+            while (Analyze(cancellationToken).Screen != GameScreen.RestaurantMenu)
+            {
+                if (clock.Elapsed.TotalSeconds > S.RestaurantMenuTimeoutSeconds)
+                {
+                    return false;
+                }
+
+                // 店のドアから入ると話しかけなくても会話が始まり、A を 1 回送るとメニューが出る。
+                // 会話が始まっていなければ、店員の前で A を押すと話しかけになる。
+                Press(SwitchButton.A, 700, "会話を送る / 話しかける", cancellationToken);
+            }
+
+            return true;
         }
 
         /// <summary>
@@ -1312,10 +1370,7 @@ namespace AutoGameApprication.EggHatching
         private void Hatch(CancellationToken cancellationToken)
         {
             RequireOcr("「うまれた」の会話を読んで孵化を数える");
-            if (_analyzer is not null && Analyze(cancellationToken).Screen == GameScreen.Picnic)
-            {
-                Press(S.PicnicQuitButton, 3000, "ピクニックを終わる", cancellationToken);
-            }
+            QuitPicnicIfOpen(cancellationToken);
 
             CloseToField(cancellationToken);
             if (!string.IsNullOrWhiteSpace(S.HatchRoute) && !_atHatchSpot)
@@ -1547,6 +1602,28 @@ namespace AutoGameApprication.EggHatching
         private string BoxName(int index) =>
             index >= 0 && index < Egg.BoxNames.Count ? Egg.BoxNames[index] : $"ボックス{index + 1}";
 
+        /// <summary>
+        /// ピクニック画面ならピクニックを終わる。Y の後に「やめますか」の確認が出るので A で終わる
+        /// （実機で毎回通った操作: Y 100ms → 2 秒待つ → A 100ms → 7 秒待つ）。
+        /// ピクニック中は X でメニューが開かない（ポケモンのそばでは「あらう」になる）ので、ボックスを開く前にも呼ぶ。
+        /// </summary>
+        private void QuitPicnicIfOpen(CancellationToken cancellationToken)
+        {
+            if (_analyzer is null || Analyze(cancellationToken).Screen != GameScreen.Picnic)
+            {
+                return;
+            }
+
+            Press(S.PicnicQuitButton, S.PicnicQuitConfirmWaitMilliseconds, "ピクニックを終わる", cancellationToken);
+            Press(SwitchButton.A, S.PicnicQuitDoneWaitMilliseconds, "「やめますか」に はい", cancellationToken);
+            if (Analyze(cancellationToken).Screen == GameScreen.Picnic)
+            {
+                throw new HatchStepException("ピクニックを終われませんでした。ピクニックを終わるボタンと待ち時間の設定を確認してください。");
+            }
+
+            _log("ピクニックを終わりました。");
+        }
+
         private void OpenBox(CancellationToken cancellationToken)
         {
             RequireAnalyzer("メニュー・ボックス画面");
@@ -1554,6 +1631,8 @@ namespace AutoGameApprication.EggHatching
             {
                 return;
             }
+
+            QuitPicnicIfOpen(cancellationToken);
 
             OpenMainMenu(cancellationToken);
             SelectCursorItem(GameScreen.MainMenu, S.MenuBoxIndex, "メニュー", cancellationToken);
