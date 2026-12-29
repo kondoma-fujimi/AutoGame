@@ -86,6 +86,9 @@ namespace AutoGameApprication.EggHatching
         /// <summary>この実行で孵化させて確認した数。</summary>
         public int HatchedTotal { get; private set; }
 
+        /// <summary>直前の孵化で孵ったタマゴの数（孵した数を数えるため）。-1 は不明（色違いの確認だけを実行したときなど）。</summary>
+        private int _lastHatchedCount = -1;
+
         private EggHatchSettings Egg => _settings.EggHatch;
 
         /// <summary>孵化用のポケモンの名前（孵化メニューで選ぶ）。</summary>
@@ -1756,6 +1759,7 @@ namespace AutoGameApprication.EggHatching
             }
 
             _log($"タマゴ {hatched} 個が孵りました。");
+            _lastHatchedCount = hatched;
         }
 
         /// <summary>ボックスを開いて、手持ちのタマゴを数える（閉じてフィールドへ戻る）。</summary>
@@ -1923,8 +1927,11 @@ namespace AutoGameApprication.EggHatching
                 hatched.Add(slot);
             }
 
-            HatchedTotal += hatched.Count;
-            _log($"色違いはいませんでした（今回 {hatched.Count} 匹、この実行で {HatchedTotal} 匹）。");
+            // 最後の回のようにタマゴが 5 個より少ないときは、前の回に孵ったポケモンが手持ちに残っているので、孵った数だけ数える。
+            int newlyHatched = _lastHatchedCount >= 0 ? Math.Min(_lastHatchedCount, hatched.Count) : hatched.Count;
+            _lastHatchedCount = -1;
+            HatchedTotal += newlyHatched;
+            _log($"色違いはいませんでした（確かめたのは {hatched.Count} 匹、今回孵ったのは {newlyHatched} 匹、この実行で {HatchedTotal} 匹）。");
             EggsInParty = -1;
             if (!S.MoveHatchedToBox || hatched.Count == 0)
             {
