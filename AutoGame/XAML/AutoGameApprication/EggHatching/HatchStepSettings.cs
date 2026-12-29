@@ -168,14 +168,30 @@ namespace AutoGameApprication.EggHatching
         /// <summary>孵化を待つ最大の時間（分）。</summary>
         public double HatchTimeoutMinutes { get; set; } = 10;
 
-        /// <summary>ピクニックを終えた後、走り回る場所（ベイクタウンの中など）へ歩くルート。空欄ならその場で走る。</summary>
+        /// <summary>
+        /// ピクニックの場所（バスケットの前でピクニックを終えたところ）から、走り回る場所（ベイクタウンの大通りなど）へ歩くルート。
+        /// 空欄なら、そらをとぶで町へ飛んでから HatchRoute を歩く。
+        /// </summary>
+        public string WalkToHatchRoute { get; set; } = string.Empty;
+
+        /// <summary>WalkToHatchRoute を歩いた後、マップで町に着いたか確かめ、着いていなければそらをとぶで町へ飛ぶ。</summary>
+        public bool CheckHatchArrival { get; set; } = true;
+
+        /// <summary>歩いた後、町（地図画像の町の位置）からこの距離（地図画像の px）以内にいれば着いたとみなす。</summary>
+        public double HatchArrivalRadius { get; set; } = 40;
+
+        /// <summary>そらをとぶで着いた町のポケモンセンターの前から、走り回る場所へ歩くルート。空欄ならその場で走る。</summary>
         public string HatchRoute { get; set; } = string.Empty;
 
+        /// <summary>歩くルートがあっても、走り回る前に必ずそらをとぶで町（ポケモンセンターの前）へ飛ぶ。</summary>
+        public bool AlwaysFlyBeforeHatch { get; set; }
+
         /// <summary>
-        /// ピクニックの後、走り回る前にそらをとぶで町（ポケモンセンターの前）へ飛ぶ（近くにいても飛ぶ）。
-        /// ピクニックを終わった時の向きでルートの行き先が変わるので、決まった場所から歩き出すため。
+        /// 古いプロジェクトファイルの読み込み用。false（飛ばずに HatchRoute をピクニックの場所から歩く）だったときは、
+        /// HatchRoute を WalkToHatchRoute へ移す。
         /// </summary>
-        public bool FlyBeforeHatch { get; set; } = true;
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public bool? FlyBeforeHatch { get; set; }
 
         /// <summary>ぐるぐる走るとき、スティックの向きを変える間隔（ミリ秒）。小さいほど小さな円になる。</summary>
         public int CircleStepMilliseconds { get; set; } = 120;
@@ -193,7 +209,7 @@ namespace AutoGameApprication.EggHatching
         public int ShinyMarkHeight { get; set; } = 40;
 
         /// <summary>範囲の中の白い画素の割合がこの値以上なら色違い候補とする。</summary>
-        public double ShinyMarkThreshold { get; set; } = 0.03;
+        public double ShinyMarkThreshold { get; set; } = 0.015;
 
         /// <summary>色違いでなかったポケモンを、孵化メニューで選んだ「孵化ポケモン」のボックスへ移す。</summary>
         public bool MoveHatchedToBox { get; set; }
@@ -233,6 +249,20 @@ namespace AutoGameApprication.EggHatching
             Parent2IconPng ??= Array.Empty<byte>();
             BasketRoute ??= string.Empty;
             HatchRoute ??= string.Empty;
+            WalkToHatchRoute ??= string.Empty;
+            if (FlyBeforeHatch == false && WalkToHatchRoute.Length == 0 && HatchRoute.Length > 0)
+            {
+                WalkToHatchRoute = HatchRoute;
+                HatchRoute = string.Empty;
+            }
+
+            FlyBeforeHatch = null;
+            HatchArrivalRadius = Math.Max(0, HatchArrivalRadius);
+            // 本物の色違いは 0.040〜0.044、通常は 0.000 だったので、前の既定（0.03）は見落としを防ぐため下げる。
+            if (Math.Abs(ShinyMarkThreshold - 0.03) < 1e-9)
+            {
+                ShinyMarkThreshold = 0.015;
+            }
         }
     }
 }

@@ -1545,26 +1545,79 @@ namespace AutoGameApprication.EggHatching
         /// <summary>ピクニックの後に、走り回る場所へ歩いた後か（タマゴの補充はボックスの中だけなので、続けて同じ場所で走る）。</summary>
         private bool _atHatchSpot;
 
-        private void Hatch(CancellationToken cancellationToken)
+        /// <summary>
+        /// ピクニックの場所から走り回る場所へ移動する。歩くルートがあれば歩き、町に着けなかったと分かった時だけそらをとぶで町へ飛ぶ。
+        /// 歩くルートが無い（または必ず飛ぶ設定の）ときは、そらをとぶで町へ飛んでから HatchRoute を歩く。
+        /// </summary>
+        private void GoToHatchSpot(CancellationToken cancellationToken)
         {
-            RequireOcr("「うまれた」の会話を読んで孵化を数える");
-            QuitPicnicIfOpen(cancellationToken);
+            if (!S.AlwaysFlyBeforeHatch && !string.IsNullOrWhiteSpace(S.WalkToHatchRoute))
+            {
+                _atTownStart = false;
+                MovementRoute walk = _settings.Navigation.FindRoute(S.WalkToHatchRoute)
+                    ?? throw new HatchStepException($"キャラクター移動にルート「{S.WalkToHatchRoute}」がありません。");
+                Confirm($"ルート「{walk.Name}」でピクニックの場所から走り回る場所へ歩く", cancellationToken);
+                _log($"ルート「{walk.Name}」で走り回る場所へ歩きます。");
+                CreateNavigationRunner().PlayRoute(walk, cancellationToken);
+                if (!S.CheckHatchArrival || ArrivedAtTown(cancellationToken))
+                {
+                    return;
+                }
 
-            CloseToField(cancellationToken);
-            if (!_atHatchSpot && S.FlyBeforeHatch)
+                _log("町に着けなかったので、そらをとぶで町へ移動してから歩きます。");
+            }
+            else
             {
                 // ピクニックを終わった時の向きでルートの行き先が変わるので、そらをとぶで町（ポケモンセンターの前）へ飛んでから歩く。
                 _log("走り回る前に、そらをとぶで町へ移動します。");
-                FlyToTownStart(CreateNavigationRunner(), cancellationToken);
             }
 
-            if (!string.IsNullOrWhiteSpace(S.HatchRoute) && !_atHatchSpot)
+            FlyToTownStart(CreateNavigationRunner(), cancellationToken);
+            if (!string.IsNullOrWhiteSpace(S.HatchRoute))
             {
                 _atTownStart = false;
                 MovementRoute route = _settings.Navigation.FindRoute(S.HatchRoute)
                     ?? throw new HatchStepException($"キャラクター移動にルート「{S.HatchRoute}」がありません。");
                 Confirm($"ルート「{route.Name}」で走り回る場所（ベイクタウンの中など）へ歩く", cancellationToken);
                 CreateNavigationRunner().PlayRoute(route, cancellationToken);
+            }
+        }
+
+        /// <summary>マップを開いて現在地を調べ、町から HatchArrivalRadius 以内なら着いたとみなす。分からなければ着いたとみなす。</summary>
+        private bool ArrivedAtTown(CancellationToken cancellationToken)
+        {
+            string town = S.TownName.Trim();
+            Point2d? townPosition = town.Length == 0 ? null : NavigationRunner.TownPosition(town);
+            if (townPosition is not Point2d target)
+            {
+                _log($"「{town}」の位置が地図画像に無いので、着いたかは確かめずに走ります。");
+                return true;
+            }
+
+            Confirm("マップを開いて町に着いたか確かめる", cancellationToken);
+            var here = CreateNavigationRunner().LocatePlayer(cancellationToken);
+            Press(SwitchButton.B, 800, "マップを閉じる", cancellationToken);
+            if (here is null)
+            {
+                _log("現在地が分からなかったので、着いたとみなして走ります。");
+                return true;
+            }
+
+            double distance = Math.Sqrt(Math.Pow(target.X - here.Value.Position.X, 2) + Math.Pow(target.Y - here.Value.Position.Y, 2));
+            bool arrived = distance <= S.HatchArrivalRadius;
+            _log($"歩いた後の現在地は地図画像の ({here.Value.Position.X:F0}, {here.Value.Position.Y:F0})・{here.Value.Area ?? "エリア不明"}、「{town}」まで {distance:F0}px（{S.HatchArrivalRadius:F0}px 以内なら着いた）→ {(arrived ? "着きました" : "着いていません")}。");
+            return arrived;
+        }
+
+        private void Hatch(CancellationToken cancellationToken)
+        {
+            RequireOcr("「うまれた」の会話を読んで孵化を数える");
+            QuitPicnicIfOpen(cancellationToken);
+
+            CloseToField(cancellationToken);
+            if (!_atHatchSpot)
+            {
+                GoToHatchSpot(cancellationToken);
             }
 
             _atHatchSpot = true;

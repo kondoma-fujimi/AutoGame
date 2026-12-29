@@ -178,9 +178,14 @@ namespace AutoGameApprication
                     AddInt("「やめますか」が出るまで待つ（ミリ秒）", () => s.PicnicQuitConfirmWaitMilliseconds, v => s.PicnicQuitConfirmWaitMilliseconds = v, 0, 10000,
                         "ボタンの後に確認が出るので A で終わります。手持ちの整理の前にもピクニックを終わります");
                     AddInt("A の後フィールドに戻るまで待つ（ミリ秒）", () => s.PicnicQuitDoneWaitMilliseconds, v => s.PicnicQuitDoneWaitMilliseconds = v, 0, 30000);
-                    AddBool("走る前にそらをとぶで町へ飛ぶ（近くにいても飛ぶ）", () => s.FlyBeforeHatch, v => s.FlyBeforeHatch = v,
-                        "ピクニックを終わった時の向きでルートの行き先が変わるので、町のポケモンセンターの前から歩き出します");
-                    AddChoice("走り回る場所へ歩くルート", RouteChoices(), () => s.HatchRoute, v => s.HatchRoute = v,
+                    AddChoice("ピクニックの場所から走り回る場所へ歩くルート", RouteChoices(), () => s.WalkToHatchRoute, v => s.WalkToHatchRoute = v,
+                        "バスケットの前でピクニックを終えたところから、ベイクタウンの大通りなどへ歩くルート。空欄ならそらをとぶで町へ飛んでから下のルートを歩きます");
+                    AddBool("歩いた後、マップで町に着いたか確かめる", () => s.CheckHatchArrival, v => s.CheckHatchArrival = v,
+                        "着いていなければ、そらをとぶで町へ飛んでから下のルートを歩きます。現在地が分からないときは着いたとみなします");
+                    AddDouble("着いたとみなす町からの距離（地図画像の px）", () => s.HatchArrivalRadius, v => s.HatchArrivalRadius = v, 0, 1000,
+                        "ログの「歩いた後の現在地」の距離を見て決めてください");
+                    AddBool("歩くルートがあっても必ずそらをとぶで町へ飛ぶ", () => s.AlwaysFlyBeforeHatch, v => s.AlwaysFlyBeforeHatch = v);
+                    AddChoice("そらをとぶの後、走り回る場所へ歩くルート", RouteChoices(), () => s.HatchRoute, v => s.HatchRoute = v,
                         "そらをとぶで着いたポケモンセンターの前から、ベイクタウンの大通りなど走り回る場所まで歩くルート。タマゴの補充の後は歩かず、同じ場所で走ります");
                     AddDouble("孵化を待つ最大（分）", () => s.HatchTimeoutMinutes, v => s.HatchTimeoutMinutes = v, 0.1, 120);
                     AddInt("スティックの入力を送り直す間隔（ミリ秒）", () => s.CircleStepMilliseconds, v => s.CircleStepMilliseconds = v, 30, 2000,
