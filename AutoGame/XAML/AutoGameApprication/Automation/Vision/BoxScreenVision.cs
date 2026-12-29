@@ -191,9 +191,29 @@ public static class BoxScreenVision
             return 0;
         }
 
+        using (var whole = new Mat(baseBgr, rect))
+        {
+            if (YellowFraction(whole) >= 0.3)
+            {
+                // カーソルのあるマスは黄色地で、上に三角の印が出る。三角をポケモンと数えないよう、上の 4 割を除いて比べる。
+                int top = rect.Height * 2 / 5;
+                rect = new Rect(rect.X, rect.Y + top, rect.Width, rect.Height - top);
+            }
+        }
+
         using var region = new Mat(baseBgr, rect);
         using Mat mask = ForegroundMask(region);
         return Cv2.CountNonZero(mask) / (double)(rect.Width * rect.Height);
+    }
+
+    /// <summary>黄色（カーソルのマスの地の色）の画素の割合。</summary>
+    private static double YellowFraction(Mat region)
+    {
+        using var hsv = new Mat();
+        using var yellow = new Mat();
+        Cv2.CvtColor(region, hsv, ColorConversionCodes.BGR2HSV);
+        Cv2.InRange(hsv, new Scalar(18, 120, 150), new Scalar(38, 255, 255), yellow);
+        return Cv2.CountNonZero(yellow) / (double)(region.Width * region.Height);
     }
 
     /// <summary>空の欄はほぼ背景色だけなので、この割合より多く背景と違う色があればポケモンがいるとみなす。</summary>
