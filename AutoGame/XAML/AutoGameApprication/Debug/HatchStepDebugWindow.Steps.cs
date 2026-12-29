@@ -178,11 +178,13 @@ namespace AutoGameApprication
                     AddInt("「やめますか」が出るまで待つ（ミリ秒）", () => s.PicnicQuitConfirmWaitMilliseconds, v => s.PicnicQuitConfirmWaitMilliseconds = v, 0, 10000,
                         "ボタンの後に確認が出るので A で終わります。手持ちの整理の前にもピクニックを終わります");
                     AddInt("A の後フィールドに戻るまで待つ（ミリ秒）", () => s.PicnicQuitDoneWaitMilliseconds, v => s.PicnicQuitDoneWaitMilliseconds = v, 0, 30000);
+                    AddBool("走る前にそらをとぶで町へ飛ぶ（近くにいても飛ぶ）", () => s.FlyBeforeHatch, v => s.FlyBeforeHatch = v,
+                        "ピクニックを終わった時の向きでルートの行き先が変わるので、町のポケモンセンターの前から歩き出します");
                     AddChoice("走り回る場所へ歩くルート", RouteChoices(), () => s.HatchRoute, v => s.HatchRoute = v,
-                        "ピクニックを終えた場所から、ベイクタウンの中など走り回る場所まで歩くルート。タマゴの補充の後は歩かず、同じ場所で走ります");
+                        "そらをとぶで着いたポケモンセンターの前から、ベイクタウンの大通りなど走り回る場所まで歩くルート。タマゴの補充の後は歩かず、同じ場所で走ります");
                     AddDouble("孵化を待つ最大（分）", () => s.HatchTimeoutMinutes, v => s.HatchTimeoutMinutes = v, 0.1, 120);
-                    AddInt("スティックの向きを変える間隔（ミリ秒）", () => s.CircleStepMilliseconds, v => s.CircleStepMilliseconds = v, 30, 2000,
-                        "16 回で 1 周します。小さいほど小さな円を描きます");
+                    AddInt("スティックの入力を送り直す間隔（ミリ秒）", () => s.CircleStepMilliseconds, v => s.CircleStepMilliseconds = v, 30, 2000,
+                        "左スティックを前、右スティック（視点）を右に倒し続けて、ほぼ同じ場所で回ります。戦闘になったら「にげる」で逃げます");
                     AddInt("会話を読む間隔（ミリ秒）", () => s.DialogCheckMilliseconds, v => s.DialogCheckMilliseconds = v, 300, 10000);
                     AddInt("手持ちのタマゴの数（この工程だけ実行するとき）", () => s.EggsPerBatch, v => s.EggsPerBatch = v, 1, 5);
                     break;

@@ -516,6 +516,18 @@ namespace AutoGameApprication.EggHatching
                 }
             }
 
+            // バスケットで受け取ったタマゴは、手持ちがいっぱいなら最後に開いていたボックスの空きから入るので、そのボックスを覚えておく。
+            MoveCursorForBoxName(cancellationToken);
+            using (Mat lastBox = CaptureBase(cancellationToken))
+            {
+                (string text, int index) = ReadBoxName(lastBox);
+                _eggLandingBox = index;
+                _eggBoxOffset = 0;
+                _log(index >= 0
+                    ? $"最後に開いていたボックスは{BoxName(index)}です。受け取ったタマゴはここから探します。"
+                    : $"最後に開いていたボックスの名前が読めません（{PokemonNameMatcher.Display(text)}）。タマゴは設定のボックスから探します。");
+            }
+
             _log("親1・親2を手持ちに加えました。");
             CloseToField(cancellationToken);
         }
@@ -939,17 +951,23 @@ namespace AutoGameApprication.EggHatching
                 }
 
                 // タマゴがあれば受け取り、「まだ 中には 何も 入っていないようだ」が出るまでバスケットを確かめ直す。
+                int receivedNow = 0;
                 for (int look = 0; look < 10; look++)
                 {
-                    BasketResult result = CollectBasket(cancellationToken);
+                    BasketResult result = CollectBasket(receivedNow > 0, cancellationToken);
                     if (result != BasketResult.Received)
                     {
                         break;
                     }
 
-                    EggsReceived++;
-                    _log($"タマゴを受け取りました（この実行で {EggsReceived} 回）。もう一度バスケットを確かめます。");
+                    receivedNow += _lastBasketEggs;
+                    EggsReceived += _lastBasketEggs;
+                    _log($"タマゴを {_lastBasketEggs} 個受け取りました。もう一度バスケットを確かめます。");
                 }
+
+                _log(receivedNow > 0
+                    ? $"[{cycle} 回目] タマゴを {receivedNow} 個受け取りました（この実行で {EggsReceived} 個）。"
+                    : $"[{cycle} 回目] バスケットはまだ空でした。");
             }
             while (DateTimeOffset.UtcNow < end);
 
@@ -977,7 +995,10 @@ namespace AutoGameApprication.EggHatching
         /// <summary>バスケットからタマゴを受け取った回数（この実行の間）。</summary>
         public int EggsReceived { get; private set; }
 
-        private BasketResult CollectBasket(CancellationToken cancellationToken)
+        /// <summary>最後にバスケットで受け取ったタマゴの数（「タマゴを 2個 引きとりますか？」の数。読めなければ 1）。</summary>
+        private int _lastBasketEggs;
+
+        private BasketResult CollectBasket(bool afterReceiving, CancellationToken cancellationToken)
         {
             if (!string.IsNullOrWhiteSpace(S.BasketRoute) && !_atBasket)
             {
@@ -1023,13 +1044,15 @@ namespace AutoGameApprication.EggHatching
                 if (dialog.Contains("引きと", StringComparison.Ordinal) || dialog.Contains("引き取", StringComparison.Ordinal))
                 {
                     // 「タマゴを 引きとりますか？」→ はい / いいえ。カーソルは「はい」にあるので、次の A で受け取る。
-                    _log("バスケットにタマゴが入っていました。「はい」で受け取ります。");
+                    var count = System.Text.RegularExpressions.Regex.Match(dialog.Normalize(System.Text.NormalizationForm.FormKC), @"(\d+)\s*個");
+                    _lastBasketEggs = count.Success && int.TryParse(count.Groups[1].Value, out int n) && n > 0 ? n : 1;
+                    _log($"バスケットにタマゴが入っていました（{_lastBasketEggs} 個）。「はい」で受け取ります。");
                     result = BasketResult.Received;
                 }
 
                 if (dialog.Contains("何も", StringComparison.Ordinal) || dialog.Contains("入っていない", StringComparison.Ordinal))
                 {
-                    _log("バスケットはまだ空でした。");
+                    _log(afterReceiving ? "バスケットは空になりました。" : "バスケットの中は空でした。");
                     Press(SwitchButton.A, 800, "会話を閉じる", cancellationToken);
                     return BasketResult.Empty;
                 }
@@ -1399,6 +1422,14 @@ namespace AutoGameApprication.EggHatching
         private int _eggBoxOffset;
 
         /// <summary>
+        /// バスケットで受け取ったタマゴが入るボックス（親を手持ちに加えた時に最後に開いていたボックス）。分からなければ -1。
+        /// 手持ちがいっぱいのとき、タマゴは設定のボックスではなく、最後に開いていたボックスの空きから入る。
+        /// </summary>
+        private int _eggLandingBox = -1;
+
+        private int EggStartBox => _eggLandingBox >= 0 && _eggLandingBox < BoxCount ? _eggLandingBox : S.EggBox - 1;
+
+        /// <summary>
         /// 手持ちのタマゴを入れる位置（設定の位置から下）を確かめ、空いているところと、孵ったポケモンがいるところに、
         /// ボックスのタマゴを入れる。孵ったポケモンとは入れかえになる（孵ったポケモンはタマゴがいたマスへ入る）。
         /// タマゴは設定のボックスから探し、無くなったら R で次のボックスへ進む。手持ちのタマゴの数を返す（0 ならタマゴが無い）。
@@ -1448,7 +1479,7 @@ namespace AutoGameApprication.EggHatching
             {
                 for (int offset = _eggBoxOffset; offset < BoxCount && moved < wanted; offset++)
                 {
-                    int box = (S.EggBox - 1 + offset) % BoxCount;
+                    int box = (EggStartBox + offset) % BoxCount;
                     if (offset == _eggBoxOffset)
                     {
                         GoToBox(box, cancellationToken);
@@ -1513,8 +1544,16 @@ namespace AutoGameApprication.EggHatching
             QuitPicnicIfOpen(cancellationToken);
 
             CloseToField(cancellationToken);
+            if (!_atHatchSpot && S.FlyBeforeHatch)
+            {
+                // ピクニックを終わった時の向きでルートの行き先が変わるので、そらをとぶで町（ポケモンセンターの前）へ飛んでから歩く。
+                _log("走り回る前に、そらをとぶで町へ移動します。");
+                FlyToTownStart(CreateNavigationRunner(), cancellationToken);
+            }
+
             if (!string.IsNullOrWhiteSpace(S.HatchRoute) && !_atHatchSpot)
             {
+                _atTownStart = false;
                 MovementRoute route = _settings.Navigation.FindRoute(S.HatchRoute)
                     ?? throw new HatchStepException($"キャラクター移動にルート「{S.HatchRoute}」がありません。");
                 Confirm($"ルート「{route.Name}」で走り回る場所（ベイクタウンの中など）へ歩く", cancellationToken);
@@ -1530,7 +1569,6 @@ namespace AutoGameApprication.EggHatching
             int hatched = 0;
             var clock = Stopwatch.StartNew();
             var dialogClock = Stopwatch.StartNew();
-            double angle = 0;
             try
             {
                 while (hatched < expected)
@@ -1541,10 +1579,9 @@ namespace AutoGameApprication.EggHatching
                         throw new HatchStepException($"{timeout.TotalMinutes:0.#} 分走っても {expected} 個中 {hatched} 個しか孵りませんでした。");
                     }
 
-                    byte x = (byte)Math.Clamp(128 + Math.Round(127 * Math.Cos(angle)), 0, 255);
-                    byte y = (byte)Math.Clamp(128 + Math.Round(127 * Math.Sin(angle)), 0, 255);
-                    _controller.SendAutomaticReport(0, leftX: x, leftY: y);
-                    angle += Math.PI / 8;
+                    // 左スティックを前、右スティック（視点）を右に倒し続けると、ほぼ同じ場所で回る
+                    // （左スティックだけを回すと視点が追いかけて少しずつずれ、町の外へ出てしまう）。
+                    _controller.SendAutomaticReport(0, leftX: 0x80, leftY: 0x00, rightX: 0xFF, rightY: 0x80);
                     Sleep(S.CircleStepMilliseconds, cancellationToken);
 
                     if (dialogClock.ElapsedMilliseconds < S.DialogCheckMilliseconds)
@@ -1553,6 +1590,13 @@ namespace AutoGameApprication.EggHatching
                     }
 
                     dialogClock.Restart();
+                    if (IsInBattle(cancellationToken))
+                    {
+                        _controller.ReleaseAutomaticInputs();
+                        EscapeBattle(cancellationToken);
+                        continue;
+                    }
+
                     string text = ReadDialog(cancellationToken);
                     if (text.Contains("うまれた", StringComparison.Ordinal) || text.Contains("生まれた", StringComparison.Ordinal))
                     {
@@ -1576,6 +1620,54 @@ namespace AutoGameApprication.EggHatching
 
             _log($"タマゴ {hatched} 個が孵りました。");
         }
+
+        /// <summary>戦闘のコマンドの「にげる」の欄（1280x720）。</summary>
+        private static readonly Rect RunCommandArea = new(1030, 640, 160, 50);
+
+        /// <summary>野生のポケモンとの戦闘中か（右下のコマンドに「にげる」が出ているか）。</summary>
+        private bool IsInBattle(CancellationToken cancellationToken)
+        {
+            using Mat frame = CaptureBase(cancellationToken);
+            return ReadText(frame, RunCommandArea).Contains("げる", StringComparison.Ordinal);
+        }
+
+        /// <summary>↓で「にげる」（行が黄色になる）に合わせて A で逃げる。逃げられなければ何度かやり直す。</summary>
+        private void EscapeBattle(CancellationToken cancellationToken)
+        {
+            BattlesEscaped++;
+            _log($"野生のポケモンとの戦闘になったので、にげます（この実行で {BattlesEscaped} 回目）。");
+            for (int attempt = 0; attempt < 5; attempt++)
+            {
+                for (int move = 0; move < 4; move++)
+                {
+                    using Mat frame = CaptureBase(cancellationToken);
+                    using var area = new Mat(frame, RunCommandArea);
+                    using var hsv = new Mat();
+                    using var yellow = new Mat();
+                    Cv2.CvtColor(area, hsv, ColorConversionCodes.BGR2HSV);
+                    Cv2.InRange(hsv, new Scalar(18, 120, 150), new Scalar(38, 255, 255), yellow);
+                    if (Cv2.CountNonZero(yellow) >= RunCommandArea.Width * RunCommandArea.Height * 0.3)
+                    {
+                        break;
+                    }
+
+                    Press(SwitchButton.DpadDown, 500, "「にげる」に合わせる", cancellationToken, confirm: false);
+                }
+
+                Press(SwitchButton.A, 7000, "にげる", cancellationToken, confirm: false);
+                FinishDialog(cancellationToken);
+                if (!IsInBattle(cancellationToken))
+                {
+                    _log("にげました。走るのを続けます。");
+                    return;
+                }
+            }
+
+            throw new HatchStepException("戦闘からにげられませんでした。");
+        }
+
+        /// <summary>この実行で戦闘からにげた回数。</summary>
+        public int BattlesEscaped { get; private set; }
 
         /// <summary>「うまれた」の会話が消えるまで A で送る。</summary>
         /// <summary>

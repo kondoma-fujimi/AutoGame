@@ -171,6 +171,12 @@ namespace AutoGameApprication.EggHatching
         /// <summary>ピクニックを終えた後、走り回る場所（ベイクタウンの中など）へ歩くルート。空欄ならその場で走る。</summary>
         public string HatchRoute { get; set; } = string.Empty;
 
+        /// <summary>
+        /// ピクニックの後、走り回る前にそらをとぶで町（ポケモンセンターの前）へ飛ぶ（近くにいても飛ぶ）。
+        /// ピクニックを終わった時の向きでルートの行き先が変わるので、決まった場所から歩き出すため。
+        /// </summary>
+        public bool FlyBeforeHatch { get; set; } = true;
+
         /// <summary>ぐるぐる走るとき、スティックの向きを変える間隔（ミリ秒）。小さいほど小さな円になる。</summary>
         public int CircleStepMilliseconds { get; set; } = 120;
 
