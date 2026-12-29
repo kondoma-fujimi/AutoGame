@@ -1490,6 +1490,65 @@ namespace AutoGameApprication.Navigation
         }
 
         /// <summary>今のカーソルの上に出ている札を読む。</summary>
+        /// <summary>
+        /// マップを開いた直後（縮尺を変える前）に、目的地がすぐ近くにあるか確かめる。今の位置の札を読み、
+        /// 違えば左スティックを上下左右へ少し（nudgeMilliseconds）ずつ倒して札を読む（近くのアイコンにカーソルが吸いつく）。
+        /// 目的地の札が出たらそのまま（カーソルは目的地の上）true。出なければ倒した分を戻して false。
+        /// 町のすぐ外など、プレイヤーのアイコンが町のアイコンに重なる所では、地図と重ねる方法でカーソルの位置を見失いやすいため。
+        /// </summary>
+        public bool TryNearbyLabel(string destinationName, int nudgeMilliseconds, CancellationToken cancellationToken)
+        {
+            if (_labels is null)
+            {
+                return false;
+            }
+
+            var nudges = new (byte X, byte Y, byte BackX, byte BackY, string Name)[]
+            {
+                (0x80, 0x80, 0x80, 0x80, "今の位置"),
+                (0xFF, 0x80, 0x00, 0x80, "右"),
+                (0x00, 0x80, 0xFF, 0x80, "左"),
+                (0x80, 0x00, 0x80, 0xFF, "上"),
+                (0x80, 0xFF, 0x80, 0x00, "下")
+            };
+            Frame current = Frame.Capture(_io, cancellationToken);
+            try
+            {
+                foreach (var nudge in nudges)
+                {
+                    bool moved = nudge.X != 0x80 || nudge.Y != 0x80;
+                    if (moved)
+                    {
+                        _io.SetLeftStick(nudge.X, nudge.Y);
+                        _io.Wait(nudgeMilliseconds, cancellationToken);
+                        _io.Release();
+                    }
+
+                    string? label = ReadPopup(ref current, cancellationToken);
+                    if (label is not null && MapNames.Same(label, destinationName))
+                    {
+                        _log($"近くに「{destinationName}」の札が出ました（{nudge.Name}）。このまま決定します。");
+                        return true;
+                    }
+
+                    _log($"  {nudge.Name}: {(label is null ? "札なし" : $"札「{label}」")}");
+                    if (moved)
+                    {
+                        _io.SetLeftStick(nudge.BackX, nudge.BackY);
+                        _io.Wait(nudgeMilliseconds, cancellationToken);
+                        _io.Release();
+                        _io.Wait(200, cancellationToken);
+                    }
+                }
+            }
+            finally
+            {
+                current.Dispose();
+            }
+
+            return false;
+        }
+
         public string? ManualReadName(CancellationToken cancellationToken)
         {
             if (_labels is null)

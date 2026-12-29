@@ -68,6 +68,18 @@ namespace AutoGameApprication.Navigation
 
         public void FlyTo(MapDestination destination, CancellationToken cancellationToken)
         {
+            if (Map.NearbyNudgeMilliseconds > 0 && WindowsOcrLabelReader.Shared.IsAvailable)
+            {
+                // 目的地のすぐ近くでは、縮尺を変える前に少しだけカーソルを動かして札を読むほうが確か（町のすぐ外のピクニックの場所など）。
+                OpenMap(cancellationToken);
+                _log($"マップを開いたまま、近くに「{destination.Name}」の札が出ないか確かめます。");
+                if (CreateNavigator().TryNearbyLabel(destination.Name, Map.NearbyNudgeMilliseconds, cancellationToken))
+                {
+                    ConfirmFly(destination.Name, cancellationToken);
+                    return;
+                }
+            }
+
             if (UsableAtlas() is { } namedAtlas && namedAtlas.FindNamed(destination.Name) is { } namedIcon)
             {
                 // 地図作成で札の名前を読んだ地図があれば、それを使う（左上を原点にした座標で向かい、札で確かめる）。

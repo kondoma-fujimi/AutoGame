@@ -214,6 +214,12 @@ namespace AutoGameApprication.Navigation
         /// </summary>
         public List<TimedButton> ConfirmSequence { get; set; } = DefaultConfirmSequence();
 
+        /// <summary>
+        /// そらをとぶの前に、マップを開いた直後（縮尺を変える前）に左スティックを上下左右へ倒して近くの札を確かめる時間（ミリ秒）。
+        /// 0 なら確かめない。
+        /// </summary>
+        public int NearbyNudgeMilliseconds { get; set; } = 50;
+
         public static List<TimedButton> DefaultConfirmSequence() => new()
         {
             new TimedButton { Button = SwitchButton.A, WaitAfterMilliseconds = 1200 },
