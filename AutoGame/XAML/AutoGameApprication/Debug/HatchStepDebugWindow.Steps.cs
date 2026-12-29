@@ -259,6 +259,11 @@ namespace AutoGameApprication
         private void AddParent(string label, PokemonBoxSelection selection, Func<byte[]> getIcon, Action<byte[]> setIcon)
         {
             AddPokemonSelection(label, selection, null);
+            AddChoice($"{label}の言語", LanguageChoices(), () => ((int)selection.Language).ToString(), value =>
+            {
+                selection.Language = (NameLanguage)int.Parse(value);
+                _eggSettingsChanged?.Invoke();
+            }, "右上の名前の文字で見分けます（英語のタマゲタケなら Foongus と出るので「英語など」）。指定なしなら、国際孵化になるよう言語の違う 2 匹を優先します");
             AddIcon($"{label}の見本のアイコン（任意）", getIcon, setIcon);
         }
 
@@ -361,6 +366,15 @@ namespace AutoGameApprication
             Egg.Hatch.BoxName = index >= 0 && index < Egg.BoxNames.Count ? Egg.BoxNames[index] : string.Empty;
             _eggSettingsChanged?.Invoke();
         }
+
+        public static List<(string Label, string Value)> LanguageChoices() => new()
+        {
+            ("指定なし", ((int)NameLanguage.Unknown).ToString()),
+            ("日本語", ((int)NameLanguage.Japanese).ToString()),
+            ("英語など（アルファベット）", ((int)NameLanguage.Latin).ToString()),
+            ("韓国語", ((int)NameLanguage.Korean).ToString()),
+            ("中国語", ((int)NameLanguage.Chinese).ToString())
+        };
 
         private List<(string Label, string Value)> RouteChoices()
         {

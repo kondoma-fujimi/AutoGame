@@ -276,6 +276,17 @@ namespace AutoGameApprication.EggHatching
 
             /// <summary>手持ちに入れた個体の言語（右上のニックネームの文字で見分ける）。</summary>
             public NameLanguage Language { get; set; }
+
+            /// <summary>設定で指定した言語（Unknown は指定なし）。</summary>
+            public NameLanguage RequiredLanguage => Selection.Language;
+
+            /// <summary>この言語の個体を親にしてよいか。</summary>
+            public bool Accepts(NameLanguage language) => RequiredLanguage == NameLanguage.Unknown || language == RequiredLanguage;
+
+            /// <summary>ログ用の名前（言語の指定があれば付ける）。</summary>
+            public string Describe => RequiredLanguage == NameLanguage.Unknown
+                ? Name
+                : $"{Name}（{PokemonNameMatcher.DisplayLanguage(RequiredLanguage)}）";
         }
 
         /// <summary>2 匹の親の言語が分かっていて違えば国際孵化。</summary>
@@ -284,7 +295,9 @@ namespace AutoGameApprication.EggHatching
             parents[0].Language != parents[1].Language;
 
         private bool ParentsDone(IReadOnlyList<ParentTarget> parents) =>
-            parents.All(parent => parent.Settled) && (!S.PreferInternational || IsInternational(parents) || _noInternationalPair);
+            parents.All(parent => parent.Settled) &&
+            (!S.PreferInternational || IsInternational(parents) || _noInternationalPair ||
+             parents.All(parent => parent.RequiredLanguage != NameLanguage.Unknown));
 
         /// <summary>この実行で、ボックスを探しても国際孵化になる組み合わせが無かった（次の回からは探さない）。</summary>
         private bool _noInternationalPair;
@@ -332,7 +345,7 @@ namespace AutoGameApprication.EggHatching
                 foreach (ParentTarget parent in parents)
                 {
                     var excluded = new HashSet<int>(parents.Where(other => other.Settled).Select(other => other.Slot));
-                    int inParty = FindInParty(parent.Name, excluded, cancellationToken);
+                    int inParty = FindParentInParty(parent, excluded, cancellationToken);
                     if (inParty < 0)
                     {
                         continue;
@@ -413,11 +426,12 @@ namespace AutoGameApprication.EggHatching
                 foreach (ParentTarget parent in parents.Where(parent => !parent.Settled))
                 {
                     _log($"{parent.Label}「{parent.Name}」がボックスにいないので、手持ちを確かめます。");
-                    int inParty = FindInParty(parent.Name, settledSlots, cancellationToken);
+                    int inParty = FindParentInParty(parent, settledSlots, cancellationToken);
                     if (inParty < 0)
                     {
                         throw new HatchStepException(
-                            $"{parent.Label}「{parent.Name}」がボックスにも手持ちにも見つかりません。" +
+                            $"{parent.Label}「{parent.Describe}」がボックスにも手持ちにも見つかりません。" +
+                            (parent.RequiredLanguage == NameLanguage.Unknown ? "" : "（言語の指定に合う個体がいません。言語を「指定なし」にすると、ほかの言語の個体も使います）") +
                             (S.SearchAllBoxes ? "" : "ほかのボックスも探すときは「全部のボックスを探す」をオンにしてください。"));
                     }
 
@@ -542,7 +556,7 @@ namespace AutoGameApprication.EggHatching
                 (string nickname, string species) = ReadSelectedName(cell, cancellationToken);
                 NameLanguage language = PokemonNameMatcher.LanguageOf(nickname);
                 _log($"  {cell}: {PokemonNameMatcher.Display(nickname)} / {PokemonNameMatcher.Display(species)}（{PokemonNameMatcher.DisplayLanguage(language)}）");
-                ParentTarget? found = parents.FirstOrDefault(parent => !parent.Settled && IsName(nickname, species, parent.Name));
+                ParentTarget? found = parents.FirstOrDefault(parent => !parent.Settled && IsName(nickname, species, parent.Name) && parent.Accepts(language));
                 if (found is not null)
                 {
                     _log($"{found.Label}「{found.Name}」を{boxLabel}の{cell}で見つけました。手持ち{found.Slot + 1}へ移します。");
@@ -559,7 +573,8 @@ namespace AutoGameApprication.EggHatching
 
                 // 2 匹とも手持ちにいて同じ言語なら、もう一方と言語の違う個体と入れかえる。
                 // もう一方がまだ決まっていなくて入れかえられないときは、覚えておいて最後に使う。
-                foreach (ParentTarget parent in parents.Where(parent => parent.Settled && IsName(nickname, species, parent.Name) && parent.Language != language))
+                foreach (ParentTarget parent in parents.Where(parent => parent.Settled && parent.RequiredLanguage == NameLanguage.Unknown &&
+                                                                       IsName(nickname, species, parent.Name) && parent.Language != language))
                 {
                     _alternates.Add((parent, _currentBoxIndex, cell, language));
                 }
@@ -568,7 +583,7 @@ namespace AutoGameApprication.EggHatching
                 {
                     ParentTarget other = parents[0] == parent ? parents[1] : parents[0];
                     bool sameAsOther = parent.Language == other.Language || parent.Language == NameLanguage.Unknown;
-                    if (!parent.Settled || !other.Settled || other.Language == NameLanguage.Unknown ||
+                    if (!parent.Settled || !other.Settled || other.Language == NameLanguage.Unknown || parent.RequiredLanguage != NameLanguage.Unknown ||
                         !sameAsOther || language == other.Language || !IsName(nickname, species, parent.Name))
                     {
                         continue;
@@ -602,6 +617,42 @@ namespace AutoGameApprication.EggHatching
             return PokemonNameMatcher.LanguageOf(nickname);
         }
 
+
+        /// <summary>手持ちから親（名前が一致し、言語の指定があればその言語）を探す。いなければ -1。</summary>
+        private int FindParentInParty(ParentTarget parent, ISet<int> excludedSlots, CancellationToken cancellationToken)
+        {
+            for (int slot = 0; slot < BoxScreenVision.PartyCount; slot++)
+            {
+                if (excludedSlots.Contains(slot))
+                {
+                    continue;
+                }
+
+                BoxPosition position = BoxPosition.PartySlot(slot);
+                MoveCursor(position, cancellationToken);
+                using Mat frame = CaptureBase(cancellationToken);
+                if (!BoxScreenVision.IsOccupied(frame, position))
+                {
+                    continue;
+                }
+
+                (string nickname, string species) = ReadNames(frame);
+                if (!IsName(nickname, species, parent.Name))
+                {
+                    continue;
+                }
+
+                NameLanguage language = PokemonNameMatcher.LanguageOf(nickname);
+                if (parent.Accepts(language))
+                {
+                    return slot;
+                }
+
+                _log($"手持ち{slot + 1}は{parent.Label}「{parent.Name}」ですが、{PokemonNameMatcher.DisplayLanguage(language)}なので使いません（指定: {PokemonNameMatcher.DisplayLanguage(parent.RequiredLanguage)}）。");
+            }
+
+            return -1;
+        }
 
         /// <summary>手持ちから名前の一致するポケモンを探す。いなければ -1。</summary>
         private int FindInParty(string name, ISet<int> excludedSlots, CancellationToken cancellationToken)

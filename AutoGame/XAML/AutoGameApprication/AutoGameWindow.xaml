@@ -1,7 +1,7 @@
 <Window x:Class="AutoGameApprication.AutoGameWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="AutoGame" Width="800" Height="437"
+        Title="AutoGame" Width="900" Height="437"
         ResizeMode="NoResize" WindowStartupLocation="CenterOwner"
         Style="{StaticResource DexWindowStyle}" Tag="AUTO HATCH">
     <Window.Resources>
@@ -63,8 +63,12 @@
         <ComboBox x:Name="Parent1ComboBox" Grid.Row="1" Grid.Column="2" Style="{StaticResource PokemonComboStyle}"
                   VerticalAlignment="Center" SelectionChanged="PokemonComboBox_SelectionChanged"
                   LostKeyboardFocus="PokemonComboBox_LostKeyboardFocus" KeyDown="PokemonComboBox_KeyDown" />
-        <Button Grid.Row="1" Grid.Column="3" Content="画像" Width="44" Margin="4,8" Tag="Parent1"
-                ToolTip="ドット絵の一覧から選ぶ" Click="PickPokemonButton_Click" />
+        <StackPanel Grid.Row="1" Grid.Column="3" Orientation="Horizontal">
+            <Button Content="画像" Width="44" Margin="4,8" Tag="Parent1"
+                    ToolTip="ドット絵の一覧から選ぶ" Click="PickPokemonButton_Click" />
+            <ComboBox x:Name="Parent1LanguageComboBox" Width="96" Margin="0,8,4,8"
+                      ToolTip="親の言語。英語のタマゲタケ（Foongus）なら「英語など」。指定なしなら、国際孵化になるよう言語の違う2匹を優先します" />
+        </StackPanel>
         <TextBlock Text="ボックス：" Grid.Row="1" Grid.Column="4" VerticalAlignment="Center" HorizontalAlignment="Right" />
         <ComboBox x:Name="Parent1BoxComboBox" Grid.Row="1" Grid.Column="5" Margin="0,8" />
         <Button Grid.Row="1" Grid.Column="6" Content="編集" Width="44" Margin="4,8,0,8"
@@ -77,8 +81,12 @@
         <ComboBox x:Name="Parent2ComboBox" Grid.Row="2" Grid.Column="2" Style="{StaticResource PokemonComboStyle}"
                   VerticalAlignment="Center" SelectionChanged="PokemonComboBox_SelectionChanged"
                   LostKeyboardFocus="PokemonComboBox_LostKeyboardFocus" KeyDown="PokemonComboBox_KeyDown" />
-        <Button Grid.Row="2" Grid.Column="3" Content="画像" Width="44" Margin="4,8" Tag="Parent2"
-                ToolTip="ドット絵の一覧から選ぶ" Click="PickPokemonButton_Click" />
+        <StackPanel Grid.Row="2" Grid.Column="3" Orientation="Horizontal">
+            <Button Content="画像" Width="44" Margin="4,8" Tag="Parent2"
+                    ToolTip="ドット絵の一覧から選ぶ" Click="PickPokemonButton_Click" />
+            <ComboBox x:Name="Parent2LanguageComboBox" Width="96" Margin="0,8,4,8"
+                      ToolTip="親の言語。英語のタマゲタケ（Foongus）なら「英語など」。指定なしなら、国際孵化になるよう言語の違う2匹を優先します" />
+        </StackPanel>
         <TextBlock Text="ボックス：" Grid.Row="2" Grid.Column="4" VerticalAlignment="Center" HorizontalAlignment="Right" />
         <ComboBox x:Name="Parent2BoxComboBox" Grid.Row="2" Grid.Column="5" Margin="0,8" />
         <Button Grid.Row="2" Grid.Column="6" Content="編集" Width="44" Margin="4,8,0,8"

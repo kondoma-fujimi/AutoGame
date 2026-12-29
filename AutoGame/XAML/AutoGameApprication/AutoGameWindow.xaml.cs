@@ -71,6 +71,8 @@ namespace AutoGameApprication
             SelectBox(Parent2BoxComboBox, egg.Parent2);
             SelectBox(HatchBoxComboBox, egg.Hatch);
             SelectBox(HatcherBoxComboBox, egg.Hatcher);
+            SelectLanguage(Parent1LanguageComboBox, egg.Parent1);
+            SelectLanguage(Parent2LanguageComboBox, egg.Parent2);
 
             DesiredCountTextBox.Text = egg.DesiredCount.ToString();
         }
@@ -83,6 +85,8 @@ namespace AutoGameApprication
             ReadSelection(Parent2ComboBox, Parent2BoxComboBox, egg.Parent2);
             ReadSelection(HatchComboBox, HatchBoxComboBox, egg.Hatch);
             ReadSelection(HatcherComboBox, HatcherBoxComboBox, egg.Hatcher);
+            ReadLanguage(Parent1LanguageComboBox, egg.Parent1);
+            ReadLanguage(Parent2LanguageComboBox, egg.Parent2);
             if (int.TryParse(DesiredCountTextBox.Text.Trim(), out int desiredCount) && desiredCount > 0)
             {
                 egg.DesiredCount = desiredCount;
@@ -105,6 +109,32 @@ namespace AutoGameApprication
                 // このゲームタイトルに出ないポケモンや、Debug の画面で入れたニックネームも名前は残しておく
                 comboBox.Text = selection.PokemonName ?? string.Empty;
             }
+        }
+
+        private static readonly (string Label, Automation.Vision.NameLanguage Value)[] LanguageItems =
+        {
+            ("指定なし", Automation.Vision.NameLanguage.Unknown),
+            ("日本語", Automation.Vision.NameLanguage.Japanese),
+            ("英語など", Automation.Vision.NameLanguage.Latin),
+            ("韓国語", Automation.Vision.NameLanguage.Korean),
+            ("中国語", Automation.Vision.NameLanguage.Chinese)
+        };
+
+        private static void SelectLanguage(ComboBox comboBox, PokemonBoxSelection selection)
+        {
+            if (comboBox.ItemsSource is null)
+            {
+                comboBox.ItemsSource = LanguageItems.Select(item => item.Label).ToList();
+            }
+
+            int index = Array.FindIndex(LanguageItems, item => item.Value == selection.Language);
+            comboBox.SelectedIndex = index < 0 ? 0 : index;
+        }
+
+        private static void ReadLanguage(ComboBox comboBox, PokemonBoxSelection selection)
+        {
+            int index = comboBox.SelectedIndex;
+            selection.Language = index >= 0 && index < LanguageItems.Length ? LanguageItems[index].Value : Automation.Vision.NameLanguage.Unknown;
         }
 
         private static void SelectBox(ComboBox comboBox, PokemonBoxSelection selection)
