@@ -83,6 +83,7 @@ namespace AutoGameApprication.Projects
             settings.GameTitleId ??= string.Empty;
             settings.EggHatch ??= new EggHatching.EggHatchSettings();
             settings.EggHatch.Normalize();
+            settings.Navigation?.Map?.Normalize();
             if (string.IsNullOrWhiteSpace(settings.ProjectName))
             {
                 settings.ProjectName = Path.GetFileNameWithoutExtension(filePath);

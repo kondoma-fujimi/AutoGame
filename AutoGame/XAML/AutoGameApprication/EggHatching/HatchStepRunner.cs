@@ -1237,8 +1237,8 @@ namespace AutoGameApprication.EggHatching
         }
 
         /// <summary>
-        /// 選んでいるポケモンの特性を読む。右の欄に「とくせい」が出ていない（ジャッジの表示など）ときは、
-        /// X（モード切りかえ）で表示を切りかえてから読む。
+        /// 選んでいるポケモンの特性を読む。右の欄に「とくせい」が出ていない（ジャッジやポケモンの絵の表示）ときは、
+        /// ＋で表示を切りかえてから読む（＋でジャッジ → ポケモンの絵 → ステータス（とくせいが出る）の順に回る。X はモード切りかえなので使わない）。
         /// </summary>
         private string ReadAbility(CancellationToken cancellationToken)
         {
@@ -1255,11 +1255,11 @@ namespace AutoGameApprication.EggHatching
 
                 if (attempt < 3)
                 {
-                    Press(SwitchButton.X, S.ButtonWaitMilliseconds, "表示を切りかえる（特性を出す）", cancellationToken);
+                    Press(SwitchButton.Plus, S.ButtonWaitMilliseconds, "右の欄の表示を切りかえる（特性を出す）", cancellationToken);
                 }
             }
 
-            throw new HatchStepException("ボックスの右の欄に特性（とくせい）が出ません。X で通常の表示にしてください。");
+            throw new HatchStepException("ボックスの右の欄に特性（とくせい）が出ません。＋でステータスの表示にしてください。");
         }
 
         /// <summary>タマゴのボックス（設定のボックス）から何個目のボックスまでタマゴを使い切ったか。次はそこから探す。</summary>
@@ -2281,7 +2281,7 @@ namespace AutoGameApprication.EggHatching
                 string abilityLabel = Read(BoxScreenVision.AbilityLabelArea);
                 lines.Add(PokemonNameMatcher.Matches(abilityLabel, "とくせい")
                     ? $"特性：{PokemonNameMatcher.Display(Read(BoxScreenVision.AbilityArea))}（孵化用は「{egg.Steps.HatcherAbility}」）"
-                    : "特性：右の欄に出ていません（ジャッジの表示なら X で切りかえ）");
+                    : "特性：右の欄に出ていません（ジャッジやポケモンの絵の表示なら＋でステータスへ切りかえ）");
                 lines.Add($"レストランの料理名：{PokemonNameMatcher.Display(Read(DishTitleArea))}　食事パワー：{PokemonNameMatcher.Display(Read(DishPowerArea))}");
                 lines.Add($"食事の画面の食事パワー：{PokemonNameMatcher.Display(Read(MealPowerArea))}");
             }

@@ -208,7 +208,7 @@ namespace AutoGameApprication
             AddHeader("孵化用のポケモン（孵化メニューと同じ設定。親1と入れかえる）");
             AddPokemonSelection("孵化用のポケモン", Egg.Hatcher, "空欄なら孵化用のポケモンは手持ちに加えず、親をボックスへ戻します");
             AddText("特性（これと一致するものだけ選ぶ）", () => s.HatcherAbility, v => s.HatcherAbility = v.Trim(),
-                "ボックスの右の欄の「とくせい」と比べます。ジャッジの表示のときは X で通常の表示に切りかえてから読みます");
+                "ボックスの右の欄の「とくせい」と比べます。ジャッジやポケモンの絵の表示のときは＋でステータスの表示に切りかえてから読みます");
             AddBool("指定のボックスに居なければ全部のボックスを探す", () => s.SearchAllBoxes, v => s.SearchAllBoxes = v);
         }
 
