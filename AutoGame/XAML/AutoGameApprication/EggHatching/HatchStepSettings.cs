@@ -60,6 +60,12 @@ namespace AutoGameApprication.EggHatching
         /// <summary>親2の見本のアイコン。</summary>
         public byte[] Parent2IconPng { get; set; } = Array.Empty<byte>();
 
+        /// <summary>
+        /// 国際孵化（言語の違う親どうし）になる組み合わせを選ぶ。同じ名前の候補が何匹もいるとき、もう一方の親と言語の違う個体を選び、
+        /// 同じ言語の 2 匹になったら、探すボックスの中で言語の違う個体と入れかえる。見つからなければ同じ言語のまま続ける。
+        /// </summary>
+        public bool PreferInternational { get; set; } = true;
+
         /// <summary>指定したボックスに親・孵化用のポケモンがいなければ、ほかのボックスも順に探す。</summary>
         public bool SearchAllBoxes { get; set; }
 

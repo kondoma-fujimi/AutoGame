@@ -406,9 +406,121 @@ public sealed class IconFeature : IDisposable
     }
 }
 
+/// <summary>ボックスの右上の名前の文字から見分けたポケモンの言語（国際孵化の判定に使う）。</summary>
+public enum NameLanguage
+{
+    Unknown,
+    Japanese,
+    /// <summary>アルファベット（英語・フランス語・ドイツ語・イタリア語・スペイン語。文字だけでは見分けない）。</summary>
+    Latin,
+    Korean,
+    Chinese
+}
+
 /// <summary>文字認識で読んだ名前と、指定したポケモン名を比べる。</summary>
 public static class PokemonNameMatcher
 {
+    /// <summary>
+    /// 名前の文字の種類から言語を見分ける。かながあれば日本語、ハングルなら韓国語、アルファベットならアルファベットの言語、
+    /// 漢字だけなら中国語。外国のポケモンはニックネームの欄に、その国の言葉のポケモン名が出る（例: Foongus）。
+    /// </summary>
+    public static NameLanguage LanguageOf(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return NameLanguage.Unknown;
+        }
+
+        int kana = 0, hangul = 0, han = 0, latin = 0;
+        foreach (char c in text.Normalize(NormalizationForm.FormKC))
+        {
+            if (c is >= '\u3041' and <= '\u30FF' || c is >= '\uFF66' and <= '\uFF9F')
+            {
+                kana++;
+            }
+            else if (c is >= '\uAC00' and <= '\uD7AF' || c is >= '\u1100' and <= '\u11FF' || c is >= '\u3130' and <= '\u318F')
+            {
+                hangul++;
+            }
+            else if (c is >= '\u4E00' and <= '\u9FFF')
+            {
+                han++;
+            }
+            else if (c is >= 'A' and <= 'Z' || c is >= 'a' and <= 'z' || c is >= '\u00C0' and <= '\u024F')
+            {
+                latin++;
+            }
+        }
+
+        if (kana > 0)
+        {
+            return NameLanguage.Japanese;
+        }
+
+        if (hangul > 0)
+        {
+            return NameLanguage.Korean;
+        }
+
+        if (latin >= 2)
+        {
+            return NameLanguage.Latin;
+        }
+
+        return han > 0 ? NameLanguage.Chinese : NameLanguage.Unknown;
+    }
+
+    public static string DisplayLanguage(NameLanguage language) => language switch
+    {
+        NameLanguage.Japanese => "日本語",
+        NameLanguage.Latin => "アルファベットの言語（英語など）",
+        NameLanguage.Korean => "韓国語",
+        NameLanguage.Chinese => "中国語",
+        _ => "言語不明"
+    };
+
+    /// <summary>
+    /// アルファベットの名前（英語名など）と比べる。大文字・小文字やアクセントは区別せず、
+    /// 文字認識の読み違い（0 と o、1 と l など）を 1 文字まで許す（5 文字以上の名前）。
+    /// </summary>
+    public static bool MatchesLatin(string? recognized, string? name)
+    {
+        string text = LatinKey(recognized);
+        string target = LatinKey(name);
+        if (target.Length < 3 || text.Length == 0)
+        {
+            return false;
+        }
+
+        if (text.Contains(target, StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        int allowed = target.Length >= 5 ? 1 : 0;
+        return allowed > 0 && Math.Abs(text.Length - target.Length) <= allowed && Distance(text, target) <= allowed;
+    }
+
+    private static string LatinKey(string? text)
+    {
+        if (string.IsNullOrEmpty(text))
+        {
+            return string.Empty;
+        }
+
+        var builder = new StringBuilder();
+        foreach (char c in text.Normalize(NormalizationForm.FormKD).ToLowerInvariant())
+        {
+            char mapped = c switch { '0' => 'o', '1' => 'l', '|' => 'l', _ => c };
+            if (mapped is >= 'a' and <= 'z')
+            {
+                builder.Append(mapped);
+            }
+        }
+
+        return builder.ToString();
+    }
+
     /// <summary>比べやすい形にする（空白を除き、全角・半角とひらがな・カタカナをそろえる）。</summary>
     public static string Normalize(string? text)
     {

@@ -112,6 +112,7 @@ namespace AutoGameApprication
                         "そこにいたポケモンは、親1がいたボックスのマスへ入れかわります。親1・親2の位置以外の手持ちは、最後に全部ボックスへ預けます");
                     AddInt("親2を入れる手持ち（1〜6）", () => s.Parent2PartySlot, v => s.Parent2PartySlot = v, 1, 6);
                     AddBool("指定のボックスに居なければ全部のボックスを探す", () => s.SearchAllBoxes, v => s.SearchAllBoxes = v);
+                    AddBool("国際孵化になる組み合わせ（言語の違う親）を選ぶ", () => s.PreferInternational, v => s.PreferInternational = v);
                     AddBoxCommon();
                     break;
 

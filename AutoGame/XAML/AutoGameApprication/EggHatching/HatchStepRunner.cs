@@ -247,7 +247,21 @@ namespace AutoGameApprication.EggHatching
             public int Slot { get; }
             public byte[] IconPng { get; }
             public string Name => Selection.PokemonName;
+
+            /// <summary>手持ちの位置に入れたか。</summary>
+            public bool Settled { get; set; }
+
+            /// <summary>手持ちに入れた個体の言語（右上のニックネームの文字で見分ける）。</summary>
+            public NameLanguage Language { get; set; }
         }
+
+        /// <summary>2 匹の親の言語が分かっていて違えば国際孵化。</summary>
+        private static bool IsInternational(IReadOnlyList<ParentTarget> parents) =>
+            parents.All(parent => parent.Settled && parent.Language != NameLanguage.Unknown) &&
+            parents[0].Language != parents[1].Language;
+
+        private bool ParentsDone(IReadOnlyList<ParentTarget> parents) =>
+            parents.All(parent => parent.Settled) && (!S.PreferInternational || IsInternational(parents));
 
         private void GatherParents(CancellationToken cancellationToken)
         {
@@ -283,30 +297,31 @@ namespace AutoGameApprication.EggHatching
                 }
 
                 // ボックスの中を隅々まで探し、親1・親2のどちらでも見つけたらその場で手持ちに加える。
-                var pending = new List<ParentTarget>(parents);
-                var settledSlots = new HashSet<int>();
+                // 国際孵化を選ぶときは、2 匹そろっても同じ言語なら、言語の違う個体が見つかるまで探し続ける。
                 var searched = new HashSet<int>();
 
                 // まず孵化メニューで選んだ親のボックスを探す。
                 foreach (int box in parents.Select(parent => parent.Selection.BoxIndex).Where(box => box >= 0 && box < BoxCount).Distinct())
                 {
-                    if (pending.Count == 0)
+                    if (ParentsDone(parents))
                     {
                         break;
                     }
 
                     GoToBox(box, cancellationToken);
-                    SearchBoxForParents(BoxName(box), pending, settledSlots, icons, cancellationToken);
+                    SearchBoxForParents(BoxName(box), parents, icons, cancellationToken);
                     searched.Add(box);
                 }
 
                 // 見つからなければ、今のボックスから R で順に全部のボックスを回る（ボックス名で移動はしない）。
                 // 空のボックスと、もう探したボックスはすぐに次へ進む。
                 bool anyUnknown = parents.Any(parent => parent.Selection.BoxIndex < 0 || parent.Selection.BoxIndex >= BoxCount);
-                if (pending.Count > 0 && (S.SearchAllBoxes || anyUnknown))
+                if (!ParentsDone(parents) && (S.SearchAllBoxes || anyUnknown))
                 {
-                    _log("ほかのボックスを R で順に探します。");
-                    for (int i = 0; i < BoxCount && pending.Count > 0; i++)
+                    _log(parents.All(parent => parent.Settled)
+                        ? "国際孵化になる組み合わせを探して、ほかのボックスも R で順に探します。"
+                        : "ほかのボックスを R で順に探します。");
+                    for (int i = 0; i < BoxCount && !ParentsDone(parents); i++)
                     {
                         if (i > 0)
                         {
@@ -323,7 +338,7 @@ namespace AutoGameApprication.EggHatching
                             continue;
                         }
 
-                        SearchBoxForParents(label, pending, settledSlots, icons, cancellationToken);
+                        SearchBoxForParents(label, parents, icons, cancellationToken);
                         if (index >= 0)
                         {
                             searched.Add(index);
@@ -332,7 +347,8 @@ namespace AutoGameApprication.EggHatching
                 }
 
                 // ボックスのどこにもいなかった親だけ、手持ちを確かめる（前回の続きで手持ちに残っている場合）。
-                foreach (ParentTarget parent in pending.ToList())
+                var settledSlots = new HashSet<int>(parents.Where(parent => parent.Settled).Select(parent => parent.Slot));
+                foreach (ParentTarget parent in parents.Where(parent => !parent.Settled))
                 {
                     _log($"{parent.Label}「{parent.Name}」がボックスにいないので、手持ちを確かめます。");
                     int inParty = FindInParty(parent.Name, settledSlots, cancellationToken);
@@ -353,9 +369,17 @@ namespace AutoGameApprication.EggHatching
                         MovePokemon(BoxPosition.PartySlot(inParty), BoxPosition.PartySlot(parent.Slot), cancellationToken);
                     }
 
-                    VerifyParentInParty(parent, cancellationToken);
+                    parent.Language = VerifyParentInParty(parent, cancellationToken);
+                    parent.Settled = true;
                     settledSlots.Add(parent.Slot);
-                    pending.Remove(parent);
+                }
+
+                if (S.PreferInternational)
+                {
+                    string languages = $"親1: {PokemonNameMatcher.DisplayLanguage(parents[0].Language)}、親2: {PokemonNameMatcher.DisplayLanguage(parents[1].Language)}";
+                    _log(IsInternational(parents)
+                        ? $"国際孵化になる組み合わせです（{languages}）。"
+                        : $"国際孵化になる組み合わせ（言語の違う親）は見つかりませんでした。このまま続けます（{languages}）。");
                 }
 
                 // 親1・親2の位置以外の手持ちは、全部ボックスへ預ける。
@@ -391,8 +415,10 @@ namespace AutoGameApprication.EggHatching
         /// <summary>
         /// 今のボックスのポケモンを全部順に選び、右上の名前がまだ手持ちに入れていない親（親1 → 親2 の順に比べる）と
         /// 一致したら、その場で手持ちへ移す。見本のアイコンがあれば、似ているマスから先に確かめる。
+        /// 国際孵化を選ぶときは、2 匹とも同じ言語なら、もう一方の親と言語の違う個体を見つけた時点で入れかえる
+        /// （入れかえた個体はそのマスへ戻る）。
         /// </summary>
-        private void SearchBoxForParents(string boxLabel, List<ParentTarget> pending, ISet<int> settledSlots, IReadOnlyList<IconFeature> icons, CancellationToken cancellationToken)
+        private void SearchBoxForParents(string boxLabel, IReadOnlyList<ParentTarget> parents, IReadOnlyList<IconFeature> icons, CancellationToken cancellationToken)
         {
             List<BoxPosition> cells = OccupiedCells(cancellationToken);
             if (cells.Count == 0)
@@ -414,33 +440,57 @@ namespace AutoGameApprication.EggHatching
             _log($"{boxLabel}のポケモンのいるマス {cells.Count} 個を確かめます。");
             foreach (BoxPosition cell in cells)
             {
-                if (pending.Count == 0)
+                if (ParentsDone(parents))
                 {
                     return;
                 }
 
                 (string nickname, string species) = ReadSelectedName(cell, cancellationToken);
-                _log($"  {cell}: {PokemonNameMatcher.Display(nickname)} / {PokemonNameMatcher.Display(species)}");
-                ParentTarget? found = pending.FirstOrDefault(parent => IsName(nickname, species, parent.Name));
-                if (found is null)
+                NameLanguage language = PokemonNameMatcher.LanguageOf(nickname);
+                _log($"  {cell}: {PokemonNameMatcher.Display(nickname)} / {PokemonNameMatcher.Display(species)}（{PokemonNameMatcher.DisplayLanguage(language)}）");
+                ParentTarget? found = parents.FirstOrDefault(parent => !parent.Settled && IsName(nickname, species, parent.Name));
+                if (found is not null)
+                {
+                    _log($"{found.Label}「{found.Name}」を{boxLabel}の{cell}で見つけました。手持ち{found.Slot + 1}へ移します。");
+                    MovePokemon(cell, BoxPosition.PartySlot(found.Slot), cancellationToken);
+                    found.Language = VerifyParentInParty(found, cancellationToken);
+                    found.Settled = true;
+                    continue;
+                }
+
+                if (!S.PreferInternational || language == NameLanguage.Unknown)
                 {
                     continue;
                 }
 
-                _log($"{found.Label}「{found.Name}」を{boxLabel}の{cell}で見つけました。手持ち{found.Slot + 1}へ移します。");
-                MovePokemon(cell, BoxPosition.PartySlot(found.Slot), cancellationToken);
-                VerifyParentInParty(found, cancellationToken);
-                settledSlots.Add(found.Slot);
-                pending.Remove(found);
+                // 2 匹とも手持ちにいて同じ言語なら、もう一方と言語の違う個体と入れかえる。
+                foreach (ParentTarget parent in parents)
+                {
+                    ParentTarget other = parents[0] == parent ? parents[1] : parents[0];
+                    bool sameAsOther = parent.Language == other.Language || parent.Language == NameLanguage.Unknown;
+                    if (!parent.Settled || !other.Settled || other.Language == NameLanguage.Unknown ||
+                        !sameAsOther || language == other.Language || !IsName(nickname, species, parent.Name))
+                    {
+                        continue;
+                    }
+
+                    _log($"{parent.Label}を、{other.Label}（{PokemonNameMatcher.DisplayLanguage(other.Language)}）と言語の違う{boxLabel}の{cell}の個体" +
+                         $"（{PokemonNameMatcher.DisplayLanguage(language)}）と入れかえます（国際孵化）。");
+                    MovePokemon(cell, BoxPosition.PartySlot(parent.Slot), cancellationToken);
+                    parent.Language = VerifyParentInParty(parent, cancellationToken);
+                    break;
+                }
             }
 
-            if (pending.Count > 0)
+            List<ParentTarget> missing = parents.Where(parent => !parent.Settled).ToList();
+            if (missing.Count > 0)
             {
-                _log($"{boxLabel}に{string.Join("・", pending.Select(parent => $"{parent.Label}「{parent.Name}」"))}はいませんでした。");
+                _log($"{boxLabel}に{string.Join("・", missing.Select(parent => $"{parent.Label}「{parent.Name}」"))}はいませんでした。");
             }
         }
 
-        private void VerifyParentInParty(ParentTarget parent, CancellationToken cancellationToken)
+        /// <summary>手持ちの位置に親が入ったか名前で確かめ、その個体の言語を返す。</summary>
+        private NameLanguage VerifyParentInParty(ParentTarget parent, CancellationToken cancellationToken)
         {
             (string nickname, string species) = ReadSelectedName(BoxPosition.PartySlot(parent.Slot), cancellationToken);
             if (!IsName(nickname, species, parent.Name))
@@ -448,6 +498,8 @@ namespace AutoGameApprication.EggHatching
                 throw new HatchStepException(
                     $"手持ち{parent.Slot + 1}に{parent.Label}「{parent.Name}」を入れられませんでした（右上の名前: {PokemonNameMatcher.Display(nickname)} / {PokemonNameMatcher.Display(species)}）。");
             }
+
+            return PokemonNameMatcher.LanguageOf(nickname);
         }
 
 
@@ -1558,8 +1610,44 @@ namespace AutoGameApprication.EggHatching
         private (string Nickname, string Species) ReadNames(Mat baseBgr) =>
             (ReadText(baseBgr, BoxScreenVision.NicknameArea), ReadText(baseBgr, BoxScreenVision.SpeciesArea));
 
+        /// <summary>
+        /// 右上の名前（ニックネーム・2 行目）が name（日本語のポケモン名やニックネーム）と一致するか。
+        /// 外国のポケモンはその国の言葉の名前で出る（例: タマゲタケ → Foongus）ので、図鑑の英語名とも比べる。
+        /// </summary>
         private static bool IsName(string nickname, string species, string name) =>
-            PokemonNameMatcher.Matches(nickname, name) || PokemonNameMatcher.Matches(species, name);
+            PokemonNameMatcher.Matches(nickname, name) || PokemonNameMatcher.Matches(species, name) ||
+            (EnglishNameOf(name) is { Length: > 0 } english &&
+             (PokemonNameMatcher.MatchesLatin(nickname, english) || PokemonNameMatcher.MatchesLatin(species, english)));
+
+        private static readonly Dictionary<string, string> EnglishNames = new(StringComparer.Ordinal);
+
+        /// <summary>日本語のポケモン名から図鑑の英語名を引く（見つからなければ空）。</summary>
+        private static string EnglishNameOf(string name)
+        {
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                return string.Empty;
+            }
+
+            lock (EnglishNames)
+            {
+                if (!EnglishNames.TryGetValue(name, out string? english))
+                {
+                    try
+                    {
+                        english = PokemonData.PokemonDatabase.All.FirstOrDefault(entry => entry.Name == name.Trim())?.NameEn ?? string.Empty;
+                    }
+                    catch (Exception)
+                    {
+                        english = string.Empty;
+                    }
+
+                    EnglishNames[name] = english;
+                }
+
+                return english;
+            }
+        }
 
         /// <summary>
         /// 黄色いマスの位置を見ながら十字キーで target へ動かす。
