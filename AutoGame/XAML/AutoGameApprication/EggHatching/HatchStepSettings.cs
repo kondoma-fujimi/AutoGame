@@ -156,6 +156,9 @@ namespace AutoGameApprication.EggHatching
         /// <summary>孵化を待つ最大の時間（分）。</summary>
         public double HatchTimeoutMinutes { get; set; } = 10;
 
+        /// <summary>ピクニックを終えた後、走り回る場所（ベイクタウンの中など）へ歩くルート。空欄ならその場で走る。</summary>
+        public string HatchRoute { get; set; } = string.Empty;
+
         /// <summary>ぐるぐる走るとき、スティックの向きを変える間隔（ミリ秒）。小さいほど小さな円になる。</summary>
         public int CircleStepMilliseconds { get; set; } = 120;
 
@@ -175,7 +178,13 @@ namespace AutoGameApprication.EggHatching
         public double ShinyMarkThreshold { get; set; } = 0.03;
 
         /// <summary>色違いでなかったポケモンを、孵化メニューで選んだ「孵化ポケモン」のボックスへ移す。</summary>
-        public bool MoveHatchedToBox { get; set; } = true;
+        public bool MoveHatchedToBox { get; set; }
+
+        /// <summary>
+        /// ボックスのタマゴが無くなったら、町へ移動するところから（レストラン → ピクニック → 孵化）やり直す。
+        /// オフならそこで終わる（デバッグ用）。色違いが出たら、どちらでも止まる。
+        /// </summary>
+        public bool RepeatUntilShiny { get; set; }
 
         /// <summary>古いプロジェクトファイルなどの範囲外の値を直す。</summary>
         public void Normalize()
@@ -204,6 +213,7 @@ namespace AutoGameApprication.EggHatching
             Parent1IconPng ??= Array.Empty<byte>();
             Parent2IconPng ??= Array.Empty<byte>();
             BasketRoute ??= string.Empty;
+            HatchRoute ??= string.Empty;
         }
     }
 }

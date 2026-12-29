@@ -142,7 +142,8 @@ namespace AutoGameApprication
                         "食事をしてからこの時間が過ぎるまで、バスケットを確かめ続けます（この工程だけ実行したときは、始めた時から数えます）");
                     AddChoice("バスケットの前へ歩くルート", RouteChoices(), () => s.BasketRoute, v => s.BasketRoute = v,
                         "キャラクター移動で記録したルート。ピクニックを始めた位置からテーブルを回り込み、横の黄色い台のバスケットの前まで歩くものを選んでください。同じピクニックの 2 回目からは歩きません。「（歩かない）」ならその場で A を押します");
-                    AddInt("バスケットで A を押す回数", () => s.BasketAPresses, v => s.BasketAPresses = v, 1, 60);
+                    AddInt("バスケットで A を押す最大の回数", () => s.BasketAPresses, v => s.BasketAPresses = v, 1, 60,
+                        "タマゴを受け取ったら、空の表示が出るまでバスケットを確かめ直します");
                     break;
 
                 case GameState.SetupParty:
@@ -170,6 +171,8 @@ namespace AutoGameApprication
 
                 case GameState.Hatching:
                     AddButton("ピクニックを終わるボタン", () => s.PicnicQuitButton, v => s.PicnicQuitButton = v);
+                    AddChoice("走り回る場所へ歩くルート", RouteChoices(), () => s.HatchRoute, v => s.HatchRoute = v,
+                        "ピクニックを終えた場所から、ベイクタウンの中など走り回る場所まで歩くルート。タマゴの補充の後は歩かず、同じ場所で走ります");
                     AddDouble("孵化を待つ最大（分）", () => s.HatchTimeoutMinutes, v => s.HatchTimeoutMinutes = v, 0.1, 120);
                     AddInt("スティックの向きを変える間隔（ミリ秒）", () => s.CircleStepMilliseconds, v => s.CircleStepMilliseconds = v, 30, 2000,
                         "16 回で 1 周します。小さいほど小さな円を描きます");
@@ -184,10 +187,11 @@ namespace AutoGameApprication
                     AddInt("色違いマークの範囲 高さ", () => s.ShinyMarkHeight, v => s.ShinyMarkHeight = v, 1, 720);
                     AddDouble("色違いとみなす白の割合（しきい値）", () => s.ShinyMarkThreshold, v => s.ShinyMarkThreshold = v, 0.001, 1,
                         "右の「判定する」で、色違いのポケモンを選んだときの値と、通常のときの値を見比べて決めてください");
-                    AddBool("色違いでなければ孵化ポケモンのボックスへ移す", () => s.MoveHatchedToBox, v => s.MoveHatchedToBox = v);
+                    AddBool("色違いでなければ孵化ポケモンのボックスへ移す", () => s.MoveHatchedToBox, v => s.MoveHatchedToBox = v,
+                        "オフなら手持ちに残し、タマゴの補充でボックスのタマゴと入れかえます");
                     AddBoxChoice("孵化ポケモンのボックス", () => Egg.Hatch.BoxIndex, v => SetHatchBox(v), "（未選択）");
-                    AddInt("欲しい数（ここまで孵したら完了）", () => Egg.DesiredCount, v => { Egg.DesiredCount = v; _eggSettingsChanged?.Invoke(); }, 1, 9999);
-                    AddInt("手持ちのタマゴの数（この工程だけ実行するとき）", () => s.EggsPerBatch, v => s.EggsPerBatch = v, 1, 5);
+                    AddBool("タマゴが無くなったら最初からやり直す（色違いが出るまで）", () => s.RepeatUntilShiny, v => s.RepeatUntilShiny = v,
+                        "オフならボックスのタマゴが無くなったところで終わります");
                     break;
             }
         }

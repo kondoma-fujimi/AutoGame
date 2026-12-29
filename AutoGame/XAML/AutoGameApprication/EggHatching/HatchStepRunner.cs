@@ -139,7 +139,7 @@ namespace AutoGameApprication.EggHatching
                     EnsureHatcherInParty(false, cancellationToken);
                     if (MoveEggsToParty(cancellationToken) == 0)
                     {
-                        throw new HatchStepException($"ボックス{S.EggBox}にタマゴが見つかりません。タマゴのボックスの設定を確認してください。");
+                        throw new HatchStepException($"手持ちにも、ボックス{S.EggBox}から後ろのボックスにもタマゴが見つかりません。タマゴのボックスの設定を確認してください。");
                     }
 
                     return GameState.Hatching;
@@ -147,13 +147,8 @@ namespace AutoGameApprication.EggHatching
                     Hatch(cancellationToken);
                     return GameState.CheckShiny;
                 case GameState.CheckShiny:
+                    // 色違いが出たら ShinyFoundException で止まる。それ以外はタマゴを補充して続ける。
                     CheckShiny(cancellationToken);
-                    if (HatchedTotal >= Egg.DesiredCount)
-                    {
-                        _log($"欲しい数（{Egg.DesiredCount}）に達しました（この実行で {HatchedTotal}）。");
-                        return GameState.Completed;
-                    }
-
                     return GameState.RefillEgg;
                 case GameState.RefillEgg:
                     if (MoveEggsToParty(cancellationToken) > 0)
@@ -161,8 +156,15 @@ namespace AutoGameApprication.EggHatching
                         return GameState.Hatching;
                     }
 
-                    _log("タマゴが無くなったので、町へ移動するところからやり直します（町の近くにいれば移動は飛ばします）。");
                     CloseToField(cancellationToken);
+                    if (!S.RepeatUntilShiny)
+                    {
+                        _log($"ボックスのタマゴが無くなったので終わります（この実行で {HatchedTotal} 匹孵しました）。色違いが出るまで続けるときは「タマゴが無くなったら最初からやり直す」をオンにしてください。");
+                        return GameState.Completed;
+                    }
+
+                    _log("タマゴが無くなったので、町へ移動するところからやり直します（町の近くにいれば移動は飛ばします）。");
+                    _eggBoxOffset = 0;
                     return GameState.FlyToTown;
                 default:
                     throw new HatchStepException($"{step} は実行できる工程ではありません。");
@@ -714,6 +716,7 @@ namespace AutoGameApprication.EggHatching
             WaitScreen(screen => screen == GameScreen.Picnic, TimeSpan.FromSeconds(S.PicnicStartTimeoutSeconds),
                 "ピクニック画面になりません。ピクニックができる場所か確認してください。", cancellationToken);
             _atBasket = false;
+            _atHatchSpot = false;
             _log("ピクニックを始めました。");
         }
 
@@ -748,7 +751,18 @@ namespace AutoGameApprication.EggHatching
                     EnsurePicnic("待っている間", cancellationToken);
                 }
 
-                CollectBasket(cancellationToken);
+                // タマゴがあれば受け取り、「まだ 中には 何も 入っていないようだ」が出るまでバスケットを確かめ直す。
+                for (int look = 0; look < 10; look++)
+                {
+                    BasketResult result = CollectBasket(cancellationToken);
+                    if (result != BasketResult.Received)
+                    {
+                        break;
+                    }
+
+                    EggsReceived++;
+                    _log($"タマゴを受け取りました（この実行で {EggsReceived} 回）。もう一度バスケットを確かめます。");
+                }
             }
             while (DateTimeOffset.UtcNow < end);
 
@@ -765,7 +779,18 @@ namespace AutoGameApprication.EggHatching
         /// タマゴが入っていれば「タマゴを 引きとりますか？」と「はい / いいえ」が出るので、A（はい）で受け取る。
         /// 会話が終わった（文字が消えた）ら A を押すのをやめる（押し続けるとまたバスケットを調べてしまう）。
         /// </summary>
-        private void CollectBasket(CancellationToken cancellationToken)
+        private enum BasketResult
+        {
+            /// <summary>会話を読めなかったなど、中身が分からない。</summary>
+            Unknown,
+            Empty,
+            Received
+        }
+
+        /// <summary>バスケットからタマゴを受け取った回数（この実行の間）。</summary>
+        public int EggsReceived { get; private set; }
+
+        private BasketResult CollectBasket(CancellationToken cancellationToken)
         {
             if (!string.IsNullOrWhiteSpace(S.BasketRoute) && !_atBasket)
             {
@@ -784,6 +809,7 @@ namespace AutoGameApprication.EggHatching
             bool readable = _ocr is { IsAvailable: true };
             bool sawDialog = false;
             bool finished = false;
+            BasketResult result = BasketResult.Unknown;
             for (int i = 0; i < S.BasketAPresses; i++)
             {
                 Press(SwitchButton.A, 800, $"バスケットを調べる / 会話を送る（{i + 1}/{S.BasketAPresses}）", cancellationToken);
@@ -811,14 +837,14 @@ namespace AutoGameApprication.EggHatching
                 {
                     // 「タマゴを 引きとりますか？」→ はい / いいえ。カーソルは「はい」にあるので、次の A で受け取る。
                     _log("バスケットにタマゴが入っていました。「はい」で受け取ります。");
+                    result = BasketResult.Received;
                 }
 
                 if (dialog.Contains("何も", StringComparison.Ordinal) || dialog.Contains("入っていない", StringComparison.Ordinal))
                 {
                     _log("バスケットはまだ空でした。");
                     Press(SwitchButton.A, 800, "会話を閉じる", cancellationToken);
-                    finished = true;
-                    break;
+                    return BasketResult.Empty;
                 }
             }
 
@@ -829,6 +855,8 @@ namespace AutoGameApprication.EggHatching
                     Press(SwitchButton.B, 500, "会話を閉じる", cancellationToken);
                 }
             }
+
+            return result;
         }
 
         private void EnsurePicnic(string when, CancellationToken cancellationToken)
@@ -937,7 +965,7 @@ namespace AutoGameApprication.EggHatching
                         GoToBox(HatcherBoxIndex, cancellationToken);
                     }
 
-                    DepositPartyExcept(new HashSet<int> { inParty }, cancellationToken);
+                    DepositPartyExcept(new HashSet<int> { inParty }, cancellationToken, keepEggs: true);
                     VerifyHatcherInParty(cancellationToken);
                 }
 
@@ -999,7 +1027,7 @@ namespace AutoGameApprication.EggHatching
             }
 
             // 残りの手持ちは、親1を入れかえたのと同じボックスへ預ける（空きが無ければ次のボックスへ）。
-            DepositPartyExcept(new HashSet<int> { slot }, cancellationToken);
+            DepositPartyExcept(new HashSet<int> { slot }, cancellationToken, keepEggs: true);
             VerifyHatcherInParty(cancellationToken);
         }
 
@@ -1007,7 +1035,7 @@ namespace AutoGameApprication.EggHatching
         /// 手持ちの keep 以外の位置にいるポケモンを、今のボックスの空いているマスへ預ける。空きが無ければ R で次のボックスへ進む。
         /// 手持ちは抜けたところが上に詰まるので、下の位置から順に預ける。預けた数を返す。
         /// </summary>
-        private int DepositPartyExcept(ISet<int> keep, CancellationToken cancellationToken)
+        private int DepositPartyExcept(ISet<int> keep, CancellationToken cancellationToken, bool keepEggs = false)
         {
             int deposited = 0;
             int boxesTried = 0;
@@ -1030,6 +1058,12 @@ namespace AutoGameApprication.EggHatching
 
                     (string nickname, string species) = ReadNames(frame);
                     name = PokemonNameMatcher.Display(string.IsNullOrWhiteSpace(species) ? nickname : species);
+                    if (keepEggs && IsName(nickname, species, EggName))
+                    {
+                        // バスケットで受け取ったタマゴは、手持ちに空きがあれば手持ちに入る。孵化に使うので手持ちに残す。
+                        _log($"手持ち{slot + 1}はタマゴなので、手持ちに残します。");
+                        continue;
+                    }
                 }
 
                 BoxPosition empty = EmptyCells(cancellationToken).FirstOrDefault(BoxPosition.None);
@@ -1170,49 +1204,110 @@ namespace AutoGameApprication.EggHatching
             throw new HatchStepException("ボックスの右の欄に特性（とくせい）が出ません。X で通常の表示にしてください。");
         }
 
-        /// <summary>タマゴのボックスからタマゴを探して手持ちへ移す。移した数を返す。</summary>
+        /// <summary>タマゴのボックス（設定のボックス）から何個目のボックスまでタマゴを使い切ったか。次はそこから探す。</summary>
+        private int _eggBoxOffset;
+
+        /// <summary>
+        /// 手持ちのタマゴを入れる位置（設定の位置から下）を確かめ、空いているところと、孵ったポケモンがいるところに、
+        /// ボックスのタマゴを入れる。孵ったポケモンとは入れかえになる（孵ったポケモンはタマゴがいたマスへ入る）。
+        /// タマゴは設定のボックスから探し、無くなったら R で次のボックスへ進む。手持ちのタマゴの数を返す（0 ならタマゴが無い）。
+        /// </summary>
         private int MoveEggsToParty(CancellationToken cancellationToken)
         {
             RequireOcr("タマゴを名前で確かめる");
             OpenBox(cancellationToken);
-            int box = S.EggBox - 1;
-            GoToBox(box, cancellationToken);
 
-            int wanted = Math.Min(S.EggsPerBatch, BoxScreenVision.PartyCount - (S.EggFirstPartySlot - 1));
-            var eggs = new List<BoxPosition>();
-            foreach (BoxPosition cell in OccupiedCells(cancellationToken))
+            int first = S.EggFirstPartySlot - 1;
+            int eggsInParty = 0;
+            var targets = new List<int>();
+            for (int slot = first; slot < BoxScreenVision.PartyCount; slot++)
             {
-                (string nickname, string species) = ReadSelectedName(cell, cancellationToken);
+                BoxPosition position = BoxPosition.PartySlot(slot);
+                MoveCursor(position, cancellationToken);
+                using Mat frame = CaptureBase(cancellationToken);
+                if (!BoxScreenVision.IsOccupied(frame, position))
+                {
+                    targets.Add(slot);
+                    continue;
+                }
+
+                (string nickname, string species) = ReadNames(frame);
                 if (IsName(nickname, species, EggName))
                 {
-                    eggs.Add(cell);
-                    if (eggs.Count >= wanted)
+                    eggsInParty++;
+                }
+                else
+                {
+                    _log($"手持ち{slot + 1}の「{PokemonNameMatcher.Display(nickname)}」をボックスのタマゴと入れかえます。");
+                    targets.Add(slot);
+                }
+            }
+
+            int wanted = Math.Min(S.EggsPerBatch - eggsInParty, targets.Count);
+            _log($"手持ちのタマゴは {eggsInParty} 個です。" + (wanted > 0 ? $"ボックスからあと {wanted} 個入れます。" : ""));
+            int moved = 0;
+            if (wanted > 0)
+            {
+                for (int offset = _eggBoxOffset; offset < BoxCount && moved < wanted; offset++)
+                {
+                    int box = (S.EggBox - 1 + offset) % BoxCount;
+                    if (offset == _eggBoxOffset)
                     {
-                        break;
+                        GoToBox(box, cancellationToken);
+                    }
+                    else
+                    {
+                        Press(SwitchButton.R, 700, "次のボックスへ", cancellationToken);
+                    }
+
+                    int movedHere = 0;
+                    foreach (BoxPosition cell in OccupiedCells(cancellationToken))
+                    {
+                        if (moved >= wanted)
+                        {
+                            break;
+                        }
+
+                        (string nickname, string species) = ReadSelectedName(cell, cancellationToken);
+                        if (!IsName(nickname, species, EggName))
+                        {
+                            continue;
+                        }
+
+                        int slot = targets[moved];
+                        _log($"{BoxName(box)}のタマゴ（{cell}）を手持ち{slot + 1}へ移します。");
+                        MovePokemon(cell, BoxPosition.PartySlot(slot), cancellationToken);
+                        moved++;
+                        movedHere++;
+                    }
+
+                    if (moved < wanted)
+                    {
+                        _log($"{BoxName(box)}のタマゴは{(movedHere > 0 ? "使い切りました" : "ありません")}。");
+                        _eggBoxOffset = offset + 1;
+                    }
+                    else
+                    {
+                        _eggBoxOffset = offset;
                     }
                 }
             }
 
-            _log($"{BoxName(box)}でタマゴを {eggs.Count} 個見つけました。");
-            for (int i = 0; i < eggs.Count; i++)
-            {
-                int slot = S.EggFirstPartySlot - 1 + i;
-                _log($"タマゴ（{eggs[i]}）を手持ち{slot + 1}へ移します。");
-                MovePokemon(eggs[i], BoxPosition.PartySlot(slot), cancellationToken);
-            }
-
-            EggsInParty = eggs.Count;
-            if (eggs.Count > 0)
+            EggsInParty = eggsInParty + moved;
+            if (EggsInParty > 0)
             {
                 CloseToField(cancellationToken);
             }
 
-            return eggs.Count;
+            return EggsInParty;
         }
 
         // ------------------------------------------------------------------
         // 7. 孵化（走り回る）
         // ------------------------------------------------------------------
+
+        /// <summary>ピクニックの後に、走り回る場所へ歩いた後か（タマゴの補充はボックスの中だけなので、続けて同じ場所で走る）。</summary>
+        private bool _atHatchSpot;
 
         private void Hatch(CancellationToken cancellationToken)
         {
@@ -1223,6 +1318,15 @@ namespace AutoGameApprication.EggHatching
             }
 
             CloseToField(cancellationToken);
+            if (!string.IsNullOrWhiteSpace(S.HatchRoute) && !_atHatchSpot)
+            {
+                MovementRoute route = _settings.Navigation.FindRoute(S.HatchRoute)
+                    ?? throw new HatchStepException($"キャラクター移動にルート「{S.HatchRoute}」がありません。");
+                Confirm($"ルート「{route.Name}」で走り回る場所（ベイクタウンの中など）へ歩く", cancellationToken);
+                CreateNavigationRunner().PlayRoute(route, cancellationToken);
+            }
+
+            _atHatchSpot = true;
             int expected = EggsInParty > 0 ? EggsInParty : S.EggsPerBatch;
             var timeout = TimeSpan.FromMinutes(Math.Max(0.1, S.HatchTimeoutMinutes));
             Confirm($"ぐるぐる走ってタマゴ {expected} 個の孵化を待つ（最大 {timeout.TotalMinutes:0.#} 分）", cancellationToken);
@@ -1305,17 +1409,10 @@ namespace AutoGameApprication.EggHatching
         private void CheckShiny(CancellationToken cancellationToken)
         {
             OpenBox(cancellationToken);
-            int count = EggsInParty > 0 ? EggsInParty : S.EggsPerBatch;
             Rect shinyArea = new(S.ShinyMarkX, S.ShinyMarkY, S.ShinyMarkWidth, S.ShinyMarkHeight);
             var hatched = new List<int>();
-            for (int i = 0; i < count; i++)
+            for (int slot = S.EggFirstPartySlot - 1; slot < BoxScreenVision.PartyCount; slot++)
             {
-                int slot = S.EggFirstPartySlot - 1 + i;
-                if (slot >= BoxScreenVision.PartyCount)
-                {
-                    break;
-                }
-
                 BoxPosition position = BoxPosition.PartySlot(slot);
                 MoveCursor(position, cancellationToken);
                 Sleep(S.CursorWaitMilliseconds, cancellationToken);
@@ -1361,6 +1458,8 @@ namespace AutoGameApprication.EggHatching
 
             GoToBox(box, cancellationToken);
             List<BoxPosition> empty = EmptyCells(cancellationToken).ToList();
+            // 手持ちは抜けると上に詰まるので、下の位置から移す。
+            hatched.Reverse();
             for (int i = 0; i < hatched.Count; i++)
             {
                 if (i >= empty.Count)
