@@ -147,6 +147,10 @@ namespace AutoGameApprication.Navigation
             return player is Point2d position ? (position, reference.AreaAt(position.X, position.Y)) : null;
         }
 
+        /// <summary>町の名前から、地図画像での位置（町のポケモンセンターなど）を見積もる。分からなければ null。</summary>
+        public static Point2d? TownPosition(string name) =>
+            MapReference.GetShared(out _)?.GuessPosition(name.Trim())?.Position;
+
         /// <summary>目的地の名前（町の名前など）が地図画像のどのエリアか。分からなければ null。</summary>
         public static string? AreaOf(string name)
         {

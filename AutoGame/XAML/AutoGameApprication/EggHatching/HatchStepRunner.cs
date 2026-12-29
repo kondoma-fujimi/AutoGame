@@ -212,15 +212,20 @@ namespace AutoGameApprication.EggHatching
                     {
                         _log("現在地が分からなかったので、そのまま移動します。");
                     }
-                    else if (here.Value.Area is { } area && nearAreas.Contains(area))
-                    {
-                        _log($"今は{area}にいて「{town}」の近くなので、そらをとぶは飛ばします。");
-                        Press(SwitchButton.B, 800, "マップを閉じる", cancellationToken);
-                        return;
-                    }
                     else
                     {
-                        _log($"今は{here.Value.Area ?? "エリア不明"}にいるので、「{town}」（{string.Join("・", nearAreas)}の外）へ移動します。");
+                        Point2d? townPosition = NavigationRunner.TownPosition(town);
+                        double distance = townPosition is Point2d p ? Math.Sqrt(Math.Pow(p.X - here.Value.Position.X, 2) + Math.Pow(p.Y - here.Value.Position.Y, 2)) : double.NaN;
+                        string where = $"地図画像の ({here.Value.Position.X:F0}, {here.Value.Position.Y:F0})・{here.Value.Area ?? "エリア不明"}" +
+                                       (double.IsNaN(distance) ? "" : $"、「{town}」まで {distance:F0}px");
+                        if ((here.Value.Area is { } area && nearAreas.Contains(area)) || distance <= S.NearTownRadius)
+                        {
+                            _log($"今は{where}で「{town}」の近くなので、そらをとぶは飛ばします。");
+                            Press(SwitchButton.B, 800, "マップを閉じる", cancellationToken);
+                            return;
+                        }
+
+                        _log($"今は{where}にいて、「{town}」の近く（{string.Join("・", nearAreas)}、または {S.NearTownRadius}px 以内）ではないので移動します。");
                     }
                 }
             }
@@ -279,7 +284,16 @@ namespace AutoGameApprication.EggHatching
             parents[0].Language != parents[1].Language;
 
         private bool ParentsDone(IReadOnlyList<ParentTarget> parents) =>
-            parents.All(parent => parent.Settled) && (!S.PreferInternational || IsInternational(parents));
+            parents.All(parent => parent.Settled) && (!S.PreferInternational || IsInternational(parents) || _noInternationalPair);
+
+        /// <summary>この実行で、ボックスを探しても国際孵化になる組み合わせが無かった（次の回からは探さない）。</summary>
+        private bool _noInternationalPair;
+
+        /// <summary>親の名前と一致したが、その時は入れかえなかった個体（国際孵化の組み合わせに後で使う）。</summary>
+        private readonly List<(ParentTarget Parent, int Box, BoxPosition Cell, NameLanguage Language)> _alternates = new();
+
+        /// <summary>今探しているボックスの位置（ボックス名が読めなかったときは -1）。</summary>
+        private int _currentBoxIndex = -1;
 
         private void GatherParents(CancellationToken cancellationToken)
         {
@@ -314,9 +328,37 @@ namespace AutoGameApprication.EggHatching
                     }
                 }
 
+                // まず手持ちを読み、親がもういればそのまま使う（前回の続きなど）。違う位置にいれば指定の位置へ入れかえる。
+                foreach (ParentTarget parent in parents)
+                {
+                    var excluded = new HashSet<int>(parents.Where(other => other.Settled).Select(other => other.Slot));
+                    int inParty = FindInParty(parent.Name, excluded, cancellationToken);
+                    if (inParty < 0)
+                    {
+                        continue;
+                    }
+
+                    if (inParty != parent.Slot)
+                    {
+                        _log($"{parent.Label}「{parent.Name}」が手持ち{inParty + 1}にいるので、手持ち{parent.Slot + 1}へ入れかえます。");
+                        MovePokemon(BoxPosition.PartySlot(inParty), BoxPosition.PartySlot(parent.Slot), cancellationToken);
+                    }
+
+                    parent.Language = VerifyParentInParty(parent, cancellationToken);
+                    parent.Settled = true;
+                    _log($"{parent.Label}「{parent.Name}」はもう手持ち{parent.Slot + 1}にいます（{PokemonNameMatcher.DisplayLanguage(parent.Language)}）。");
+                }
+
+                if (parents.All(parent => parent.Settled) && S.PreferInternational && !IsInternational(parents) && _noInternationalPair)
+                {
+                    _log("国際孵化になる組み合わせは、この実行の前の回にボックスを探して見つからなかったので、今の親のまま続けます。");
+                }
+
                 // ボックスの中を隅々まで探し、親1・親2のどちらでも見つけたらその場で手持ちに加える。
                 // 国際孵化を選ぶときは、2 匹そろっても同じ言語なら、言語の違う個体が見つかるまで探し続ける。
                 var searched = new HashSet<int>();
+                _alternates.Clear();
+                _currentBoxIndex = -1;
 
                 // まず孵化メニューで選んだ親のボックスを探す。
                 foreach (int box in parents.Select(parent => parent.Selection.BoxIndex).Where(box => box >= 0 && box < BoxCount).Distinct())
@@ -327,6 +369,7 @@ namespace AutoGameApprication.EggHatching
                     }
 
                     GoToBox(box, cancellationToken);
+                    _currentBoxIndex = box;
                     SearchBoxForParents(BoxName(box), parents, icons, cancellationToken);
                     searched.Add(box);
                 }
@@ -356,6 +399,7 @@ namespace AutoGameApprication.EggHatching
                             continue;
                         }
 
+                        _currentBoxIndex = index;
                         SearchBoxForParents(label, parents, icons, cancellationToken);
                         if (index >= 0)
                         {
@@ -390,6 +434,38 @@ namespace AutoGameApprication.EggHatching
                     parent.Language = VerifyParentInParty(parent, cancellationToken);
                     parent.Settled = true;
                     settledSlots.Add(parent.Slot);
+                }
+
+                // 探している途中で、もう一方の親がまだ決まっていなかったために入れかえなかった個体を使って、国際孵化の組み合わせにする。
+                if (S.PreferInternational && !IsInternational(parents) && parents.All(parent => parent.Settled))
+                {
+                    foreach (var alternate in _alternates)
+                    {
+                        ParentTarget other = parents[0] == alternate.Parent ? parents[1] : parents[0];
+                        if (alternate.Box < 0 || alternate.Language == NameLanguage.Unknown || alternate.Language == other.Language ||
+                            (alternate.Parent.Language != other.Language && alternate.Parent.Language != NameLanguage.Unknown))
+                        {
+                            continue;
+                        }
+
+                        _log($"{alternate.Parent.Label}を、前に見つけた{BoxName(alternate.Box)}の{alternate.Cell}の個体（{PokemonNameMatcher.DisplayLanguage(alternate.Language)}）と入れかえます（国際孵化）。");
+                        GoToBox(alternate.Box, cancellationToken);
+                        (string nickname, string species) = ReadSelectedName(alternate.Cell, cancellationToken);
+                        if (!IsName(nickname, species, alternate.Parent.Name) || PokemonNameMatcher.LanguageOf(nickname) != alternate.Language)
+                        {
+                            _log($"  {alternate.Cell}の個体が変わっていたので使いません（{PokemonNameMatcher.Display(nickname)}）。");
+                            continue;
+                        }
+
+                        MovePokemon(alternate.Cell, BoxPosition.PartySlot(alternate.Parent.Slot), cancellationToken);
+                        alternate.Parent.Language = VerifyParentInParty(alternate.Parent, cancellationToken);
+                        break;
+                    }
+
+                    if (!IsInternational(parents))
+                    {
+                        _noInternationalPair = true;
+                    }
                 }
 
                 if (S.PreferInternational)
@@ -482,6 +558,12 @@ namespace AutoGameApprication.EggHatching
                 }
 
                 // 2 匹とも手持ちにいて同じ言語なら、もう一方と言語の違う個体と入れかえる。
+                // もう一方がまだ決まっていなくて入れかえられないときは、覚えておいて最後に使う。
+                foreach (ParentTarget parent in parents.Where(parent => parent.Settled && IsName(nickname, species, parent.Name) && parent.Language != language))
+                {
+                    _alternates.Add((parent, _currentBoxIndex, cell, language));
+                }
+
                 foreach (ParentTarget parent in parents)
                 {
                     ParentTarget other = parents[0] == parent ? parents[1] : parents[0];
@@ -614,10 +696,7 @@ namespace AutoGameApprication.EggHatching
                 }
 
                 _log($"レストランのメニューが出ないので、そらをとぶからやり直します（{attempt + 1}/{attempts} 回目）。");
-                for (int i = 0; i < 2; i++)
-                {
-                    Press(SwitchButton.B, 500, "会話を閉じる", cancellationToken);
-                }
+                FinishDialog(cancellationToken);
             }
 
             SelectDish(cancellationToken);
@@ -674,10 +753,9 @@ namespace AutoGameApprication.EggHatching
                 Press(SwitchButton.A, 700, "会話を送る", cancellationToken);
             }
 
-            for (int i = 0; i < 2; i++)
-            {
-                Press(SwitchButton.B, 500, "会話を閉じる", cancellationToken);
-            }
+            // 「またのご来店を…」などの残りの会話は A で送る。フィールドの B は「しゃがむ」なので押さない
+            // （しゃがんだまま歩くと遅く、ルートが途中で止まる）。
+            FinishDialog(cancellationToken);
 
             if (!eggPower)
             {
@@ -908,10 +986,7 @@ namespace AutoGameApprication.EggHatching
 
             if (!finished)
             {
-                for (int i = 0; i < 3; i++)
-                {
-                    Press(SwitchButton.B, 500, "会話を閉じる", cancellationToken);
-                }
+                FinishDialog(cancellationToken);
             }
 
             return result;
@@ -1115,6 +1190,13 @@ namespace AutoGameApprication.EggHatching
                     }
 
                     (string nickname, string species) = ReadNames(frame);
+                    if (string.IsNullOrWhiteSpace(nickname) && string.IsNullOrWhiteSpace(species))
+                    {
+                        // 空のマスがポケモンありと判定されることがある。右上に名前が出なければ空とみなす。
+                        _log($"手持ち{slot + 1}は名前が出ないので、空とみなします。");
+                        continue;
+                    }
+
                     name = PokemonNameMatcher.Display(string.IsNullOrWhiteSpace(species) ? nickname : species);
                     if (keepEggs && IsName(nickname, species, EggName))
                     {
@@ -1290,6 +1372,13 @@ namespace AutoGameApprication.EggHatching
                 }
 
                 (string nickname, string species) = ReadNames(frame);
+                if (string.IsNullOrWhiteSpace(nickname) && string.IsNullOrWhiteSpace(species))
+                {
+                    // 空のマスがポケモンありと判定されることがある。名前が出なければ空とみなす。
+                    targets.Add(slot);
+                    continue;
+                }
+
                 if (IsName(nickname, species, EggName))
                 {
                     eggsInParty++;
@@ -1438,6 +1527,30 @@ namespace AutoGameApprication.EggHatching
         }
 
         /// <summary>「うまれた」の会話が消えるまで A で送る。</summary>
+        /// <summary>
+        /// 会話の欄に文字が残っていれば、消えるまで A で送る（最大 8 回）。フィールドの B は「しゃがむ」なので、会話を閉じるのに B は使わない。
+        /// </summary>
+        private void FinishDialog(CancellationToken cancellationToken)
+        {
+            if (_ocr is not { IsAvailable: true })
+            {
+                return;
+            }
+
+            for (int i = 0; i < 8; i++)
+            {
+                string text = ReadDialog(cancellationToken);
+                if (text.Length == 0)
+                {
+                    return;
+                }
+
+                Press(SwitchButton.A, 800, $"残りの会話を送る（{PokemonNameMatcher.Display(text)}）", cancellationToken);
+            }
+
+            _log("会話の欄の文字が消えません。そのまま進みます。");
+        }
+
         private void AdvanceDialog(CancellationToken cancellationToken)
         {
             for (int i = 0; i < 6; i++)
@@ -1479,6 +1592,12 @@ namespace AutoGameApprication.EggHatching
                 }
 
                 (string nickname, string species) = ReadNames(frame);
+                if (string.IsNullOrWhiteSpace(nickname) && string.IsNullOrWhiteSpace(species))
+                {
+                    _log($"手持ち{slot + 1}は名前が出ないので、空とみなします。");
+                    continue;
+                }
+
                 if (IsName(nickname, species, EggName))
                 {
                     _log($"手持ち{slot + 1}はまだタマゴです。");

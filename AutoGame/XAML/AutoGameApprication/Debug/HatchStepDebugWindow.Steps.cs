@@ -101,6 +101,8 @@ namespace AutoGameApprication
                     AddBool("もう町か近くのエリアにいれば移動しない", () => s.SkipFlyIfNearTown, v => s.SkipFlyIfNearTown = v);
                     AddText("ほかに近くとみなすエリア（、区切り）", () => s.NearTownAreas, v => s.NearTownAreas = v.Trim(),
                         "町のあるエリア（ベイクタウンなら南6番エリア）は書かなくても近くとみなします。例: 南4番エリア");
+                    AddInt("町からこの距離以内なら近くとみなす（地図画像の px）", () => s.NearTownRadius, v => s.NearTownRadius = v, 0, 500,
+                        "エリアの境目の近くでエリアの判定が外れても、町の近くなら移動しません。ログに町までの距離が出ます");
                     break;
 
                 case GameState.GatherParents:

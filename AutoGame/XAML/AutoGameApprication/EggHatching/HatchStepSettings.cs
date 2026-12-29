@@ -43,6 +43,9 @@ namespace AutoGameApprication.EggHatching
         /// <summary>町のあるエリアのほかに「近く」とみなすエリア（読点・カンマ区切り。例: 南4番エリア）。</summary>
         public string NearTownAreas { get; set; } = string.Empty;
 
+        /// <summary>現在地から町（ポケモンセンター）までがこの距離（地図画像の px）以内なら、エリアが違っても近くとみなす。</summary>
+        public int NearTownRadius { get; set; } = 60;
+
         // ---- 1. 親1・親2を手持ちに加える ----
 
         /// <summary>親1を入れる手持ちの位置（1〜6）。そこにいたポケモンはボックスの親1がいたマスへ入れかわる。</summary>
