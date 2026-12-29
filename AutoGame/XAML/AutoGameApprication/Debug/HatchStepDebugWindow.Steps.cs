@@ -179,7 +179,7 @@ namespace AutoGameApprication
                         "ボタンの後に確認が出るので A で終わります。手持ちの整理の前にもピクニックを終わります");
                     AddInt("A の後フィールドに戻るまで待つ（ミリ秒）", () => s.PicnicQuitDoneWaitMilliseconds, v => s.PicnicQuitDoneWaitMilliseconds = v, 0, 30000);
                     AddChoice("ピクニックの場所から走り回る場所へ歩くルート", RouteChoices(), () => s.WalkToHatchRoute, v => s.WalkToHatchRoute = v,
-                        "バスケットの前でピクニックを終えたところから、ベイクタウンの大通りなどへ歩くルート。空欄ならそらをとぶで町へ飛んでから下のルートを歩きます");
+                        "バスケットの前でピクニックを終えたところから、ベイクタウンの大通りなどへ歩くルート。空欄ならそらをとぶで町へ飛んでから下のルートを歩きます。ルートの最後に大通りの画面のチェックポイントを入れておくと、画面が合わなかった時はそらをとぶに切りかえます");
                     AddBool("歩いた後、マップで町に着いたか確かめる", () => s.CheckHatchArrival, v => s.CheckHatchArrival = v,
                         "着いていなければ、そらをとぶで町へ飛んでから下のルートを歩きます。現在地が分からないときは着いたとみなします");
                     AddDouble("着いたとみなす町からの距離（地図画像の px）", () => s.HatchArrivalRadius, v => s.HatchArrivalRadius = v, 0, 1000,

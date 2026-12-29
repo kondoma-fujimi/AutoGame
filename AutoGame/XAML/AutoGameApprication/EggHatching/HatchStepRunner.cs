@@ -1558,8 +1558,21 @@ namespace AutoGameApprication.EggHatching
                     ?? throw new HatchStepException($"キャラクター移動にルート「{S.WalkToHatchRoute}」がありません。");
                 Confirm($"ルート「{walk.Name}」でピクニックの場所から走り回る場所へ歩く", cancellationToken);
                 _log($"ルート「{walk.Name}」で走り回る場所へ歩きます。");
-                CreateNavigationRunner().PlayRoute(walk, cancellationToken);
-                if (!S.CheckHatchArrival || ArrivedAtTown(cancellationToken))
+                bool walked;
+                try
+                {
+                    CreateNavigationRunner().PlayRoute(walk, cancellationToken);
+                    walked = true;
+                }
+                catch (NavigationException exception)
+                {
+                    // ルートの最後に大通りの画面のチェックポイント（WaitImage）を入れておくと、着けなかった時にここへ来る。
+                    _log($"歩くルートの途中で画面が合いませんでした（{exception.Message}）。");
+                    _controller.ReleaseAutomaticInputs();
+                    walked = false;
+                }
+
+                if (walked && (!S.CheckHatchArrival || ArrivedAtTown(cancellationToken)))
                 {
                     return;
                 }
