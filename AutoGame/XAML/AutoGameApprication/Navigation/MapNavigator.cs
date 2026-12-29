@@ -3264,6 +3264,25 @@ namespace AutoGameApprication.Navigation
         }
 
         /// <summary>
+        /// マップを開いた直後（縮尺をそろえた状態）に呼ぶ。全体図でプレイヤーのアイコンを探して、地図画像での現在地を返す。
+        /// 見つからなければ null。
+        /// </summary>
+        public Point2d? LocatePlayer(MapReference reference, CancellationToken cancellationToken)
+        {
+            _reference = reference;
+            _atFinalZoom = false;
+            Frame current = Frame.Capture(_io, cancellationToken);
+            try
+            {
+                return FindPlayerOnOverview(ref current, cancellationToken);
+            }
+            finally
+            {
+                current.Dispose();
+            }
+        }
+
+        /// <summary>
         /// マップを一番縮小して（全体図）プレイヤーのアイコンを探し、地図画像での現在地を返す。終わったら元の縮尺に戻す。
         /// 見つからなければ null（元の縮尺には戻す）。
         /// </summary>

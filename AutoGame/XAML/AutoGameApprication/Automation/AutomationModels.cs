@@ -2,7 +2,9 @@ namespace AutoGameApprication.Automation;
 
 public enum GameState
 {
-    // 親1・親2をボックスから探して手持ちに加える（自動孵化の最初の工程）。
+    // そらをとぶで孵化する町（ベイクタウン）へ移動する（自動孵化の最初の工程）。もう町か近くの道路にいれば飛ばす。
+    FlyToTown,
+    // 親1・親2をボックスから探して手持ちに加える。
     GatherParents,
     GetEggPower,
     StartPicnic,

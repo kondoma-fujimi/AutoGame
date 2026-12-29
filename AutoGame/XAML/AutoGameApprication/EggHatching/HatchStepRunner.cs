@@ -97,6 +97,7 @@ namespace AutoGameApprication.EggHatching
 
         public static string DisplayName(GameState state) => state switch
         {
+            GameState.FlyToTown => "町へ移動する（そらをとぶ）",
             GameState.GatherParents => "親1・親2を手持ちに加える",
             GameState.GetEggPower => "卵パワーを得る（レストラン）",
             GameState.StartPicnic => "ピクニックを始める",
@@ -116,6 +117,9 @@ namespace AutoGameApprication.EggHatching
             _log($"―― {DisplayName(step)} ――");
             switch (step)
             {
+                case GameState.FlyToTown:
+                    FlyToTown(cancellationToken);
+                    return GameState.GatherParents;
                 case GameState.GatherParents:
                     GatherParents(cancellationToken);
                     return GameState.GetEggPower;
@@ -157,12 +161,71 @@ namespace AutoGameApprication.EggHatching
                         return GameState.Hatching;
                     }
 
-                    _log("タマゴが無くなったので、親を手持ちに加えるところからやり直します。");
+                    _log("タマゴが無くなったので、町へ移動するところからやり直します（町の近くにいれば移動は飛ばします）。");
                     CloseToField(cancellationToken);
-                    return GameState.GatherParents;
+                    return GameState.FlyToTown;
                 default:
                     throw new HatchStepException($"{step} は実行できる工程ではありません。");
             }
+        }
+
+        // ------------------------------------------------------------------
+        // 0. 町へ移動する（そらをとぶ）
+        // ------------------------------------------------------------------
+
+        /// <summary>
+        /// そらをとぶで町（ベイクタウン）へ移動する。マップを開いたら、まず全体図でプレイヤーの現在地を調べ、
+        /// 町のあるエリア（ベイクタウンなら南6番エリア）か、近くとみなすエリアにいれば、マップを閉じて移動を飛ばす。
+        /// 現在地が分からなければ、そのまま移動する。
+        /// </summary>
+        private void FlyToTown(CancellationToken cancellationToken)
+        {
+            string town = S.TownName.Trim();
+            if (town.Length == 0)
+            {
+                _log("移動する町が設定されていないので、この工程は飛ばします。");
+                return;
+            }
+
+            NavigationRunner navigation = CreateNavigationRunner();
+            if (S.SkipFlyIfNearTown)
+            {
+                var nearAreas = new HashSet<string>(
+                    S.NearTownAreas.Split(new[] { ',', '、', '，', ' ', '　' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+                string? townArea = NavigationRunner.AreaOf(town);
+                if (townArea is not null)
+                {
+                    nearAreas.Add(townArea);
+                }
+
+                if (nearAreas.Count == 0)
+                {
+                    _log($"「{town}」のエリアが地図画像に見つからないので、現在地は調べずに移動します。");
+                }
+                else
+                {
+                    Confirm("マップを開いて現在地を調べる", cancellationToken);
+                    var here = navigation.LocatePlayer(cancellationToken);
+                    if (here is null)
+                    {
+                        _log("現在地が分からなかったので、そのまま移動します。");
+                    }
+                    else if (here.Value.Area is { } area && nearAreas.Contains(area))
+                    {
+                        _log($"今は{area}にいて「{town}」の近くなので、そらをとぶは飛ばします。");
+                        Press(SwitchButton.B, 800, "マップを閉じる", cancellationToken);
+                        return;
+                    }
+                    else
+                    {
+                        _log($"今は{here.Value.Area ?? "エリア不明"}にいるので、「{town}」（{string.Join("・", nearAreas)}の外）へ移動します。");
+                    }
+                }
+            }
+
+            MapDestination destination = _settings.Navigation.FindDestination(town) ?? new MapDestination { Name = town };
+            Confirm($"そらをとぶで「{town}」へ移動する", cancellationToken);
+            navigation.FlyTo(destination, cancellationToken);
         }
 
         // ------------------------------------------------------------------

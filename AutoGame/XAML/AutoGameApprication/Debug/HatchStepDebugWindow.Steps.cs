@@ -95,6 +95,14 @@ namespace AutoGameApprication
 
             switch (step)
             {
+                case GameState.FlyToTown:
+                    AddText("そらをとぶで向かう町", () => s.TownName, v => s.TownName = v.Trim(),
+                        "キャラクター移動に同じ名前の目的地があればその登録で、無ければ地図画像の町の名前で向かいます。空欄ならこの工程は何もしません");
+                    AddBool("もう町か近くのエリアにいれば移動しない", () => s.SkipFlyIfNearTown, v => s.SkipFlyIfNearTown = v);
+                    AddText("ほかに近くとみなすエリア（、区切り）", () => s.NearTownAreas, v => s.NearTownAreas = v.Trim(),
+                        "町のあるエリア（ベイクタウンなら南6番エリア）は書かなくても近くとみなします。例: 南4番エリア");
+                    break;
+
                 case GameState.GatherParents:
                     AddHeader("親（孵化メニューと同じ設定）");
                     AddParent("親1", Egg.Parent1, () => s.Parent1IconPng, png => s.Parent1IconPng = png);
@@ -196,6 +204,9 @@ namespace AutoGameApprication
 
         private static string DescribeStep(GameState step) => step switch
         {
+            GameState.FlyToTown =>
+                "マップを開き、全体図でプレイヤーのアイコンを探して現在地のエリアを調べます。町のあるエリア（ベイクタウンなら南6番エリア）か、近くとみなすエリアにいればマップを閉じて次へ進みます。" +
+                "違えば町のアイコンにカーソルを合わせて A →「そらをとぶ」→「はい」で移動します。現在地が分からないときも移動します。",
             GameState.GatherParents =>
                 "X → メニューの「ボックス」→ 親のボックスへ L/R で切りかえ（ボックス名を文字認識で確認）→ ポケモンのいるマスを順に選び、右上の名前（ニックネームと 2 行目）が親1・親2の名前と一致したら Y でつかんで手持ちの指定の位置と入れかえます。" +
                 "親1・親2の位置以外の手持ちは、全部ボックスの空いているマスへ預けます。最後に右上の名前で確かめて、B でボックスを閉じます。",

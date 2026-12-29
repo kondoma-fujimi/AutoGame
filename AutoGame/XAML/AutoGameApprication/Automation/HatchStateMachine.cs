@@ -24,6 +24,7 @@ public sealed class HatchStateMachine
     // 状態遷移図の順番（Debug画面の表示にも使う）。
     public static readonly IReadOnlyList<GameState> FlowStates = new[]
     {
+        GameState.FlyToTown,
         GameState.GatherParents,
         GameState.GetEggPower,
         GameState.StartPicnic,
@@ -96,6 +97,12 @@ public sealed class HatchStateMachine
 
         switch (from)
         {
+            case GameState.FlyToTown:
+                // そらをとぶは HatchStepRunner（孵化ステップ実行画面の「工程ごとの実行」）で行う。
+                // この状態遷移（AUTO）では、もう町にいる前提で次へ進む。
+                Transition(GameState.GatherParents);
+                break;
+
             case GameState.GatherParents:
                 // ボックスでの操作は HatchStepRunner（孵化ステップ実行画面の「工程ごとの実行」）で行う。
                 // この状態遷移（AUTO）では、親が手持ちにいる前提で次へ進む。

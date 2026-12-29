@@ -29,6 +29,20 @@ namespace AutoGameApprication.EggHatching
         /// <summary>つかんだポケモンを置くボタン。</summary>
         public SwitchButton DropButton { get; set; } = SwitchButton.A;
 
+        // ---- 0. 町へ移動する（そらをとぶ） ----
+
+        /// <summary>
+        /// そらをとぶで向かう町（既定はレストランのあるベイクタウン）。キャラクター移動に同じ名前の目的地があればその登録を、
+        /// 無ければ地図画像の町の名前で向かう。空欄ならこの工程は何もしない。
+        /// </summary>
+        public string TownName { get; set; } = "ベイクタウン";
+
+        /// <summary>もう町のあるエリア（ベイクタウンなら南6番エリア）にいれば、そらをとぶを飛ばす。</summary>
+        public bool SkipFlyIfNearTown { get; set; } = true;
+
+        /// <summary>町のあるエリアのほかに「近く」とみなすエリア（読点・カンマ区切り。例: 南4番エリア）。</summary>
+        public string NearTownAreas { get; set; } = string.Empty;
+
         // ---- 1. 親1・親2を手持ちに加える ----
 
         /// <summary>親1を入れる手持ちの位置（1〜6）。そこにいたポケモンはボックスの親1がいたマスへ入れかわる。</summary>
@@ -172,6 +186,8 @@ namespace AutoGameApprication.EggHatching
             CircleStepMilliseconds = Math.Max(30, CircleStepMilliseconds);
             DialogCheckMilliseconds = Math.Max(300, DialogCheckMilliseconds);
             RestaurantDestination ??= string.Empty;
+            TownName ??= string.Empty;
+            NearTownAreas ??= string.Empty;
             Parent1IconPng ??= Array.Empty<byte>();
             Parent2IconPng ??= Array.Empty<byte>();
             BasketRoute ??= string.Empty;

@@ -129,6 +129,36 @@ namespace AutoGameApprication.Navigation
             ConfirmFly(destination.Name, cancellationToken);
         }
 
+        /// <summary>
+        /// マップを開き、全体図でプレイヤーのアイコンを探して、地図画像での現在地とエリアを返す。
+        /// マップは開いたまま（縮尺は元に戻す）。分からなければ null。
+        /// </summary>
+        public (Point2d Position, string? Area)? LocatePlayer(CancellationToken cancellationToken)
+        {
+            MapReference? reference = MapReference.GetShared(out string? error);
+            if (reference is null)
+            {
+                _log($"地図画像を読み込めないので、現在地は調べません: {error}");
+                return null;
+            }
+
+            OpenMapAndZoom(cancellationToken);
+            Point2d? player = CreateNavigator().LocatePlayer(reference, cancellationToken);
+            return player is Point2d position ? (position, reference.AreaAt(position.X, position.Y)) : null;
+        }
+
+        /// <summary>目的地の名前（町の名前など）が地図画像のどのエリアか。分からなければ null。</summary>
+        public static string? AreaOf(string name)
+        {
+            if (MapReference.GetShared(out _) is not { } reference)
+            {
+                return null;
+            }
+
+            string area = reference.ResolveArea(name.Trim());
+            return reference.AreaNames.Contains(area) ? area : null;
+        }
+
         /// <summary>カーソルを合わせた後、そらをとぶを決定して着くのを待つ。</summary>
         private void ConfirmFly(string destinationName, CancellationToken cancellationToken)
         {
