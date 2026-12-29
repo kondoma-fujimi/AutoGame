@@ -250,6 +250,8 @@ namespace AutoGameApprication.EggHatching
 
             MapDestination destination = _settings.Navigation.FindDestination(town) ?? new MapDestination { Name = town };
             Confirm($"そらをとぶで「{town}」へ移動する", cancellationToken);
+            // 戦闘中はマップが開かないので先に逃げる（逃げた後はその場で歩かず、すぐにマップを開く）。
+            EscapeIfInBattle(cancellationToken);
             navigation.FlyTo(destination, cancellationToken);
             _atTownStart = true;
         }
@@ -1619,6 +1621,13 @@ namespace AutoGameApprication.EggHatching
             }
 
             Confirm("ピクニックを選んで、町の中か確かめる", cancellationToken);
+            if (EscapeIfInBattle(cancellationToken))
+            {
+                // 戦闘になったのはルートが草むらへ外れたから。その場にいるとまた戦闘になるので、すぐにそらをとぶ（マップを開く）。
+                _log("歩いた後に戦闘になっていたので、町には着いていないとみなし、逃げてすぐにそらをとぶで町へ移動します。");
+                return false;
+            }
+
             OpenMainMenu(cancellationToken);
             SelectCursorItem(GameScreen.MainMenu, S.MenuPicnicIndex, "メニュー", cancellationToken);
             Press(SwitchButton.A, S.ButtonWaitMilliseconds, "ピクニックを選ぶ（町の中か確かめる）", cancellationToken);
@@ -1665,6 +1674,12 @@ namespace AutoGameApprication.EggHatching
             }
 
             Confirm("マップを開いて町に着いたか確かめる", cancellationToken);
+            if (EscapeIfInBattle(cancellationToken))
+            {
+                _log("歩いた後に戦闘になっていたので、町には着いていないとみなします。");
+                return false;
+            }
+
             var here = CreateNavigationRunner().LocatePlayer(cancellationToken);
             Press(SwitchButton.B, 800, "マップを閉じる", cancellationToken);
             if (here is null)
@@ -1794,6 +1809,18 @@ namespace AutoGameApprication.EggHatching
         private static readonly Rect RunCommandArea = new(1030, 640, 160, 50);
 
         /// <summary>野生のポケモンとの戦闘中か（右下のコマンドに「にげる」が出ているか）。</summary>
+        /// <summary>戦闘中なら逃げて true を返す。文字認識が使えなければ何もしない。</summary>
+        private bool EscapeIfInBattle(CancellationToken cancellationToken)
+        {
+            if (_ocr is null || !IsInBattle(cancellationToken))
+            {
+                return false;
+            }
+
+            EscapeBattle(cancellationToken);
+            return true;
+        }
+
         private bool IsInBattle(CancellationToken cancellationToken)
         {
             using Mat frame = CaptureBase(cancellationToken);
@@ -1974,6 +2001,8 @@ namespace AutoGameApprication.EggHatching
                     return;
                 }
 
+                // 草むらで野生のポケモンとの戦闘になっていると X ではメニューが開かないので、先に逃げる。
+                EscapeIfInBattle(cancellationToken);
                 Press(SwitchButton.X, S.ButtonWaitMilliseconds, "メニューを開く", cancellationToken);
                 if (TryWaitScreen(screen => screen == GameScreen.MainMenu, TimeSpan.FromSeconds(3), cancellationToken))
                 {
