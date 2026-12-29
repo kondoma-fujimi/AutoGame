@@ -661,6 +661,7 @@ namespace AutoGameApprication.EggHatching
             Press(SwitchButton.A, S.ButtonWaitMilliseconds, "ピクニックを選ぶ", cancellationToken);
             WaitScreen(screen => screen == GameScreen.Picnic, TimeSpan.FromSeconds(S.PicnicStartTimeoutSeconds),
                 "ピクニック画面になりません。ピクニックができる場所か確認してください。", cancellationToken);
+            _atBasket = false;
             _log("ピクニックを始めました。");
         }
 
@@ -703,33 +704,71 @@ namespace AutoGameApprication.EggHatching
             EnsurePicnic("受け取った後", cancellationToken);
         }
 
+        /// <summary>ピクニックの中でバスケットの前まで歩いた後か（同じピクニックの間は、2 回目からは歩かない）。</summary>
+        private bool _atBasket;
+
+        /// <summary>
+        /// バスケットの前で A を押して中を確かめる。空なら「（名前）は バスケットの中を のぞきこんだ！」→
+        /// 「まだ 中には 何も 入っていないようだ」と出る（選択肢は無い）。会話の文字を読み、空なら A で閉じて終わる。
+        /// 会話が終わった（文字が消えた）ら A を押すのをやめる（押し続けるとまたバスケットを調べてしまう）。
+        /// </summary>
         private void CollectBasket(CancellationToken cancellationToken)
         {
-            if (!string.IsNullOrWhiteSpace(S.BasketRoute))
+            if (!string.IsNullOrWhiteSpace(S.BasketRoute) && !_atBasket)
             {
                 MovementRoute route = _settings.Navigation.FindRoute(S.BasketRoute)
                     ?? throw new HatchStepException($"キャラクター移動にルート「{S.BasketRoute}」がありません。");
-                Confirm($"ルート「{route.Name}」でバスケットの前へ歩く", cancellationToken);
+                Confirm($"ルート「{route.Name}」でテーブルを回り込んでバスケットの前へ歩く", cancellationToken);
                 CreateNavigationRunner().PlayRoute(route, cancellationToken);
+                _atBasket = true;
+            }
+            else if (string.IsNullOrWhiteSpace(S.BasketRoute))
+            {
+                _log("バスケットの前へ歩くルートが無いので、今の場所で A を押します（ピクニックを始めた位置からはバスケットがテーブルの反対側にあるので、ルートを記録してください）。");
             }
 
-            _log("バスケットを調べてタマゴを受け取ります。");
+            _log("バスケットを調べます。");
+            bool readable = _ocr is { IsAvailable: true };
+            bool sawDialog = false;
+            bool finished = false;
             for (int i = 0; i < S.BasketAPresses; i++)
             {
                 Press(SwitchButton.A, 800, $"バスケットを調べる / 会話を送る（{i + 1}/{S.BasketAPresses}）", cancellationToken);
-                if (_ocr is { IsAvailable: true } && i < 3)
+                if (!readable)
                 {
-                    string dialog = ReadDialog(cancellationToken);
-                    if (dialog.Length > 0)
+                    continue;
+                }
+
+                string dialog = ReadDialog(cancellationToken);
+                if (dialog.Length == 0)
+                {
+                    if (sawDialog)
                     {
-                        _log($"  会話: {dialog}");
+                        _log("バスケットの会話が終わりました。");
+                        finished = true;
+                        break;
                     }
+
+                    continue;
+                }
+
+                sawDialog = true;
+                _log($"  会話: {dialog}");
+                if (dialog.Contains("何も", StringComparison.Ordinal) || dialog.Contains("入っていない", StringComparison.Ordinal))
+                {
+                    _log("バスケットはまだ空でした。");
+                    Press(SwitchButton.A, 800, "会話を閉じる", cancellationToken);
+                    finished = true;
+                    break;
                 }
             }
 
-            for (int i = 0; i < 3; i++)
+            if (!finished)
             {
-                Press(SwitchButton.B, 500, "会話を閉じる", cancellationToken);
+                for (int i = 0; i < 3; i++)
+                {
+                    Press(SwitchButton.B, 500, "会話を閉じる", cancellationToken);
+                }
             }
         }
 
@@ -1317,6 +1356,13 @@ namespace AutoGameApprication.EggHatching
 
                 if (result.CursorIndex < 0)
                 {
+                    if (screen == GameScreen.MainMenu && unknown == 0)
+                    {
+                        // メニューを開いたときにカーソルが左の手持ちの列にあると、右の列（バッグ・ボックス・ピクニック…）の
+                        // カーソルとして判定できない。右を 1 回押して右の列へ移す（実機では X → 右 → 下 → 下 → A でピクニック）。
+                        Press(SwitchButton.DpadRight, S.CursorWaitMilliseconds, $"{what}のカーソルを右の列へ", cancellationToken);
+                    }
+
                     if (++unknown > 5)
                     {
                         throw new HatchStepException($"{what}のカーソルの位置が分かりません。");

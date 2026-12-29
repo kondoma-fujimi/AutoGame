@@ -140,7 +140,7 @@ namespace AutoGameApprication
                     AddDouble("タマゴパワーが続く時間（分）", () => s.EggPowerMinutes, v => s.EggPowerMinutes = v, 0, 120,
                         "食事をしてからこの時間が過ぎるまで、バスケットを確かめ続けます（この工程だけ実行したときは、始めた時から数えます）");
                     AddChoice("バスケットの前へ歩くルート", RouteChoices(), () => s.BasketRoute, v => s.BasketRoute = v,
-                        "キャラクター移動で記録したルート。「（歩かない）」ならその場で A を押します");
+                        "キャラクター移動で記録したルート。ピクニックを始めた位置からテーブルを回り込み、横の黄色い台のバスケットの前まで歩くものを選んでください。同じピクニックの 2 回目からは歩きません。「（歩かない）」ならその場で A を押します");
                     AddInt("バスケットで A を押す回数", () => s.BasketAPresses, v => s.BasketAPresses = v, 1, 60);
                     break;
 

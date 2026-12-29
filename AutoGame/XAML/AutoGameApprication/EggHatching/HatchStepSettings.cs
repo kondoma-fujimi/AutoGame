@@ -114,7 +114,7 @@ namespace AutoGameApprication.EggHatching
         /// <summary>待った後にバスケットの前まで歩くルート（キャラクター移動で記録したルート名）。空欄なら歩かない。</summary>
         public string BasketRoute { get; set; } = string.Empty;
 
-        /// <summary>バスケットを調べるために A を押す回数（受け取りの会話も A で送る）。</summary>
+        /// <summary>バスケットを調べるために A を押す最大の回数（受け取りの会話も A で送る。空のときや会話が終わったら途中でやめる）。</summary>
         public int BasketAPresses { get; set; } = 12;
 
         // ---- 5. 手持ちを整理する（親をボックスへ戻す） ----
