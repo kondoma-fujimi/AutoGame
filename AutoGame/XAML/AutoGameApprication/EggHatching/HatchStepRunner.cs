@@ -395,6 +395,7 @@ namespace AutoGameApprication.EggHatching
                     _log(parents.All(parent => parent.Settled)
                         ? "国際孵化になる組み合わせを探して、ほかのボックスも R で順に探します。"
                         : "ほかのボックスを R で順に探します。");
+                    int previous = -1;
                     for (int i = 0; i < BoxCount && !ParentsDone(parents); i++)
                     {
                         if (i > 0)
@@ -405,6 +406,8 @@ namespace AutoGameApprication.EggHatching
                         MoveCursorForBoxName(cancellationToken);
                         using Mat frame = CaptureBase(cancellationToken);
                         (string text, int index) = ReadBoxName(frame);
+                        index = Disambiguate(index, previous < 0 ? -1 : (previous + 1) % BoxCount);
+                        previous = index;
                         string label = index >= 0 ? BoxName(index) : $"ボックス「{PokemonNameMatcher.Display(text)}」";
                         if (index >= 0 && searched.Contains(index))
                         {
@@ -1561,7 +1564,17 @@ namespace AutoGameApprication.EggHatching
             }
 
             _atHatchSpot = true;
-            int expected = EggsInParty > 0 ? EggsInParty : S.EggsPerBatch;
+            if (EggsInParty < 0)
+            {
+                // この工程だけ実行したときなど、手持ちのタマゴの数が分からなければボックスを開いて数える。
+                EggsInParty = CountEggsInParty(cancellationToken);
+                if (EggsInParty == 0)
+                {
+                    throw new HatchStepException("手持ちにタマゴがありません。");
+                }
+            }
+
+            int expected = EggsInParty;
             var timeout = TimeSpan.FromMinutes(Math.Max(0.1, S.HatchTimeoutMinutes));
             Confirm($"ぐるぐる走ってタマゴ {expected} 個の孵化を待つ（最大 {timeout.TotalMinutes:0.#} 分）", cancellationToken);
             _log($"タマゴ {expected} 個が孵るまで走り回ります（最大 {timeout.TotalMinutes:0.#} 分）。");
@@ -1619,6 +1632,34 @@ namespace AutoGameApprication.EggHatching
             }
 
             _log($"タマゴ {hatched} 個が孵りました。");
+        }
+
+        /// <summary>ボックスを開いて、手持ちのタマゴを数える（閉じてフィールドへ戻る）。</summary>
+        private int CountEggsInParty(CancellationToken cancellationToken)
+        {
+            RequireOcr("手持ちのタマゴを名前で数える");
+            OpenBox(cancellationToken);
+            int eggs = 0;
+            for (int slot = 0; slot < BoxScreenVision.PartyCount; slot++)
+            {
+                BoxPosition position = BoxPosition.PartySlot(slot);
+                MoveCursor(position, cancellationToken);
+                using Mat frame = CaptureBase(cancellationToken);
+                if (!BoxScreenVision.IsOccupied(frame, position))
+                {
+                    continue;
+                }
+
+                (string nickname, string species) = ReadNames(frame);
+                if (IsName(nickname, species, EggName))
+                {
+                    eggs++;
+                }
+            }
+
+            _log($"手持ちのタマゴは {eggs} 個です。");
+            CloseToField(cancellationToken);
+            return eggs;
         }
 
         /// <summary>戦闘のコマンドの「にげる」の欄（1280x720）。</summary>
@@ -1936,6 +1977,7 @@ namespace AutoGameApprication.EggHatching
             int presses = 0;
             // 一度決めた向き（R か L）は変えない。読み違いで今のボックスの番号が揺れても、行ったり来たりしないように。
             SwitchButton? direction = null;
+            int expected = -1;
             for (int attempt = 0; attempt < BoxCount * 4 + 12 && presses <= BoxCount + 2; attempt++)
             {
                 using Mat frame = CaptureBase(cancellationToken);
@@ -1948,6 +1990,8 @@ namespace AutoGameApprication.EggHatching
                 }
 
                 (string text, int current) = ReadBoxName(frame);
+                // 同じ名前と読めるボックスが並んでいても進めるよう、押した回数から数えた位置と名前が合えば、その位置とみなす。
+                current = Disambiguate(current, expected);
                 if (current == target)
                 {
                     return;
@@ -1981,10 +2025,25 @@ namespace AutoGameApprication.EggHatching
 
                 SwitchButton button = direction.Value;
                 presses++;
+                expected = current < 0 ? -1 : ((current + (button == SwitchButton.R ? 1 : -1)) % BoxCount + BoxCount) % BoxCount;
                 Press(button, 700, $"ボックスを切りかえる（今: {PokemonNameMatcher.Display(text)} → {BoxName(target)}）", cancellationToken);
             }
 
             throw new HatchStepException($"{BoxName(target)}に切りかえられませんでした。");
+        }
+
+        /// <summary>
+        /// 読んだボックスの位置 read が、L/R を押した回数から数えた位置 expected と違っても、
+        /// 2 つのボックス名が同じ名前と読める（ちゃんぴおんず と チャンピオンズ など）なら expected とみなす。
+        /// </summary>
+        private int Disambiguate(int read, int expected)
+        {
+            if (read < 0 || expected < 0 || read == expected || expected >= BoxCount)
+            {
+                return read;
+            }
+
+            return PokemonNameMatcher.SameBoxName(BoxName(read), BoxName(expected)) ? expected : read;
         }
 
         /// <summary>

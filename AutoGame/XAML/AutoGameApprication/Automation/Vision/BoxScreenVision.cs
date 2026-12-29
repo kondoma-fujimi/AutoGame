@@ -613,10 +613,32 @@ public static class PokemonNameMatcher
     /// </summary>
     public static int FindBoxIndex(string? recognized, IReadOnlyList<string> boxNames)
     {
+        // ひらがなとカタカナだけが違う名前（ちゃんぴおんず と チャンピオンズ など）のボックスがあるので、
+        // まずはかなをそろえずに、文字がそのまま同じボックスを探す。
+        string exact = Exact(recognized);
+        if (exact.Length > 0)
+        {
+            var same = Enumerable.Range(0, boxNames.Count).Where(i => Exact(boxNames[i]) == exact).ToList();
+            if (same.Count == 1)
+            {
+                return same[0];
+            }
+        }
+
         int index = FindBoxIndexCore(Normalize(recognized), boxNames, Normalize);
         // 濁点・小さい文字の読み違い（ボックス → ホッワス など）は、濁点と小さい文字をそろえてもう一度比べる。
         return index >= 0 ? index : FindBoxIndexCore(Loose(recognized), boxNames, Loose);
     }
+
+    /// <summary>全角・半角と空白だけをそろえる（ひらがな・カタカナはそろえない）。</summary>
+    private static string Exact(string? text) =>
+        string.IsNullOrEmpty(text)
+            ? string.Empty
+            : new string(text.Normalize(NormalizationForm.FormKC).Where(c => !char.IsWhiteSpace(c)).ToArray());
+
+    /// <summary>2 つのボックス名が、かなや読み違いをそろえると同じ名前になるか（読んだ名前だけでは区別できない）。</summary>
+    public static bool SameBoxName(string a, string b) =>
+        Normalize(a) == Normalize(b) || Loose(a) == Loose(b);
 
     /// <summary>
     /// 濁点・半濁点を外し、小さい文字を大きい文字に、形の似た文字（あ/お、シ/ツ、ソ/ン など）を 1 つにそろえる（読み違いを許すための比較用）。
