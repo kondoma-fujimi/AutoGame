@@ -69,6 +69,12 @@ namespace AutoGameApprication.EggHatching
         /// </summary>
         public bool PreferInternational { get; set; } = true;
 
+        /// <summary>
+        /// 親を手持ちに加えた後、ポケモンが 1 匹もいないボックスまで R で切りかえてからボックスを閉じる。
+        /// 受け取ったタマゴは最後に開いていたボックスの空きに入るので、タマゴと孵ったポケモンがそのボックスにまとまる。
+        /// </summary>
+        public bool MoveToEmptyBoxAfterGather { get; set; } = true;
+
         /// <summary>指定したボックスに親・孵化用のポケモンがいなければ、ほかのボックスも順に探す。</summary>
         public bool SearchAllBoxes { get; set; }
 

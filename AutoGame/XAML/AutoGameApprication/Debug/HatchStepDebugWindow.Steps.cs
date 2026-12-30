@@ -115,6 +115,8 @@ namespace AutoGameApprication
                     AddInt("親2を入れる手持ち（1〜6）", () => s.Parent2PartySlot, v => s.Parent2PartySlot = v, 1, 6);
                     AddBool("指定のボックスに居なければ全部のボックスを探す", () => s.SearchAllBoxes, v => s.SearchAllBoxes = v);
                     AddBool("国際孵化になる組み合わせ（言語の違う親）を選ぶ", () => s.PreferInternational, v => s.PreferInternational = v);
+                    AddBool("手持ちに加えた後、空のボックスを開いてから閉じる", () => s.MoveToEmptyBoxAfterGather, v => s.MoveToEmptyBoxAfterGather = v,
+                        "受け取ったタマゴは最後に開いていたボックスの空きに入るので、タマゴと孵ったポケモンが空のボックスにまとまります。空のボックスが無ければ今のボックスのままです");
                     AddBoxCommon();
                     break;
 
