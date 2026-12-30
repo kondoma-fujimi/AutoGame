@@ -206,6 +206,17 @@ namespace AutoGameApprication
                         "左スティックを前、右スティック（視点）を右に倒し続けて、ほぼ同じ場所で回ります。戦闘になったら「にげる」で逃げます");
                     AddInt("会話を読む間隔（ミリ秒）", () => s.DialogCheckMilliseconds, v => s.DialogCheckMilliseconds = v, 300, 10000);
                     AddInt("手持ちのタマゴの数（この工程だけ実行するとき）", () => s.EggsPerBatch, v => s.EggsPerBatch = v, 1, 5);
+                    AddHeader("進まなくなった時");
+                    AddInt("関係のない会話がこの回数続いたら戻る", () => s.StuckDialogChecks, v => s.StuckDialogChecks = v, 1, 20,
+                        "店員との会話などが開いたままになった時。B で閉じて（注文や購入はしない）、そらをとぶで町へ戻って歩き直します");
+                    AddDouble("この時間 1 匹も孵らなければ戻る（分、0 で見ない）", () => s.NoHatchProgressMinutes, v => s.NoHatchProgressMinutes = v, 0, 60);
+                    AddInt("1 回の孵化で戻る回数", () => s.MaxStuckRecoveries, v => s.MaxStuckRecoveries = v, 0, 10);
+                    AddInt("この回数続けて走ったら町へ戻って歩き直す（0 で戻らない）", () => s.ReturnToHatchSpotEveryBatches, v => s.ReturnToHatchSpotEveryBatches = v, 0, 50,
+                        "ぐるぐる走るうちに店の入口などへ寄っていくのを防ぎます。「そらをとぶの後、走り回る場所へ歩くルート」が要ります");
+                    AddHeader("止まった時（AUTO）");
+                    AddInt("同じ工程をやり直す回数（読み違いなど）", () => s.StepRetryLimit, v => s.StepRetryLimit = v, 0, 10);
+                    AddInt("町へ戻ってやり直す回数（1 回の実行で）", () => s.RestartLimit, v => s.RestartLimit = v, 0, 20,
+                        "色違い・取り違えのおそれ・設定の誤りなどでは、やり直さずに止めます");
                     break;
 
                 case GameState.CheckShiny:

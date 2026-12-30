@@ -383,30 +383,54 @@ namespace AutoGameApprication
                 UpdateStatus();
                 AppLog.Write("自動孵化を開始しました。");
 
+                StopKeepAwake();
+                HatchStatusReporter.Write(new HatchStatus("running", "自動孵化を始めました。", "", HatchStepRunner.DisplayName(GameState.FlyToTown), "", 0, 0, null, DateTime.Now));
                 Task.Run(() =>
                 {
-                    GameState state = GameState.FlyToTown;
-                    NavigationRunner.RunWithAutomaticMode(controller, () =>
+                    Exception? failure = null;
+                    try
                     {
-                        while (state != GameState.Completed)
-                        {
-                            _currentStep = state;
-                            state = runner.Run(state, cancellation.Token);
-                        }
-                    });
-                    return state;
+                        NavigationRunner.RunWithAutomaticMode(controller, () =>
+                            runner.RunAll(GameState.FlyToTown, cancellation.Token, step => _currentStep = step));
+                    }
+                    catch (Exception exception)
+                    {
+                        failure = exception;
+                    }
+
+                    // 止まった時の画面を残す（End で止めた時と終わった時は残さない）。
+                    (string Screen, string? ImagePath) report = failure is null or OperationCanceledException
+                        ? (string.Empty, null)
+                        : runner.CaptureForReport(HatchStatusReporter.ImageFolder);
+                    return (failure, report);
                 }).ContinueWith(task =>
                 {
                     analyzer?.Dispose();
-                    Exception? failure = task.Exception?.GetBaseException();
+                    (Exception? failure, (string Screen, string? ImagePath) report) = task.Result;
+                    string step = HatchStepRunner.DisplayName(_currentStep);
                     string message = failure switch
                     {
                         null => $"タマゴが無くなったので終わりました（{runner.HatchedTotal} 匹孵しました）。",
                         OperationCanceledException => $"停止しました（{runner.HatchedTotal} 匹孵しました）。",
                         ShinyFoundException => $"色違い候補で止めました: {failure.Message}",
-                        HatchStepException or NavigationException => $"「{HatchStepRunner.DisplayName(_currentStep)}」で止まりました: {failure.Message}",
-                        _ => $"「{HatchStepRunner.DisplayName(_currentStep)}」でエラーになりました: {failure.Message}"
+                        HatchStepException or NavigationException => $"「{step}」で止まりました: {failure.Message}",
+                        _ => $"「{step}」でエラーになりました: {failure.Message}"
                     };
+                    string kind = failure switch
+                    {
+                        null => "",
+                        OperationCanceledException => "end",
+                        ShinyFoundException => "shiny",
+                        HatchStepException => "stop",
+                        _ => "error"
+                    };
+                    string state = failure switch
+                    {
+                        null => "completed",
+                        OperationCanceledException => "ended",
+                        _ => "stopped"
+                    };
+                    HatchStatusReporter.Write(new HatchStatus(state, message, kind, step, report.Screen, runner.HatchedTotal, runner.Restarts, report.ImagePath, DateTime.Now));
                     AppLog.Write($"自動孵化: {message}");
                     _statusTimer.Stop();
                     CurrentCountTextBox.Text = runner.HatchedTotal.ToString();
@@ -417,6 +441,12 @@ namespace AutoGameApprication
                     }
 
                     cancellation.Dispose();
+                    if (state == "stopped")
+                    {
+                        // 止まったまま放っておかれても Switch がスリープしないよう、画面を変えない入力を時々送る。
+                        StartKeepAwake(controller);
+                    }
+
                     UpdateStatus();
                 }, TaskScheduler.FromCurrentSynchronizationContext());
             }
@@ -437,6 +467,7 @@ namespace AutoGameApprication
         /// <summary>実行中の工程を止める（ボタン操作の合間で止まり、押しっぱなしの入力は離す）。</summary>
         public void StopAutomation()
         {
+            StopKeepAwake();
             try
             {
                 _runCancellation?.Cancel();
@@ -446,6 +477,66 @@ namespace AutoGameApprication
             }
 
             UpdateStatus();
+        }
+
+        /// <summary>止まった後、Switch がスリープしないように入力を送る間隔。</summary>
+        private static readonly TimeSpan KeepAwakeInterval = TimeSpan.FromMinutes(5);
+
+        private DispatcherTimer? _keepAwakeTimer;
+
+        /// <summary>
+        /// 止まった後、5 分ごとに左スティックを右 50ms・左 50ms 倒す（tools\KeepSwitchAwake と同じ入力）。
+        /// ボックスではカーソルが右へ動いて元に戻り、フィールドでは少し動いて戻るので、止まった時の画面は変わらない。
+        /// Start・End・Manual・画面を閉じた時にやめる。
+        /// </summary>
+        private void StartKeepAwake(SwitchController controller)
+        {
+            StopKeepAwake();
+            _keepAwakeTimer = new DispatcherTimer { Interval = KeepAwakeInterval };
+            _keepAwakeTimer.Tick += (_, _) =>
+            {
+                if (IsRunning || _controllerAccessor() is not SwitchController current || !ReferenceEquals(current, controller))
+                {
+                    StopKeepAwake();
+                    return;
+                }
+
+                Task.Run(() =>
+                {
+                    try
+                    {
+                        NavigationRunner.RunWithAutomaticMode(controller, () =>
+                        {
+                            controller.SendAutomaticReport(0, leftX: 0xFF);
+                            Thread.Sleep(50);
+                            controller.ReleaseAutomaticInputs();
+                            Thread.Sleep(100);
+                            controller.SendAutomaticReport(0, leftX: 0x00);
+                            Thread.Sleep(50);
+                            controller.ReleaseAutomaticInputs();
+                        });
+                        AppLog.Write("自動孵化が止まっているので、Switch がスリープしないよう左スティックを右・左に少し倒しました。");
+                    }
+                    catch (Exception exception)
+                    {
+                        AppLog.Write($"スリープ防止の入力を送れませんでした: {exception.Message}");
+                    }
+                });
+            };
+            _keepAwakeTimer.Start();
+            AppLog.Write($"自動孵化が止まったので、{KeepAwakeInterval.TotalMinutes:0} 分ごとにスリープ防止の入力を送ります（Start・End・Manual でやめます）。");
+        }
+
+        private void StopKeepAwake()
+        {
+            if (_keepAwakeTimer is null)
+            {
+                return;
+            }
+
+            _keepAwakeTimer.Stop();
+            _keepAwakeTimer = null;
+            AppLog.Write("スリープ防止の入力をやめました。");
         }
 
         private void UpdateStatus()

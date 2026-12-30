@@ -87,6 +87,26 @@ namespace AutoGameApprication.EggHatching
         /// </summary>
         public bool RestorePartyAtEnd { get; set; } = true;
 
+        // ---- 止まった時 ----
+
+        /// <summary>読み違いなどで止まった時、画面を閉じて同じ工程をやり直す回数。</summary>
+        public int StepRetryLimit { get; set; } = 2;
+
+        /// <summary>道に迷った時などに、そらをとぶで町へ戻ってその回をやり直す回数（1 回の実行で合わせて）。</summary>
+        public int RestartLimit { get; set; } = 3;
+
+        /// <summary>走っている間、孵化と関係のない会話がこの回数続けて読めたら、進まなくなったとみなす。</summary>
+        public int StuckDialogChecks { get; set; } = 2;
+
+        /// <summary>走っている間、この時間（分）たっても「おや？」も孵化も無ければ、進まなくなったとみなす。0 で見ない。</summary>
+        public double NoHatchProgressMinutes { get; set; } = 6;
+
+        /// <summary>走っている間に進まなくなった時、会話を閉じてそらをとぶで町へ戻る回数（1 回の孵化で）。超えたらその回をやり直す。</summary>
+        public int MaxStuckRecoveries { get; set; } = 3;
+
+        /// <summary>この回数続けて同じ場所で走ったら、そらをとぶで町へ戻って走る場所へ歩き直す（0 で戻らない。走り回る場所へ歩くルートが要る）。</summary>
+        public int ReturnToHatchSpotEveryBatches { get; set; } = 1;
+
         /// <summary>指定したボックスに親・孵化用のポケモンがいなければ、ほかのボックスも順に探す。</summary>
         public bool SearchAllBoxes { get; set; }
 
