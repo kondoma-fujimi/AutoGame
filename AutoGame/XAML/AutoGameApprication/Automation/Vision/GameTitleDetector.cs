@@ -32,9 +32,14 @@ public sealed class GameTitleDetector : IDisposable
     private const int MaxIconSize = 260;
     private const double IconScaleStep = 1.12;
 
-    // HOME メニューのソフトの列を探す範囲（1280x720 基準）。
-    // 起動中（最後に遊んだ）ソフトは左端に並ぶので、見つかったアイコンのうち一番左のものを採用する。
-    private static readonly Rect HomeIconArea = new(0, 60, 1280, 420);
+    // HOME メニューの一番左の枠（起動中・最後に遊んだソフト）を探す範囲（1280x720 基準）。
+    // 右に並ぶほかのソフトのアイコンは、起動中のソフトではないので見ない
+    // （前は列全体で一番左に一致したものを採っていたため、起動中のアイコンが「プレイ中」の表示で隠れて点が下がると、
+    //  右にあるシールドのアイコンを起動中と取り違えていた）。
+    private static readonly Rect HomeIconArea = new(80, 170, 310, 310);
+
+    // 起動中のアイコンは下の方に「プレイ中」とユーザーの絵が重なるので、見本は上のこの割合だけで比べる。
+    private const double IconTopRatio = 0.6;
 
     public const double DefaultTitleScreenThreshold = 0.70;
     public const double DefaultHomeIconThreshold = 0.78;
@@ -112,23 +117,23 @@ public sealed class GameTitleDetector : IDisposable
             return best;
         }
 
-        // 他にインストールされているソフトのアイコンも並ぶため、一致したもののうち一番左を起動中のソフトとみなす。
-        (GameTitleDetection Detection, int X)? leftmost = null;
+        // 「プレイ中」の表示が無ければ、一番左の枠は起動中のソフトではない（ソフトが起動していない時や、
+        // カーソルを右へ動かして列が流れた時）。ほかのソフトを起動中と取り違えないよう、決めない。
+        if (!HasPlayingBadge(gray))
+        {
+            return null;
+        }
+
+        // 一番左の枠のアイコンと一番よく一致したものを、起動中のソフトとみなす。
         foreach (LoadedHomeIcon icon in _homeIcons)
         {
-            (double score, int x) = MatchHomeIcon(gray, icon);
-            if (score < HomeIconThreshold)
+            (double score, _) = MatchHomeIcon(gray, icon);
+            if (score >= HomeIconThreshold && (best is null || score > best.Score))
             {
-                continue;
-            }
-
-            if (leftmost is null || x < leftmost.Value.X)
-            {
-                leftmost = (new GameTitleDetection(icon.Profile, score, "HOMEアイコン", icon.File), x);
+                best = new GameTitleDetection(icon.Profile, score, "HOMEアイコン", icon.File);
             }
         }
 
-        best = leftmost?.Detection;
         return best;
     }
 
@@ -191,6 +196,34 @@ public sealed class GameTitleDetector : IDisposable
         return Match(gray, search, titleScreen.Image);
     }
 
+    // 一番左の枠の下に重なる「プレイ中」の黒い札（1280x720 基準）。
+    private static readonly Rect PlayingBadgeArea = new(190, 395, 150, 40);
+
+    /// <summary>一番左の枠に「プレイ中」の黒い札（暗い地に白い文字）が重なっているか。</summary>
+    private static bool HasPlayingBadge(Mat gray)
+    {
+        var area = new Rect(
+                (int)(PlayingBadgeArea.X * WorkScale),
+                (int)(PlayingBadgeArea.Y * WorkScale),
+                (int)(PlayingBadgeArea.Width * WorkScale),
+                (int)(PlayingBadgeArea.Height * WorkScale))
+            .Intersect(new Rect(0, 0, gray.Width, gray.Height));
+        if (area.Width <= 0 || area.Height <= 0)
+        {
+            return false;
+        }
+
+        using var region = new Mat(gray, area);
+        using var dark = new Mat();
+        using var bright = new Mat();
+        Cv2.Threshold(region, dark, 70, 255, ThresholdTypes.BinaryInv);
+        Cv2.Threshold(region, bright, 160, 255, ThresholdTypes.Binary);
+        double total = area.Width * area.Height;
+        double darkRatio = Cv2.CountNonZero(dark) / total;
+        double brightRatio = Cv2.CountNonZero(bright) / total;
+        return darkRatio >= 0.6 && brightRatio >= 0.01;
+    }
+
     /// <summary>一番よく一致した大きさでのスコアと、その左端の X 座標を返す。</summary>
     private static (double Score, int X) MatchHomeIcon(Mat gray, LoadedHomeIcon icon)
     {
@@ -239,7 +272,11 @@ public sealed class GameTitleDetector : IDisposable
             int side = Math.Max(8, (int)Math.Round(size * WorkScale));
             var scaled = new Mat();
             Cv2.Resize(icon, scaled, new Size(side, side), 0, 0, side < icon.Width ? InterpolationFlags.Area : InterpolationFlags.Linear);
-            scales.Add(scaled);
+            int height = Math.Max(8, (int)Math.Round(side * IconTopRatio));
+            using (scaled)
+            {
+                scales.Add(new Mat(scaled, new Rect(0, 0, side, height)).Clone());
+            }
         }
 
         return scales;
