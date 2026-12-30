@@ -216,8 +216,12 @@ public static class BoxScreenVision
         return Cv2.CountNonZero(yellow) / (double)(region.Width * region.Height);
     }
 
-    /// <summary>空の欄はほぼ背景色だけなので、この割合より多く背景と違う色があればポケモンがいるとみなす。</summary>
-    public const double OccupiedThreshold = 0.06;
+    /// <summary>
+    /// 空の欄はほぼ背景色だけなので、この割合より多く背景と違う色があればポケモンがいるとみなす。
+    /// 実機の画像では、空きは 0.013〜0.020、細いアイコン（クレッフィ・ヌメラ）は 0.038〜0.069（背景の色が時間で変わると下がる）、
+    /// ほかのポケモンやタマゴは 0.06 以上だった。前の 0.06 では細いアイコンを空きと見間違えたので、その間の値にする。
+    /// </summary>
+    public const double OccupiedThreshold = 0.028;
 
     public static bool IsOccupied(Mat baseBgr, BoxPosition position) => OccupancyScore(baseBgr, position) >= OccupiedThreshold;
 
