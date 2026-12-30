@@ -129,6 +129,9 @@
             <TextBlock Text="孵した数" VerticalAlignment="Center" />
             <TextBox x:Name="CurrentCountTextBox" Width="70" Margin="8,2" IsReadOnly="True" ToolTip="この実行で孵して色違いでないと確かめた数" />
             <Button Content="画像から検索" Margin="8,2" Padding="8,2" IsEnabled="False" />
+            <CheckBox x:Name="RecordVideoCheckBox" Content="動画を残す" Margin="12,2" VerticalAlignment="Center"
+                      Foreground="{StaticResource DexScreenTextBrush}"
+                      ToolTip="準備（孵化を始めるまで）、孵化のくり返しの最後の1回、色違いが出た回を、Capture先の video フォルダーに mp4 で保存します（音は入りません）" />
         </StackPanel>
         <TextBlock x:Name="MessageText" Grid.Row="6" Grid.ColumnSpan="7" TextWrapping="Wrap"
                    Foreground="{StaticResource DexErrorOnScreenBrush}" FontWeight="Bold" VerticalAlignment="Top" Margin="0,4,0,0" />

@@ -41,6 +41,9 @@ namespace AutoGameApprication.EggHatching
 
         public int DesiredCount { get; set; } = 1;
 
+        /// <summary>自動孵化の動画を残す（準備・孵化のくり返しの最後の 1 回・色違いが出た回）。</summary>
+        public bool RecordVideo { get; set; } = true;
+
         /// <summary>各工程の設定（Debug の「孵化ステップ実行」画面で入力する）。</summary>
         public HatchStepSettings Steps { get; set; } = new();
 

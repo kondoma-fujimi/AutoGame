@@ -1,5 +1,6 @@
 ﻿using AutoGameApprication.Automation.Vision;
 using AutoGameApprication.Controller;
+using AutoGameApprication.Recording;
 using OpenCvSharp;
 using OpenCvSharp.WpfExtensions;
 using System.IO;
@@ -21,8 +22,7 @@ namespace AutoGameApprication
         private Mat? _currentFrame;
         private long _frameNumber;
         private volatile bool _isCapturing;
-        private bool _isRecording;
-        private int _recordingFrameIndex;
+        private VideoRecorder? _recorder;
 
         // 映っている画面のタイトル判定（プロジェクトと違うタイトルなら警告する）
         private static readonly TimeSpan TitleCheckInterval = TimeSpan.FromSeconds(2);
@@ -36,7 +36,7 @@ namespace AutoGameApprication
 
         // 自動化スレッドなど、UIスレッド以外からキャプチャ中かどうかを確認するためのフラグ。
         public bool IsCapturingForBackground => _isCapturing;
-        public bool IsRecording => _isRecording;
+        public bool IsRecording => _recorder is not null;
         public GameSettings Settings { get; set; }
 
         /// <summary>開いているプロジェクトファイルのパス。未保存なら null。</summary>
@@ -68,6 +68,8 @@ namespace AutoGameApprication
             Closed += (_, _) =>
             {
                 StopCapture();
+                // 途中で終わると再生できないファイルになるので、録画中の動画（自動孵化のものも）を閉じ終わるまで待つ
+                VideoRecorder.StopAll(TimeSpan.FromSeconds(15));
                 // 判定中なら別スレッドが画像を使っているので破棄しない（アプリ終了時に解放される）
                 if (!_titleCheckRunning)
                 {
@@ -175,24 +177,34 @@ namespace AutoGameApprication
             AppLog.Write($"スクリーンショットを保存しました: {path}");
         }
 
-        public void ToggleRecording()
+        /// <summary>ゲーム画面を動画（mp4）に録画し始める。保存先のパスを返す。</summary>
+        public string StartRecording()
         {
-            if (_isRecording)
-            {
-                _isRecording = false;
-                return;
-            }
-
             if (!IsCapturing)
             {
                 throw new InvalidOperationException("録画を開始するには、先にキャプチャボードへ接続してください。");
             }
 
-            Directory.CreateDirectory(Path.Combine(OutputDirectory, "frames"));
-            _recordingFrameIndex = 0;
-            _isRecording = true;
-            AppLog.Write("録画を開始しました。");
+            string path = Path.Combine(VideoDirectory, $"録画_{DateTime.Now:yyyyMMdd_HHmmss}.mp4");
+            _recorder = VideoRecorder.Start(path, TryCopyLatestFrame);
+            AppLog.Write($"録画を開始しました: {path}");
+            return path;
         }
+
+        /// <summary>録画を終える。保存した動画のパスを返す（保存できなければ null。理由はログに出る）。</summary>
+        public async Task<string?> StopRecordingAsync()
+        {
+            if (_recorder is not { } recorder)
+            {
+                return null;
+            }
+
+            _recorder = null;
+            return await recorder.StopAsync() ? recorder.FilePath : null;
+        }
+
+        /// <summary>動画の保存先（Capture 先の video フォルダー）。</summary>
+        public string VideoDirectory => Path.Combine(OutputDirectory, "video");
 
         /// <summary>キャプチャボードに未接続なら接続する。接続済みなら何もしない。</summary>
         public void EnsureCapturing()
@@ -253,15 +265,6 @@ namespace AutoGameApprication
 
             GameScreen.Source = BitmapSourceConverter.ToBitmapSource(frame);
             CheckGameTitle(frame);
-
-            if (_isRecording)
-            {
-                string path = Path.Combine(
-                    OutputDirectory,
-                    "frames",
-                    $"frame_{_recordingFrameIndex++:D5}.png");
-                Cv2.ImWrite(path, frame);
-            }
         }
 
         /// <summary>
@@ -354,16 +357,16 @@ namespace AutoGameApprication
         private void StopCapture()
         {
             bool wasCapturing = _capture is not null;
-            bool wasRecording = _isRecording;
             _captureTimer.Stop();
             _isCapturing = false;
-            _isRecording = false;
             _capture?.Release();
             _capture?.Dispose();
             _capture = null;
-            if (wasRecording)
+            if (_recorder is { } recorder)
             {
-                AppLog.Write("アプリ終了時に録画を停止しました。");
+                _recorder = null;
+                _ = recorder.StopAsync();
+                AppLog.Write("キャプチャボードの接続を終えるので、録画を停止しました。");
             }
             if (wasCapturing)
             {

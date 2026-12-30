@@ -95,18 +95,26 @@ namespace AutoGameApprication
             }
         }
 
-        private void RecordingButton_Click(object sender, RoutedEventArgs e)
+        private async void RecordingButton_Click(object sender, RoutedEventArgs e)
         {
             try
             {
-                bool wasRecording = _mainWindow.IsRecording;
-                _mainWindow.ToggleRecording();
-                StatusText.Text = _mainWindow.IsRecording ? "録画中" : "録画を停止しました";
-                if (wasRecording && !_mainWindow.IsRecording)
+                if (!_mainWindow.IsRecording)
                 {
-                    AppLog.Write("録画を停止しました。");
-                    MessageBox.Show(this, "録画を停止しました。", "録画", MessageBoxButton.OK, MessageBoxImage.Information);
+                    _mainWindow.StartRecording();
+                    StatusText.Text = "録画中";
+                    return;
                 }
+
+                StatusText.Text = "動画を保存しています…";
+                string? path = await _mainWindow.StopRecordingAsync();
+                StatusText.Text = path is null ? "動画を保存できませんでした" : "録画を停止しました";
+                MessageBox.Show(
+                    this,
+                    path is null ? "動画を保存できませんでした。理由はログを確認してください。" : $"動画を保存しました。\n{path}",
+                    "録画",
+                    MessageBoxButton.OK,
+                    path is null ? MessageBoxImage.Warning : MessageBoxImage.Information);
             }
             catch (Exception exception)
             {
