@@ -166,15 +166,19 @@ namespace AutoGameApprication.EggHatching
         /// 会話を B で閉じ（注文や購入はしない）、そらをとぶで町へ戻って走る場所へ歩き直す。
         /// 店の中などでそらをとぶが使えない時は、来た方へ少し戻ってからもう一度飛ぶ。
         /// </summary>
-        private void RecoverWhileHatching(string reason, CancellationToken cancellationToken)
+        /// <returns>戻した後に数え直した、手持ちに残っているタマゴの数。</returns>
+        private int RecoverWhileHatching(string reason, CancellationToken cancellationToken)
         {
             _log($"走っている間に進まなくなりました（{reason}）。会話を閉じて、そらをとぶで町へ戻ります。");
             RecoverToField(cancellationToken);
+            // 孵る場面と重なって数え損ねることがあるので、手持ちのタマゴを数え直す。
+            int remaining = CountEggsInParty(cancellationToken);
             FlyToTownForHatch(cancellationToken);
             _flewForHatch = false;
             PlayHatchRouteFromTown(cancellationToken);
             _atHatchSpot = true;
             _batchesAtSpot = 0;
+            return remaining;
         }
 
         /// <summary>そらをとぶで町へ戻る。飛べなければ、来た方（下）へ少し歩いてから B で画面を閉じ、もう一度飛ぶ。</summary>
