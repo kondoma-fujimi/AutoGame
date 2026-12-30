@@ -172,6 +172,10 @@ namespace AutoGameApprication.EggHatching
 
             // 4. 手持ちが 1 匹減ったかで確かめる。下の子が詰まってくる動きの途中を数えないよう、少しの間は数え直す。
             int partyAfter = WaitForPartyCount(partyBefore - 1, cancellationToken);
+            if (partyAfter != partyBefore - 1)
+            {
+                partyAfter = RecountPartyAwayFrom(slot, partyBefore - 1, cancellationToken);
+            }
 
             if (partyAfter != partyBefore - 1)
             {
@@ -212,6 +216,30 @@ namespace AutoGameApprication.EggHatching
             }
 
             _log("逃がした後の会話が消えません。これ以上 A は押さずに進みます。");
+        }
+
+        /// <summary>
+        /// 逃がした後の数が合わない時に、カーソルを手持ち1（孵化役で、逃がさない欄）へ動かしてから数え直す。
+        /// 空いた欄に残ったカーソルの印を、ポケモンと数えてしまうことがあるため。逃がした後の文がまだ出ている間は動かさない。
+        /// 次に逃がす子へは ReleasePartySlot の最初で、画面のカーソルを探してから動かすので、ここで戻す必要はない。
+        /// </summary>
+        private int RecountPartyAwayFrom(int slot, int wanted, CancellationToken cancellationToken)
+        {
+            BoxPosition away = BoxPosition.PartySlot(slot == 0 ? 1 : 0);
+            string text = ReadDialog(cancellationToken);
+            if (IsReleasedText(text))
+            {
+                _log("逃がした後の会話がまだ出ているので、カーソルは動かさずに数え直しをやめます。");
+                using Mat frame = CaptureBase(cancellationToken);
+                return CountParty(frame);
+            }
+
+            _log($"手持ちの数が合わないので、カーソルを{away}へ動かして数え直します。");
+            MoveCursor(away, cancellationToken);
+            Sleep(S.CursorWaitMilliseconds, cancellationToken);
+            int count = WaitForPartyCount(wanted, cancellationToken);
+            _log($"  数え直した手持ちの数: {count} 匹");
+            return count;
         }
 
         /// <summary>手持ちの数が wanted になるまで、2 秒ほど数え直す。ならなければ最後に数えた値を返す。</summary>
