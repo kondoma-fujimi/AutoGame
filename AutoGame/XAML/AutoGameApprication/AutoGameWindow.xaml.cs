@@ -133,10 +133,10 @@ namespace AutoGameApprication
         private static readonly (string Label, Automation.Vision.NameLanguage Value)[] LanguageItems =
         {
             ("指定なし", Automation.Vision.NameLanguage.Unknown),
-            ("日本語", Automation.Vision.NameLanguage.Japanese),
-            ("英語など", Automation.Vision.NameLanguage.Latin),
-            ("韓国語", Automation.Vision.NameLanguage.Korean),
-            ("中国語", Automation.Vision.NameLanguage.Chinese)
+            ("日本", Automation.Vision.NameLanguage.Japanese),
+            ("欧米(英語など)", Automation.Vision.NameLanguage.Latin),
+            ("韓国", Automation.Vision.NameLanguage.Korean),
+            ("中国・台湾", Automation.Vision.NameLanguage.Chinese)
         };
 
         private static void SelectLanguage(ComboBox comboBox, PokemonBoxSelection selection)

@@ -164,13 +164,16 @@ namespace AutoGameApprication
             AddButton(ref buttons, "O", 1 << 7);
             AddButton(ref buttons, "T", 1 << 9);
             AddButton(ref buttons, "R", 1 << 8);
+            AddButton(ref buttons, "Q", 1 << 10);
+            AddButton(ref buttons, "P", 1 << 11);
             AddButton(ref buttons, "F", 1 << 12);
             AddButton(ref buttons, "G", 1 << 13);
 
-            byte hat = IsKeyPressed(0x38) ? (byte)0x00
-                : IsKeyPressed(0x36) ? (byte)0x02
-                : IsKeyPressed(0x32) ? (byte)0x04
-                : IsKeyPressed(0x34) ? (byte)0x06
+            // 十字キー: C=左, V=下, B=上, N=右
+            byte hat = IsKeyPressed('B') ? (byte)0x00
+                : IsKeyPressed('N') ? (byte)0x02
+                : IsKeyPressed('V') ? (byte)0x04
+                : IsKeyPressed('C') ? (byte)0x06
                 : (byte)HatNone;
 
             byte leftX = IsKeyPressed(0x41) ? (byte)0x00 : IsKeyPressed(0x44) ? (byte)0xFF : (byte)0x80;

@@ -70,11 +70,20 @@
             <Button Grid.Column="5" Content="画像" Margin="0,3" Padding="4,0" Tag="Parent1"
                     ToolTip="ドット絵の一覧から選ぶ" Click="PickPokemonButton_Click" />
             <TextBlock Text="ボックス" Grid.Row="1" Grid.Column="2" Margin="6,0,0,0" VerticalAlignment="Center" />
-            <ComboBox x:Name="Parent1BoxComboBox" Grid.Row="1" Grid.Column="3" Margin="0,3" VerticalContentAlignment="Center" />
-            <Button Grid.Row="1" Grid.Column="4" Content="編集" Margin="4,3" Padding="2,0"
-                    ToolTip="ボックス名のリストを編集する" Click="EditBoxNamesButton_Click" />
-            <ComboBox x:Name="Parent1LanguageComboBox" Grid.Row="1" Grid.Column="5" Margin="0,3"
-                      ToolTip="親の言語。英語のタマゲタケ（Foongus）なら「英語など」。指定なしなら、国際孵化になるよう言語の違う2匹を優先します" />
+            <Grid Grid.Row="1" Grid.Column="3" Grid.ColumnSpan="3">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="52" />
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="118" />
+                </Grid.ColumnDefinitions>
+                <ComboBox x:Name="Parent1BoxComboBox" Margin="0,3" VerticalContentAlignment="Center" />
+                <Button Grid.Column="1" Content="編集" Margin="4,3" Padding="2,0"
+                        ToolTip="ボックス名のリストを編集する" Click="EditBoxNamesButton_Click" />
+                <TextBlock Grid.Column="2" Text="国" VerticalAlignment="Center" HorizontalAlignment="Center" ToolTip="親が生まれた国（ゲームの言語）" />
+                <ComboBox x:Name="Parent1LanguageComboBox" Grid.Column="3" Margin="0,3" VerticalContentAlignment="Center"
+                          ToolTip="親が生まれた国（ゲームの言語）。英語のタマゲタケ（Foongus）なら「欧米(英語など)」。アルファベットの名前は国まで見分けられないので、まとめて「欧米」です。指定なしなら、国際孵化になるよう国の違う2匹を優先します" />
+            </Grid>
         </Grid>
 
         <Grid Grid.Row="2">
@@ -99,11 +108,20 @@
             <Button Grid.Column="5" Content="画像" Margin="0,3" Padding="4,0" Tag="Parent2"
                     ToolTip="ドット絵の一覧から選ぶ" Click="PickPokemonButton_Click" />
             <TextBlock Text="ボックス" Grid.Row="1" Grid.Column="2" Margin="6,0,0,0" VerticalAlignment="Center" />
-            <ComboBox x:Name="Parent2BoxComboBox" Grid.Row="1" Grid.Column="3" Margin="0,3" VerticalContentAlignment="Center" />
-            <Button Grid.Row="1" Grid.Column="4" Content="編集" Margin="4,3" Padding="2,0"
-                    ToolTip="ボックス名のリストを編集する" Click="EditBoxNamesButton_Click" />
-            <ComboBox x:Name="Parent2LanguageComboBox" Grid.Row="1" Grid.Column="5" Margin="0,3"
-                      ToolTip="親の言語。英語のタマゲタケ（Foongus）なら「英語など」。指定なしなら、国際孵化になるよう言語の違う2匹を優先します" />
+            <Grid Grid.Row="1" Grid.Column="3" Grid.ColumnSpan="3">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="52" />
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="118" />
+                </Grid.ColumnDefinitions>
+                <ComboBox x:Name="Parent2BoxComboBox" Margin="0,3" VerticalContentAlignment="Center" />
+                <Button Grid.Column="1" Content="編集" Margin="4,3" Padding="2,0"
+                        ToolTip="ボックス名のリストを編集する" Click="EditBoxNamesButton_Click" />
+                <TextBlock Grid.Column="2" Text="国" VerticalAlignment="Center" HorizontalAlignment="Center" ToolTip="親が生まれた国（ゲームの言語）" />
+                <ComboBox x:Name="Parent2LanguageComboBox" Grid.Column="3" Margin="0,3" VerticalContentAlignment="Center"
+                          ToolTip="親が生まれた国（ゲームの言語）。英語のタマゲタケ（Foongus）なら「欧米(英語など)」。アルファベットの名前は国まで見分けられないので、まとめて「欧米」です。指定なしなら、国際孵化になるよう国の違う2匹を優先します" />
+            </Grid>
         </Grid>
 
         <!-- 孵化用のポケモン（特性ほのおのからだなど） -->

@@ -10,7 +10,7 @@ using System.Windows.Threading;
 namespace AutoGameApprication.Controller
 {
     /// <summary>
-    /// ゲーム操作画面に置く、Switch のコントローラーのボタン。並びは設計資料 AutoGaming.drawio の「Game画面_image」に合わせる。
+    /// ゲーム操作画面に置く、Switch のコントローラーのボタン。並びは設計資料 AutoGaming.drawio の「Game画面_image」をもとに、左スティックを左（下に十字キー）、右スティックを右に分ける。
     /// Manual 操作中だけマウスで押せる（スティックはドラッグで倒す）。押した入力は Input に入り、SwitchController がキーボードの入力と合わせて送る。
     /// 送っている入力（キーボード・自動操作も）のボタンは水色に光る。
     /// </summary>
@@ -61,7 +61,7 @@ namespace AutoGameApprication.Controller
             Content = body;
 
             _left = new Stick(this, SwitchButton.LeftStick, 50, 44, "L", "W A S D");
-            _right = new Stick(this, SwitchButton.RightStick, 50, 142, "R", "@ ; : ]");
+            _right = new Stick(this, SwitchButton.RightStick, 361, 54, "R", "@ ; : ]");
 
             AddShoulder(SwitchButton.L, 140, 28, "L", "Y");
             AddShoulder(SwitchButton.R, 183, 28, "R", "U");
@@ -72,9 +72,9 @@ namespace AutoGameApprication.Controller
             AddRound(SwitchButton.X, 226, 88, 40, "X", "K");
             AddRound(SwitchButton.Y, 269, 88, 40, "Y", "L");
 
-            AddDpad(362, 54);
-            AddRound(SwitchButton.LeftStickClick, 318, 128, 38, "L↓", "");
-            AddRound(SwitchButton.RightStickClick, 366, 128, 38, "R↓", "");
+            AddDpad(50, 140);
+            AddRound(SwitchButton.LeftStickClick, 318, 128, 38, "L↓", "Q");
+            AddRound(SwitchButton.RightStickClick, 366, 128, 38, "R↓", "P");
 
             AddRound(SwitchButton.Plus, 414, 8, 32, "＋", "T");
             AddRound(SwitchButton.Minus, 414, 54, 32, "－", "R");
@@ -209,10 +209,10 @@ namespace AutoGameApprication.Controller
             const double Arm = 28;
             const double Half = Arm / 2;
             var center = new Rectangle { Width = Arm, Height = Arm, Fill = ButtonBrush, IsHitTestVisible = false };
-            Add(SwitchButton.DpadUp, centerX - Half, centerY - Half - Arm, "8", "M 14,6 L 19,13 L 9,13 Z", VerticalAlignment.Bottom, HorizontalAlignment.Center);
-            Add(SwitchButton.DpadDown, centerX - Half, centerY + Half, "2", "M 14,22 L 19,15 L 9,15 Z", VerticalAlignment.Top, HorizontalAlignment.Center);
-            Add(SwitchButton.DpadLeft, centerX - Half - Arm, centerY - Half, "4", "M 6,14 L 13,9 L 13,19 Z", VerticalAlignment.Center, HorizontalAlignment.Right);
-            Add(SwitchButton.DpadRight, centerX + Half, centerY - Half, "6", "M 22,14 L 15,9 L 15,19 Z", VerticalAlignment.Center, HorizontalAlignment.Left);
+            Add(SwitchButton.DpadUp, centerX - Half, centerY - Half - Arm, "B", "M 14,6 L 19,13 L 9,13 Z", VerticalAlignment.Bottom, HorizontalAlignment.Center);
+            Add(SwitchButton.DpadDown, centerX - Half, centerY + Half, "V", "M 14,22 L 19,15 L 9,15 Z", VerticalAlignment.Top, HorizontalAlignment.Center);
+            Add(SwitchButton.DpadLeft, centerX - Half - Arm, centerY - Half, "C", "M 6,14 L 13,9 L 13,19 Z", VerticalAlignment.Center, HorizontalAlignment.Right);
+            Add(SwitchButton.DpadRight, centerX + Half, centerY - Half, "N", "M 22,14 L 15,9 L 15,19 Z", VerticalAlignment.Center, HorizontalAlignment.Left);
             Place(center, centerX - Half, centerY - Half);
 
             void Add(SwitchButton button, double x, double y, string key, string arrow, VerticalAlignment vertical, HorizontalAlignment horizontal)

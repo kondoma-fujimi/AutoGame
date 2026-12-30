@@ -495,7 +495,7 @@ namespace AutoGameApprication.EggHatching
                     {
                         throw new HatchStepException(
                             $"{parent.Label}「{parent.Describe}」がボックスにも手持ちにも見つかりません。" +
-                            (parent.RequiredLanguage == NameLanguage.Unknown ? "" : "（言語の指定に合う個体がいません。言語を「指定なし」にすると、ほかの言語の個体も使います）") +
+                            (parent.RequiredLanguage == NameLanguage.Unknown ? "" : "（国の指定に合う個体がいません。国を「指定なし」にすると、ほかの国の個体も使います）") +
                             (S.SearchAllBoxes ? "" : "ほかのボックスも探すときは「全部のボックスを探す」をオンにしてください。"));
                     }
 

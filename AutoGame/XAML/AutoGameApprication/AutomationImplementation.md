@@ -32,7 +32,7 @@ Control画面の「Capture先変更」で保存フォルダーを選択し、「
 
 ## コントローラーのボタン
 
-ゲーム操作画面の`Controller/ControllerPad`に、`AutoGaming.drawio`の「Game画面_image」と同じ並びでSwitchのボタンがあります。Manual操作中だけマウスで押せて、スティックはドラッグで倒します。キーボードの割り当ては変わりません（ボタンの下の小さい文字がキー）。両方を合わせて`SwitchController`が送ります。送っている入力は、キーボードや自動操作のものも水色に光ります。
+ゲーム操作画面の`Controller/ControllerPad`に、`AutoGaming.drawio`の「Game画面_image」をもとにした並びでSwitchのボタンがあります（左スティックと十字キーは左、右スティックは右）。Manual操作中だけマウスで押せて、スティックはドラッグで倒します。ボタンの下の小さい文字がキーです（ZLはI、ZRはO、十字キーはCが左・Vが下・Bが上・Nが右、スティックの押し込みはQとP）。両方を合わせて`SwitchController`が送ります。送っている入力は、キーボードや自動操作のものも水色に光ります。
 
 ## 動画の録画
 
