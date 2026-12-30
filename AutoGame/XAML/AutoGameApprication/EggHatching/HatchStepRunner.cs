@@ -2439,7 +2439,8 @@ namespace AutoGameApprication.EggHatching
                     score = BoxScreenVision.OccupancyScore(frame, cell);
                 }
 
-                if (!HasName(nickname, species))
+                // 置く前の確かめでは、迷ったらポケモンがいるとみなす（1 文字や数字だけのニックネームもあるので、文字が少しでも読めたら空きにしない）。
+                if (string.IsNullOrWhiteSpace(nickname) && string.IsNullOrWhiteSpace(species))
                 {
                     return cell;
                 }
