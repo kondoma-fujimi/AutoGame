@@ -10,7 +10,7 @@ namespace AutoGameApprication.Recording
 {
     /// <summary>
     /// Windows に入っている機能（Media Foundation）で H.264 の mp4 を書き出す。追加のソフトは要らない。
-    /// GPU で書き出せる PC では GPU を使うので、孵化の画面判定の邪魔になりにくい。
+    /// GPU は使わない。HardwareAccelerationEnabled を true にすると、実機の PC（RTX 2070）では必ず 0xC00D6D60 で失敗するため。
     /// </summary>
     public sealed class WindowsVideoEncoder : IVideoEncoder
     {
@@ -103,7 +103,7 @@ namespace AutoGameApprication.Recording
 
             await using var file = new FileStream(path, FileMode.Create, FileAccess.ReadWrite, FileShare.Read);
             using var output = file.AsRandomAccessStream();
-            var transcoder = new MediaTranscoder { HardwareAccelerationEnabled = true };
+            var transcoder = new MediaTranscoder { HardwareAccelerationEnabled = false };
             PrepareTranscodeResult prepared = await transcoder
                 .PrepareMediaStreamSourceTranscodeAsync(source, output, profile)
                 .AsTask(_cancel.Token).ConfigureAwait(false);

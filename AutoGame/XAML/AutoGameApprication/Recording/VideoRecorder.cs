@@ -52,6 +52,9 @@ namespace AutoGameApprication.Recording
         /// <summary>録画中の動画が 1 本でもあるか。</summary>
         public static bool IsAnyActive => !Active.IsEmpty;
 
+        /// <summary>録画に失敗した時に、理由を知らせる（録画のスレッドから呼ぶ）。始めてすぐの失敗も、その時に届く。</summary>
+        public static event Action<VideoRecorder, string>? Failed;
+
         /// <summary>録画を始める。ファイルへの書き込みは別スレッドで行うので、すぐに戻る。</summary>
         public static VideoRecorder Start(
             string path,
@@ -90,13 +93,15 @@ namespace AutoGameApprication.Recording
         private void Run()
         {
             bool saved = false;
+            string? reason = null;
             try
             {
                 saved = Record();
             }
             catch (Exception exception)
             {
-                AppLog.Write($"録画できませんでした（{Path.GetFileName(FilePath)}）: {exception.GetBaseException().Message}");
+                reason = Describe(exception.GetBaseException());
+                AppLog.Write($"録画できませんでした（{Path.GetFileName(FilePath)}）: {reason}");
             }
             finally
             {
@@ -108,6 +113,18 @@ namespace AutoGameApprication.Recording
                 Active.TryRemove(this, out _);
                 _finished.TrySetResult(saved);
             }
+
+            if (reason is not null)
+            {
+                Failed?.Invoke(this, reason);
+            }
+        }
+
+        /// <summary>Windows の機能の例外はメッセージが空のことがあるので、番号（HRESULT）も付ける。</summary>
+        private static string Describe(Exception exception)
+        {
+            string message = exception.Message.Trim();
+            return $"{(message.Length > 0 ? message : exception.GetType().Name)}（0x{exception.HResult:X8}）";
         }
 
         private bool ShouldStop => _stop.IsSet || Stopwatch.GetTimestamp() >= Interlocked.Read(ref _stopAt);
@@ -117,8 +134,7 @@ namespace AutoGameApprication.Recording
             Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
             if (FreeBytes(FilePath) < MinimumFreeBytesToStart)
             {
-                AppLog.Write("保存先の空き容量が 5GB より少ないので、録画しません。");
-                return false;
+                throw new IOException("保存先の空き容量が 5GB より少ないので、録画しません。");
             }
 
             long frameNumber = -1;

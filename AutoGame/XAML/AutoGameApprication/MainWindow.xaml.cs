@@ -208,6 +208,18 @@ namespace AutoGameApprication
                 ? System.Windows.Rect.Empty
                 : GameScreen.TransformToAncestor(this).TransformBounds(new System.Windows.Rect(GameScreen.RenderSize));
 
+        /// <summary>「録画」ボタンの録画が失敗していたら、録画していない状態に戻して true を返す。</summary>
+        public bool ClearFailedRecording(VideoRecorder failed)
+        {
+            if (!ReferenceEquals(_recorder, failed))
+            {
+                return false;
+            }
+
+            _recorder = null;
+            return true;
+        }
+
         /// <summary>録画を終える。保存した動画のパスを返す（保存できなければ null。理由はログに出る）。</summary>
         public async Task<string?> StopRecordingAsync()
         {
