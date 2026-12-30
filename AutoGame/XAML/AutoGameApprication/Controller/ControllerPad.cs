@@ -11,7 +11,7 @@ namespace AutoGameApprication.Controller
 {
     /// <summary>
     /// ゲーム操作画面に置く、Switch のコントローラーのボタン。並びは設計資料 AutoGaming.drawio の「Game画面_image」をもとに、左スティックを左（下に十字キー）、右スティックを右に分ける。
-    /// Manual 操作中だけマウスで押せる（スティックはドラッグで倒す）。押した入力は Input に入り、SwitchController がキーボードの入力と合わせて送る。
+    /// Manual 操作中だけマウスで押せる（スティックは 8 方向の矢印を押すか、ドラッグで倒す）。押した入力は Input に入り、SwitchController がキーボードの入力と合わせて送る。
     /// 送っている入力（キーボード・自動操作も）のボタンは水色に光る。
     /// </summary>
     public sealed class ControllerPad : UserControl
@@ -288,13 +288,18 @@ namespace AutoGameApprication.Controller
             public Stick(ControllerPad pad, SwitchButton stick, double centerX, double centerY, string text, string key)
             {
                 double size = StickRadius * 2;
-                var grid = new Grid { Width = size, Height = size, Cursor = Cursors.SizeAll, ToolTip = $"{stick.ToDisplayName()}（ドラッグで倒す）" };
+                var grid = new Grid { Width = size, Height = size, Cursor = Cursors.SizeAll, ToolTip = $"{stick.ToDisplayName()}（矢印を押すか、ドラッグで倒す）" };
                 grid.Children.Add(new Ellipse { Fill = EdgeBrush, Stroke = HoverEdgeBrush, StrokeThickness = 1 });
-                grid.Children.Add(new Path
+                for (int angle = 0; angle < 360; angle += 45)
                 {
-                    Data = Geometry.Parse("M 40,4 L 44,10 L 36,10 Z M 40,76 L 44,70 L 36,70 Z M 4,40 L 10,36 L 10,44 Z M 76,40 L 70,36 L 70,44 Z"),
-                    Fill = KeyBrush
-                });
+                    grid.Children.Add(new Path
+                    {
+                        Data = Geometry.Parse("M 40,3 L 45,10 L 35,10 Z"),
+                        Fill = KeyBrush,
+                        RenderTransform = new RotateTransform(angle, StickRadius, StickRadius)
+                    });
+                }
+
                 _knob = new Ellipse { Width = KnobRadius * 2, Height = KnobRadius * 2, Fill = ButtonBrush, Stroke = HoverEdgeBrush, StrokeThickness = 2 };
                 var labels = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
                 labels.Children.Add(Label(text, 14, TextBrush, FontWeights.Bold));
@@ -304,9 +309,21 @@ namespace AutoGameApprication.Controller
                 top.Children.Add(labels);
                 grid.Children.Add(top);
 
+                Point pressed = default;
+                bool dragging = false;
+
                 void Tilt(MouseEventArgs e)
                 {
-                    Vector vector = (e.GetPosition(grid) - new Point(StickRadius, StickRadius)) / (StickRadius - 8);
+                    Point point = e.GetPosition(grid);
+                    dragging = dragging || (point - pressed).Length > 3;
+                    Vector vector = (point - new Point(StickRadius, StickRadius)) / (StickRadius - 8);
+                    if (!dragging && vector.Length * (StickRadius - 8) > KnobRadius)
+                    {
+                        // 矢印を押しただけなら、一番近い 8 方向（斜めも含む）へちょうどいっぱいに倒す。
+                        double angle = Math.Round(Math.Atan2(vector.Y, vector.X) / (Math.PI / 4)) * (Math.PI / 4);
+                        vector = new Vector(Math.Cos(angle), Math.Sin(angle));
+                    }
+
                     if (vector.Length > 1)
                     {
                         vector.Normalize();
@@ -319,6 +336,8 @@ namespace AutoGameApprication.Controller
                 {
                     if (pad.CanOperate && grid.CaptureMouse())
                     {
+                        pressed = e.GetPosition(grid);
+                        dragging = false;
                         Tilt(e);
                     }
 
