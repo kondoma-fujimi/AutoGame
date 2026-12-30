@@ -1,9 +1,12 @@
 using System.Windows;
+using AutoGameApprication.Layout;
 
 namespace AutoGameApprication
 {
-    public partial class LogWindow : Window
+    public partial class LogWindow : Window, ISlotWindow
     {
+        public LayoutSlot Slot => LayoutSlot.Log;
+
         public LogWindow()
         {
             InitializeComponent();

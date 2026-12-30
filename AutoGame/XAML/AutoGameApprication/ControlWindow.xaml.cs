@@ -1,3 +1,5 @@
+using AutoGameApprication.Recording;
+using AutoGameApprication.Layout;
 using AutoGameApprication.Projects;
 using Microsoft.Win32;
 using System.IO;
@@ -10,8 +12,10 @@ using Window = System.Windows.Window;
 
 namespace AutoGameApprication
 {
-    public partial class ControlWindow : Window
+    public partial class ControlWindow : Window, ISlotWindow
     {
+        public LayoutSlot Slot => LayoutSlot.Control;
+
         private readonly MainWindow _mainWindow;
         private Navigation.NavigationWindow? _navigationWindow;
         private SwitchController? _switchController;
@@ -23,12 +27,15 @@ namespace AutoGameApprication
         {
             _mainWindow = mainWindow;
             InitializeComponent();
+            ControllerPad.Attach(() => _switchController);
             RefreshGameTitleLabel();
             RefreshOutputDirectoryLabel();
             RefreshComPorts(_mainWindow.Settings.ComPortName);
             RefreshCaptureDevices();
+            VideoRecorder.Failed += OnRecordingFailed;
             Closed += (_, _) =>
             {
+                VideoRecorder.Failed -= OnRecordingFailed;
                 CloseDebugWindows();
                 _navigationWindow?.Close();
                 _autoGameWindow?.StopAutomation();
@@ -37,6 +44,8 @@ namespace AutoGameApprication
             };
             AppLog.Write($"設定を読み込みました: {_mainWindow.Settings.GameTitle}");
         }
+
+        private void ArrangeWindowsMenuItem_Click(object sender, RoutedEventArgs e) => WindowArranger.ArrangeAll();
 
         private void AutoButton_Click(object sender, RoutedEventArgs e)
         {
@@ -55,7 +64,7 @@ namespace AutoGameApprication
                 ToggleManualControl();
                 StatusText.Text = _switchController is null
                     ? "Manual操作を終了しました"
-                    : $"{_mainWindow.Settings.ComPortName}を開いて送信中（受信確認なし）";
+                    : $"{_mainWindow.Settings.ComPortName}を開いて送信中（下のボタンとキーボードで操作できます）";
             }
             catch (Exception exception)
             {
@@ -95,18 +104,26 @@ namespace AutoGameApprication
             }
         }
 
-        private void RecordingButton_Click(object sender, RoutedEventArgs e)
+        private async void RecordingButton_Click(object sender, RoutedEventArgs e)
         {
             try
             {
-                bool wasRecording = _mainWindow.IsRecording;
-                _mainWindow.ToggleRecording();
-                StatusText.Text = _mainWindow.IsRecording ? "録画中" : "録画を停止しました";
-                if (wasRecording && !_mainWindow.IsRecording)
+                if (!_mainWindow.IsRecording)
                 {
-                    AppLog.Write("録画を停止しました。");
-                    MessageBox.Show(this, "録画を停止しました。", "録画", MessageBoxButton.OK, MessageBoxImage.Information);
+                    _mainWindow.StartRecording();
+                    StatusText.Text = "録画中";
+                    return;
                 }
+
+                StatusText.Text = "動画を保存しています…";
+                string? path = await _mainWindow.StopRecordingAsync();
+                StatusText.Text = path is null ? "動画を保存できませんでした" : "録画を停止しました";
+                MessageBox.Show(
+                    this,
+                    path is null ? "動画を保存できませんでした。理由はログを確認してください。" : $"動画を保存しました。\n{path}",
+                    "録画",
+                    MessageBoxButton.OK,
+                    path is null ? MessageBoxImage.Warning : MessageBoxImage.Information);
             }
             catch (Exception exception)
             {
@@ -114,6 +131,15 @@ namespace AutoGameApprication
                 ShowOperationError(exception);
             }
         }
+
+        /// <summary>「録画」ボタンの録画が途中で失敗したら、止めるまで待たずに知らせる。</summary>
+        private void OnRecordingFailed(VideoRecorder recorder, string reason) => Dispatcher.BeginInvoke(() =>
+        {
+            if (_mainWindow.ClearFailedRecording(recorder))
+            {
+                StatusText.Text = $"録画できていません: {reason}";
+            }
+        });
 
         private void OpenSettingsMenuItem_Click(object sender, RoutedEventArgs e)
         {
@@ -440,7 +466,7 @@ namespace AutoGameApprication
                     $"使用可能なCOMポートが選択されていません。現在の設定は{_mainWindow.Settings.ComPortName}です。機器を接続して「再取得」を押し、検出されたポートを選択してください。");
             }
 
-            var controller = new SwitchController(portName);
+            var controller = new SwitchController(portName, ControllerPad.Input);
             controller.Disconnected += (_, _) =>
             {
                 if (ReferenceEquals(_switchController, controller))
@@ -476,6 +502,7 @@ namespace AutoGameApprication
                     Owner = _mainWindow
                 };
                 _autoGameWindow.Closed += (_, _) => _autoGameWindow = null;
+                WindowArranger.Arrange(_autoGameWindow);
             }
 
             if (!_autoGameWindow.IsVisible)

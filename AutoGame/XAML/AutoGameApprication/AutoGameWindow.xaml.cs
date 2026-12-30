@@ -5,15 +5,19 @@ using System.Windows.Input;
 using System.Windows.Threading;
 using AutoGameApprication.Automation;
 using AutoGameApprication.Automation.Vision;
+using AutoGameApprication.Layout;
 using AutoGameApprication.Navigation;
 using AutoGameApprication.EggHatching;
 using AutoGameApprication.PokemonData;
 using AutoGameApprication.Projects;
+using AutoGameApprication.Recording;
 
 namespace AutoGameApprication
 {
-    public partial class AutoGameWindow : Window
+    public partial class AutoGameWindow : Window, ISlotWindow
     {
+        public LayoutSlot Slot => LayoutSlot.Auto;
+
         private readonly MainWindow _mainWindow;
         private readonly Func<SwitchController?> _controllerAccessor;
         private readonly DispatcherTimer _statusTimer;
@@ -35,8 +39,10 @@ namespace AutoGameApprication
                 Interval = TimeSpan.FromMilliseconds(250)
             };
             _statusTimer.Tick += (_, _) => UpdateStatus();
+            VideoRecorder.Failed += OnRecordingFailed;
             Closed += (_, _) =>
             {
+                VideoRecorder.Failed -= OnRecordingFailed;
                 StopAutomation();
                 // 閉じたときも入力内容をプロジェクトの設定に残す（プロジェクトの保存時に一緒に保存される）
                 ApplyToSettings();
@@ -88,6 +94,7 @@ namespace AutoGameApprication
             SelectLanguage(Parent2LanguageComboBox, egg.Parent2);
 
             DesiredCountTextBox.Text = egg.DesiredCount.ToString();
+            RecordVideoCheckBox.IsChecked = egg.RecordVideo;
         }
 
         /// <summary>画面の入力内容をプロジェクトの設定に書き込む。</summary>
@@ -100,6 +107,7 @@ namespace AutoGameApprication
             ReadSelection(HatcherComboBox, HatcherBoxComboBox, egg.Hatcher);
             ReadLanguage(Parent1LanguageComboBox, egg.Parent1);
             ReadLanguage(Parent2LanguageComboBox, egg.Parent2);
+            egg.RecordVideo = RecordVideoCheckBox.IsChecked == true;
             if (int.TryParse(DesiredCountTextBox.Text.Trim(), out int desiredCount) && desiredCount > 0)
             {
                 egg.DesiredCount = desiredCount;
@@ -127,10 +135,10 @@ namespace AutoGameApprication
         private static readonly (string Label, Automation.Vision.NameLanguage Value)[] LanguageItems =
         {
             ("指定なし", Automation.Vision.NameLanguage.Unknown),
-            ("日本語", Automation.Vision.NameLanguage.Japanese),
-            ("英語など", Automation.Vision.NameLanguage.Latin),
-            ("韓国語", Automation.Vision.NameLanguage.Korean),
-            ("中国語", Automation.Vision.NameLanguage.Chinese)
+            ("日本", Automation.Vision.NameLanguage.Japanese),
+            ("欧米(英語など)", Automation.Vision.NameLanguage.Latin),
+            ("韓国", Automation.Vision.NameLanguage.Korean),
+            ("中国・台湾", Automation.Vision.NameLanguage.Chinese)
         };
 
         private static void SelectLanguage(ComboBox comboBox, PokemonBoxSelection selection)
@@ -392,6 +400,7 @@ namespace AutoGameApprication
                 UpdateStatus();
                 AppLog.Write("自動孵化を開始しました。");
 
+                HatchVideoDirector? video = EggSettings.RecordVideo ? CreateVideoDirector() : null;
                 StopKeepAwake();
                 StartProgressReports(runner);
                 HatchStatusReporter.Write(new HatchStatus("running", "自動孵化を始めました。", "", HatchStepRunner.DisplayName(GameState.FlyToTown), "", 0, 0, null, DateTime.Now));
@@ -401,13 +410,25 @@ namespace AutoGameApprication
                     try
                     {
                         NavigationRunner.RunWithAutomaticMode(controller, () =>
-                            runner.RunAll(GameState.FlyToTown, cancellation.Token, step => _currentStep = step,
+                            runner.RunAll(GameState.FlyToTown, cancellation.Token, step =>
+                                {
+                                    _currentStep = step;
+                                    video?.OnStep(step);
+                                },
                                 reason => HatchStatusReporter.Write(new HatchStatus("retrying", reason, "retry", HatchStepRunner.DisplayName(_currentStep), "", runner.HatchedTotal, runner.Restarts, null, DateTime.Now))));
                     }
                     catch (Exception exception)
                     {
                         failure = exception;
                     }
+
+                    // 動画を閉じるのは裏で行い、止まった知らせを待たせない。
+                    _ = video?.Finish(failure switch
+                    {
+                        null => HatchVideoEnd.Completed,
+                        ShinyFoundException => HatchVideoEnd.Shiny,
+                        _ => HatchVideoEnd.Stopped
+                    });
 
                     // 止まった時と終わった時の画面を残す（End で止めた時は残さない）。
                     (string Screen, string? ImagePath) report = failure is OperationCanceledException
@@ -469,6 +490,26 @@ namespace AutoGameApprication
                 StatusText.Text = $"開始エラー: {exception.Message}";
                 AppLog.Write($"自動孵化開始エラー: {exception.Message}");
             }
+        }
+
+        /// <summary>自動孵化の動画が録れていない時に、すぐ画面で知らせる（孵化は続ける）。</summary>
+        private void OnRecordingFailed(VideoRecorder recorder, string reason) => Dispatcher.BeginInvoke(() =>
+        {
+            if (IsRunning && Path.GetFileName(Path.GetDirectoryName(recorder.FilePath))!.StartsWith("孵化_", StringComparison.Ordinal))
+            {
+                MessageText.Text = $"動画を録れていません（孵化は続けます）: {reason}";
+            }
+        });
+
+        /// <summary>この実行の動画を、Capture 先の video\孵化_日時 フォルダーに録画する。</summary>
+        private HatchVideoDirector CreateVideoDirector()
+        {
+            string folder = Path.Combine(_mainWindow.VideoDirectory, $"孵化_{DateTime.Now:yyyyMMdd_HHmmss}");
+            AppLog.Write($"自動孵化の動画を残します: {folder}");
+            return new HatchVideoDirector(
+                folder,
+                _mainWindow.StartVideo,
+                message => AppLog.Write($"[動画] {message}"));
         }
 
         private void EndButton_Click(object sender, RoutedEventArgs e)

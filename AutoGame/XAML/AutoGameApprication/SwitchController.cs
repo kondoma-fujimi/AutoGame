@@ -3,6 +3,7 @@ using System.IO.Ports;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Threading;
+using AutoGameApprication.Controller;
 
 namespace AutoGameApprication
 {
@@ -11,6 +12,7 @@ namespace AutoGameApprication
         private const int HatNone = 0x08;
         private readonly SerialPort _serialPort;
         private readonly string _portName;
+        private readonly ManualPadState? _pad;
         private readonly object _sendLock = new();
         private byte[]? _lastLoggedReport;
         private bool _automaticMode;
@@ -19,9 +21,11 @@ namespace AutoGameApprication
             Interval = TimeSpan.FromMilliseconds(20)
         };
 
-        public SwitchController(string portName)
+        /// <param name="pad">画面のコントローラーのボタン。Manual 操作でキーボードの入力と合わせて送る。</param>
+        public SwitchController(string portName, ManualPadState? pad = null)
         {
             _portName = portName;
+            _pad = pad;
             _serialPort = new SerialPort(portName, 115200)
             {
                 DataBits = 8,
@@ -147,7 +151,7 @@ namespace AutoGameApprication
             }
         }
 
-        private static byte[] BuildManualReport()
+        private byte[] BuildManualReport()
         {
             ushort buttons = 0;
             AddButton(ref buttons, "H", 1 << 2);
@@ -160,13 +164,16 @@ namespace AutoGameApprication
             AddButton(ref buttons, "O", 1 << 7);
             AddButton(ref buttons, "T", 1 << 9);
             AddButton(ref buttons, "R", 1 << 8);
+            AddButton(ref buttons, "Q", 1 << 10);
+            AddButton(ref buttons, "P", 1 << 11);
             AddButton(ref buttons, "F", 1 << 12);
             AddButton(ref buttons, "G", 1 << 13);
 
-            byte hat = IsKeyPressed(0x38) ? (byte)0x00
-                : IsKeyPressed(0x36) ? (byte)0x02
-                : IsKeyPressed(0x32) ? (byte)0x04
-                : IsKeyPressed(0x34) ? (byte)0x06
+            // 十字キー: C=左, V=下, B=上, N=右
+            byte hat = IsKeyPressed('B') ? (byte)0x00
+                : IsKeyPressed('N') ? (byte)0x02
+                : IsKeyPressed('V') ? (byte)0x04
+                : IsKeyPressed('C') ? (byte)0x06
                 : (byte)HatNone;
 
             byte leftX = IsKeyPressed(0x41) ? (byte)0x00 : IsKeyPressed(0x44) ? (byte)0xFF : (byte)0x80;
@@ -174,6 +181,22 @@ namespace AutoGameApprication
             // 右スティック（JIS配列）: ';'=左, ']'=右, '@'=上, ':'=下
             byte rightX = IsKeyPressed(0xBB) ? (byte)0x00 : IsKeyPressed(0xDD) ? (byte)0xFF : (byte)0x80;
             byte rightY = IsKeyPressed(0xC0) ? (byte)0x00 : IsKeyPressed(0xBA) ? (byte)0xFF : (byte)0x80;
+
+            if (_pad is not null)
+            {
+                // キーボードを押している向きを優先し、押していなければ画面のボタンの入力を使う。
+                buttons |= _pad.Buttons;
+                hat = hat == HatNone ? _pad.Hat : hat;
+                if (leftX == 0x80 && leftY == 0x80)
+                {
+                    (leftX, leftY) = (_pad.LeftX, _pad.LeftY);
+                }
+
+                if (rightX == 0x80 && rightY == 0x80)
+                {
+                    (rightX, rightY) = (_pad.RightX, _pad.RightY);
+                }
+            }
 
             return BuildReport(buttons, hat, leftX, leftY, rightX, rightY);
         }

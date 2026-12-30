@@ -1,11 +1,10 @@
 <Window x:Class="AutoGameApprication.ControlWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controller="clr-namespace:AutoGameApprication.Controller"
         Title="ゲーム操作"
         Width="800"
         Height="400"
-        MinWidth="660"
-        MinHeight="350"
         WindowStartupLocation="CenterOwner"
         ResizeMode="CanResize"
         Style="{StaticResource DexWindowStyle}"
@@ -77,8 +76,10 @@
             <RowDefinition Height="28" />
             <RowDefinition Height="28" />
             <RowDefinition Height="38" />
+            <RowDefinition Height="22" />
+            <RowDefinition Height="22" />
             <RowDefinition Height="*" />
-            <RowDefinition Height="34" />
+            <RowDefinition Height="62" />
         </Grid.RowDefinitions>
 
         <Menu x:Name="MainMenu"
@@ -94,6 +95,10 @@
             </MenuItem>
             <MenuItem Header="移動">
                 <MenuItem Header="目的地・ルート（そらをとぶ／記録・再生）..." Click="NavigationMenuItem_Click" />
+            </MenuItem>
+            <MenuItem Header="表示">
+                <MenuItem Header="画面を並べ直す" Click="ArrangeWindowsMenuItem_Click"
+                          ToolTip="ゲーム画面・AUTO・ゲーム操作・ログを、重ならないように1画面へ並べ直す" />
             </MenuItem>
             <!-- Debugメニュー（ログ出力・AI解析デバッグ・孵化ステップ実行）は Debug ビルドのときだけ
                  Debug/ControlWindow.Debug.cs でここに追加する。 -->
@@ -126,10 +131,9 @@
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="1.05*" />
                     <ColumnDefinition Width="1.05*" />
-                    <ColumnDefinition Width="0.72*" />
                     <ColumnDefinition Width="0.9*" />
-                    <ColumnDefinition Width="0.72*" />
-                    <ColumnDefinition Width="1.5*" />
+                    <ColumnDefinition Width="1.1*" />
+                    <ColumnDefinition Width="0.9*" />
                 </Grid.ColumnDefinitions>
 
                 <Button Grid.Column="0"
@@ -154,39 +158,45 @@
                         Content="録画"
                         Click="RecordingButton_Click"
                         Style="{StaticResource RoundToolbarButtonStyle}" />
-                <TextBlock x:Name="GameTitleLabel"
-                           Grid.Column="5"
-                           Text="タイトル未設定"
-                           HorizontalAlignment="Center"
-                           VerticalAlignment="Center"
-                           TextTrimming="CharacterEllipsis"
-                           ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
-                           Foreground="{StaticResource DexLampYellowBrush}"
-                           FontWeight="Bold"
-                           FontSize="14" />
             </Grid>
         </Border>
 
-        <Border Grid.Row="3"
-                Margin="0,4"
-                Style="{StaticResource DexCardStyle}">
-            <TextBlock x:Name="StatusText"
-                       Text="Control画面 / Autoの設定画面"
-                       HorizontalAlignment="Center"
-                       VerticalAlignment="Center"
-                       FontSize="16" />
-        </Border>
+        <TextBlock x:Name="GameTitleLabel"
+                   Grid.Row="3"
+                   Text="タイトル未設定"
+                   HorizontalAlignment="Center"
+                   VerticalAlignment="Center"
+                   TextTrimming="CharacterEllipsis"
+                   ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
+                   Foreground="{StaticResource DexLampYellowBrush}"
+                   FontWeight="Bold"
+                   FontSize="13" />
 
-        <Grid Grid.Row="4">
+        <TextBlock x:Name="StatusText"
+                   Grid.Row="4"
+                   Text="「Manual」を押すと、下のボタンとキーボードで操作できます"
+                   HorizontalAlignment="Center"
+                   VerticalAlignment="Center"
+                   TextTrimming="CharacterEllipsis"
+                   ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
+                   FontSize="13" />
+
+        <!-- Switch のコントローラーのボタン（Manual 操作の時だけ押せる） -->
+        <controller:ControllerPad x:Name="ControllerPad"
+                                  Grid.Row="5"
+                                  Margin="2,4" />
+
+        <Grid Grid.Row="6">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="82" />
-                <ColumnDefinition Width="1*" />
+                <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="58" />
-                <ColumnDefinition Width="70" />
-                <ColumnDefinition Width="1.6*" />
-                <ColumnDefinition Width="58" />
-                <ColumnDefinition Width="112" />
+                <ColumnDefinition Width="110" />
             </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
             <TextBlock Grid.Column="0"
                        Text="Manual COM"
                        HorizontalAlignment="Center"
@@ -201,23 +211,26 @@
                     Margin="2"
                     Padding="4,1"
                     Click="RefreshComPortsButton_Click" />
-            <TextBlock Grid.Column="3"
+            <TextBlock Grid.Row="1"
+                       Grid.Column="0"
                        Text="映像デバイス"
                        HorizontalAlignment="Center"
                        VerticalAlignment="Center" />
             <ComboBox x:Name="CaptureDeviceComboBox"
-                      Grid.Column="4"
+                      Grid.Row="1"
+                      Grid.Column="1"
                       Margin="4,2"
                       VerticalContentAlignment="Center"
                       ToolTip="キャプチャボードを名前で選択します"
                       SelectionChanged="CaptureDeviceComboBox_SelectionChanged" />
-            <Button Grid.Column="5"
+            <Button Grid.Row="1"
+                    Grid.Column="2"
                     Content="再取得"
                     Margin="2"
                     Padding="4,1"
                     Click="RefreshCaptureDevicesButton_Click" />
             <TextBlock x:Name="ComPortInfoText"
-                       Grid.Column="6"
+                       Grid.Column="3"
                        Text="115200 bps / 8N1"
                        HorizontalAlignment="Center"
                        VerticalAlignment="Center" />
