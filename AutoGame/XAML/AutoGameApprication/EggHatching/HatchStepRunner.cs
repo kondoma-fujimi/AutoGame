@@ -1718,6 +1718,7 @@ namespace AutoGameApprication.EggHatching
             EggsInParty = eggsInParty + moved;
             if (EggsInParty > 0)
             {
+                RecordEggSlots(cancellationToken);
                 CloseToField(cancellationToken);
             }
 
@@ -2206,6 +2207,7 @@ namespace AutoGameApprication.EggHatching
             OpenBox(cancellationToken);
             Rect shinyArea = new(S.ShinyMarkX, S.ShinyMarkY, S.ShinyMarkWidth, S.ShinyMarkHeight);
             var hatched = new List<int>();
+            var scores = new Dictionary<int, double>();
             for (int slot = S.EggFirstPartySlot - 1; slot < BoxScreenVision.PartyCount; slot++)
             {
                 BoxPosition position = BoxPosition.PartySlot(slot);
@@ -2232,6 +2234,7 @@ namespace AutoGameApprication.EggHatching
                 }
 
                 double score = BoxScreenVision.ShinyMarkScore(frame, shinyArea);
+                scores[slot] = score;
                 bool shiny = score >= S.ShinyMarkThreshold;
                 _log($"手持ち{slot + 1}: {PokemonNameMatcher.Display(nickname)}　色違いマーク {score:F3}（しきい値 {S.ShinyMarkThreshold:F3}）{(shiny ? " → 色違い候補！" : "")}");
                 if (shiny)
@@ -2248,6 +2251,12 @@ namespace AutoGameApprication.EggHatching
             HatchedTotal += newlyHatched;
             _log($"色違いはいませんでした（確かめたのは {hatched.Count} 匹、今回孵ったのは {newlyHatched} 匹、この実行で {HatchedTotal} 匹）。");
             EggsInParty = -1;
+            if (S.ReleaseHatched && hatched.Count > 0)
+            {
+                hatched = ReleaseHatchedInParty(hatched, scores, newlyHatched, shinyArea, cancellationToken);
+            }
+
+            _eggSlots.Clear();
             if (!S.MoveHatchedToBox || hatched.Count == 0)
             {
                 return;
@@ -2805,6 +2814,12 @@ namespace AutoGameApprication.EggHatching
         /// <summary>from のポケモンをつかんで to に置く（to にポケモンがいれば入れかわる）。</summary>
         private void MovePokemon(BoxPosition from, BoxPosition to, CancellationToken cancellationToken)
         {
+            if (_eggSlots.Count > 0 && (from.Area == BoxArea.Party || to.Area == BoxArea.Party))
+            {
+                // 手持ちが動いたら、どの欄にタマゴを入れたかは分からなくなる（逃がす候補にしない）。
+                _eggSlots.Clear();
+            }
+
             MoveCursor(from, cancellationToken);
             MoveSnapshot? snapshot = TakeMoveSnapshot(to, cancellationToken);
             bool grabbed = Press(S.GrabButton, S.ButtonWaitMilliseconds, $"{from} のポケモンをつかむ", cancellationToken);

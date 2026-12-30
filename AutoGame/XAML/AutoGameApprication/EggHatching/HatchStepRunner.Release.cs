@@ -1,0 +1,307 @@
+using AutoGameApprication.Automation.Vision;
+using AutoGameApprication.Controller;
+using OpenCvSharp;
+
+namespace AutoGameApprication.EggHatching
+{
+    // 色違いでなかった孵化ポケモンを逃がす（元に戻せないので、確かめられたものだけ）。
+    public sealed partial class HatchStepRunner
+    {
+        /// <summary>この実行でタマゴを入れたと確かめた手持ちの欄（0 から）。手持ちが動いたら空にする。</summary>
+        private readonly HashSet<int> _eggSlots = new();
+
+        /// <summary>この実行で逃がした数。</summary>
+        public int ReleasedTotal { get; private set; }
+
+        /// <summary>タマゴを手持ちへ入れ終わった時に、タマゴがいる手持ちの欄を名前で確かめて覚える。</summary>
+        private void RecordEggSlots(CancellationToken cancellationToken)
+        {
+            _eggSlots.Clear();
+            if (!S.ReleaseHatched)
+            {
+                return;
+            }
+
+            for (int slot = S.EggFirstPartySlot - 1; slot < BoxScreenVision.PartyCount; slot++)
+            {
+                (string nickname, string species) = ReadSelectedName(BoxPosition.PartySlot(slot), cancellationToken);
+                if (IsName(nickname, species, EggName))
+                {
+                    _eggSlots.Add(slot);
+                }
+            }
+
+            _log($"タマゴを入れた手持ちの欄: {(_eggSlots.Count == 0 ? "なし" : string.Join("・", _eggSlots.OrderBy(x => x).Select(x => $"手持ち{x + 1}")))}（ここで孵ったポケモンだけを逃がす候補にします）。");
+        }
+
+        /// <summary>
+        /// 色違いが居なかった後に、逃がしてよいと確かめられた孵化ポケモンを手持ちから逃がす。残ったポケモンの欄（詰めた後の番号）を返す。
+        /// 少しでも迷ったら逃がさずに残す。逃がす操作の画面が思った通りでなければ、何も選ばずに止める。
+        /// </summary>
+        private List<int> ReleaseHatchedInParty(List<int> hatched, Dictionary<int, double> scores, int newlyHatched, Rect shinyArea, CancellationToken cancellationToken)
+        {
+            if (_ocr is not { IsAvailable: true })
+            {
+                _log("文字認識が使えないので、逃がしません。");
+                return hatched;
+            }
+
+            if (_originalParty is { Count: > 0 } && !Tracking)
+            {
+                _log("孵化前の手持ちの場所を追いかけられていないので、取り違えないよう逃がしません。");
+                return hatched;
+            }
+
+            var candidates = new List<int>();
+            foreach (int slot in hatched)
+            {
+                string why =
+                    !_eggSlots.Contains(slot) ? "この実行でタマゴを入れた欄と確かめられない" :
+                    Tracking && _originalLocations.ContainsKey(PartyKey(slot)) ? "孵化前の手持ち" :
+                    !scores.TryGetValue(slot, out double score) ? "色違いマークを測れていない" :
+                    score >= S.ShinyMarkThreshold * S.ReleaseMaxShinyRatio ? $"色違いマークの値 {score:F3} がしきい値に近い" :
+                    string.Empty;
+                if (why.Length > 0)
+                {
+                    _log($"手持ち{slot + 1}は逃がしません（{why}）。");
+                    continue;
+                }
+
+                candidates.Add(slot);
+            }
+
+            if (candidates.Count == 0)
+            {
+                return hatched;
+            }
+
+            if (candidates.Count > newlyHatched)
+            {
+                _log($"逃がす候補が {candidates.Count} 匹ですが、孵ったのが確かめられたのは {newlyHatched} 匹なので、取り違えないよう今回は逃がしません。");
+                return hatched;
+            }
+
+            // 手持ちは抜けると下が上に詰まるので、下の欄から逃がす。
+            var released = new List<int>();
+            foreach (int slot in candidates.OrderByDescending(x => x))
+            {
+                if (ReleasePartySlot(slot, shinyArea, cancellationToken))
+                {
+                    released.Add(slot);
+                }
+            }
+
+            ReleasedTotal += released.Count;
+            _log($"孵ったポケモンを {released.Count} 匹逃がしました（この実行で {ReleasedTotal} 匹）。");
+            return hatched.Where(slot => !released.Contains(slot))
+                .Select(slot => slot - released.Count(r => r < slot))
+                .ToList();
+        }
+
+        /// <summary>手持ちの slot のポケモンを逃がす。直前にもう一度名前と色違いマークを確かめる。逃がせたら true。</summary>
+        private bool ReleasePartySlot(int slot, Rect shinyArea, CancellationToken cancellationToken)
+        {
+            BoxPosition position = BoxPosition.PartySlot(slot);
+            MoveCursor(position, cancellationToken);
+            Sleep(S.CursorWaitMilliseconds, cancellationToken);
+            string name;
+            using (Mat frame = CaptureBase(cancellationToken))
+            {
+                (string nickname, string species) = ReadNames(frame);
+                double score = BoxScreenVision.ShinyMarkScore(frame, shinyArea);
+                if (!BoxScreenVision.IsOccupied(frame, position) || !HasName(nickname, species) || IsName(nickname, species, EggName) ||
+                    (!string.IsNullOrWhiteSpace(S.HatcherName) && IsName(nickname, species, S.HatcherName)) ||
+                    score >= S.ShinyMarkThreshold * S.ReleaseMaxShinyRatio)
+                {
+                    _log($"手持ち{slot + 1}を確かめ直したら、逃がしてよいと言えなかったので残します（{PokemonNameMatcher.Display(nickname)}、色違いマーク {score:F3}）。");
+                    return false;
+                }
+
+                name = PokemonNameMatcher.Display(string.IsNullOrWhiteSpace(nickname) ? species : nickname);
+            }
+
+            int partyBefore;
+            using (Mat frame = CaptureBase(cancellationToken))
+            {
+                partyBefore = CountParty(frame);
+            }
+
+            MoveSnapshot? snapshot = TakeMoveSnapshot(position, cancellationToken);
+
+            // 1. A で「（名前）を どうしますか?」のメニュー（移動する／強さを見る／もちものを持たせる／マーキング／逃がす／やめる）。
+            Press(SwitchButton.A, S.ButtonWaitMilliseconds, $"手持ち{slot + 1}（{name}）のメニューを開く", cancellationToken);
+            string menu = ReadDialog(cancellationToken);
+            if (!menu.Contains("どうしますか", StringComparison.Ordinal))
+            {
+                CancelRelease(cancellationToken);
+                throw new HatchStopException($"手持ち{slot + 1}で A を押しても「どうしますか?」のメニューが出ませんでした（読めた文字: {(menu.Length == 0 ? "なし" : menu)}）。何も逃がさずに止めました。");
+            }
+
+            // 2. 黄色のカーソルの文字が「逃がす」になるまで下を押す（並びが変わっても回数に頼らない）。
+            if (!MoveHighlightTo(IsReleaseItem, "「逃がす」", Math.Max(6, S.ReleaseMenuDownPresses + 2), SwitchButton.DpadDown, cancellationToken))
+            {
+                CancelRelease(cancellationToken);
+                throw new HatchStopException("メニューで「逃がす」にカーソルを合わせられませんでした。何も逃がさずに止めました。");
+            }
+
+            Press(SwitchButton.A, S.ButtonWaitMilliseconds, "「逃がす」を選ぶ", cancellationToken);
+            string prompt = ReadDialog(cancellationToken);
+            if (!IsReleaseItem(prompt) || !prompt.Contains("ますか", StringComparison.Ordinal))
+            {
+                CancelRelease(cancellationToken);
+                throw new HatchStopException($"「逃がす」を選んだのに「本当に 逃がしますか?」が出ませんでした（読めた文字: {(prompt.Length == 0 ? "なし" : prompt)}）。何も逃がさずに止めました。");
+            }
+
+            _log($"  会話: {prompt}");
+
+            // 3. 最初は「いいえ」にあるので、黄色のカーソルが「はい」になるまで上を押す。
+            if (!MoveHighlightTo(text => text.Contains("はい", StringComparison.Ordinal) && !text.Contains("いいえ", StringComparison.Ordinal),
+                    "「はい」", Math.Max(2, S.ReleaseConfirmUpPresses + 1), SwitchButton.DpadUp, cancellationToken))
+            {
+                CancelRelease(cancellationToken);
+                throw new HatchStopException("「本当に 逃がしますか?」で「はい」にカーソルを合わせられませんでした。何も逃がさずに止めました。");
+            }
+
+            Press(SwitchButton.A, S.ButtonWaitMilliseconds + 500, "「はい」で逃がす", cancellationToken);
+            string after = ReadDialog(cancellationToken);
+            _log($"  会話: {(after.Length == 0 ? "（なし）" : after)}");
+            FinishDialog(cancellationToken);
+            Sleep(S.CursorWaitMilliseconds, cancellationToken);
+
+            // 4. 逃がした後の文はまだ実機で見ていないので、手持ちが 1 匹減ったかで確かめる。
+            int partyAfter;
+            using (Mat frame = CaptureBase(cancellationToken))
+            {
+                partyAfter = CountParty(frame);
+            }
+
+            if (partyAfter != partyBefore - 1)
+            {
+                throw new HatchStopException($"手持ち{slot + 1}の{name}を逃がしたか確かめられません（手持ちの数 {partyBefore} → {partyAfter}、読めた文字: {(after.Length == 0 ? "なし" : after)}）。ボックスを確認してください。");
+            }
+
+            _log($"手持ち{slot + 1}の{name}を逃がしました（手持ち {partyBefore} → {partyAfter} 匹）。");
+            if (snapshot is MoveSnapshot taken)
+            {
+                ShiftPartyUp(slot, taken.PartyCount);
+            }
+
+            return true;
+        }
+
+        private static bool IsReleaseItem(string text) =>
+            text.Contains("逃が", StringComparison.Ordinal) || text.Contains("にがす", StringComparison.Ordinal) || text.Contains("にがし", StringComparison.Ordinal);
+
+        /// <summary>逃がすのをやめてボックスへ戻る（B 1 回で確認もメニューも閉じる。念のためもう 1 回押す前に確かめる）。</summary>
+        private void CancelRelease(CancellationToken cancellationToken)
+        {
+            Press(SwitchButton.B, S.ButtonWaitMilliseconds, "逃がすのをやめる", cancellationToken);
+            if (ReadDialog(cancellationToken).Length > 0)
+            {
+                Press(SwitchButton.B, S.ButtonWaitMilliseconds, "メニューを閉じる", cancellationToken);
+            }
+        }
+
+        /// <summary>
+        /// 黄色のカーソルの帯（メニューや「はい／いいえ」の選ばれている行）の文字を読み、wanted になるまで button を押す。合わせられたら true。
+        /// </summary>
+        private bool MoveHighlightTo(Func<string, bool> wanted, string label, int maxPresses, SwitchButton button, CancellationToken cancellationToken)
+        {
+            for (int pressed = 0; ; pressed++)
+            {
+                Sleep(S.CursorWaitMilliseconds, cancellationToken);
+                using Mat frame = CaptureBase(cancellationToken);
+                List<string> texts = HighlightBands(frame).Select(band => ReadText(frame, band)).Where(text => text.Length > 0).ToList();
+                if (texts.Any(wanted))
+                {
+                    _log($"  カーソルが{label}にあります（{string.Join(" / ", texts)}）。");
+                    return true;
+                }
+
+                if (pressed >= maxPresses)
+                {
+                    _log($"  {label}が見つかりません（黄色のカーソルの文字: {(texts.Count == 0 ? "なし" : string.Join(" / ", texts))}）。");
+                    return false;
+                }
+
+                Press(button, S.CursorWaitMilliseconds, $"{label}へ（{pressed + 1}）", cancellationToken);
+            }
+        }
+
+        /// <summary>
+        /// 画面の中の、横に長い黄色の帯（選ばれている行）を探す。マスのカーソル（幅 80 くらい）や右上の名前の欄は除く。
+        /// </summary>
+        private static List<Rect> HighlightBands(Mat baseBgr)
+        {
+            using var hsv = new Mat();
+            using var yellow = new Mat();
+            Cv2.CvtColor(baseBgr, hsv, ColorConversionCodes.BGR2HSV);
+            Cv2.InRange(hsv, new Scalar(18, 120, 150), new Scalar(38, 255, 255), yellow);
+            const int top = 80;
+            const int minWidth = 150;
+            const int maxGap = 30;
+            var bands = new List<Rect>();
+            int bandStart = -1, left = int.MaxValue, right = -1, emptyRows = 0;
+            for (int y = top; y <= yellow.Rows; y++)
+            {
+                // 行の中の黄色の続き（文字で途切れても 30 px までの切れ目はつなぐ）のうち、一番長いもの。
+                (int runLeft, int runRight) = (-1, -1);
+                if (y < yellow.Rows)
+                {
+                    int start = -1, last = -1;
+                    for (int x = 0; x <= yellow.Cols; x++)
+                    {
+                        bool on = x < yellow.Cols && yellow.At<byte>(y, x) > 0;
+                        if (on)
+                        {
+                            start = start < 0 ? x : start;
+                            last = x;
+                        }
+                        else if (start >= 0 && (x - last > maxGap || x == yellow.Cols))
+                        {
+                            if (last + 1 - start >= minWidth && last + 1 - start > runRight - runLeft)
+                            {
+                                (runLeft, runRight) = (start, last + 1);
+                            }
+
+                            start = -1;
+                        }
+                    }
+                }
+
+                if (runLeft >= 0)
+                {
+                    bandStart = bandStart < 0 ? y : bandStart;
+                    left = Math.Min(left, runLeft);
+                    right = Math.Max(right, runRight);
+                    emptyRows = 0;
+                }
+                else if (bandStart >= 0 && (++emptyRows > 4 || y == yellow.Rows))
+                {
+                    // 文字の行で数行途切れても、同じ帯とみなす。
+                    int height = y - emptyRows + 1 - bandStart;
+                    if (height is >= 15 and <= 60)
+                    {
+                        bands.Add(new Rect(left, bandStart, right - left, height));
+                    }
+
+                    (bandStart, left, right, emptyRows) = (-1, int.MaxValue, -1, 0);
+                }
+            }
+
+            return bands;
+        }
+
+        /// <summary>手持ちの欄が上から何匹埋まっているか。</summary>
+        private static int CountParty(Mat baseBgr)
+        {
+            int count = 0;
+            while (count < BoxScreenVision.PartyCount && BoxScreenVision.IsOccupied(baseBgr, BoxPosition.PartySlot(count)))
+            {
+                count++;
+            }
+
+            return count;
+        }
+    }
+}
