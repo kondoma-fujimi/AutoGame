@@ -134,6 +134,8 @@
                    Foreground="{StaticResource DexErrorOnScreenBrush}" FontWeight="Bold" VerticalAlignment="Top" Margin="0,4,0,0" />
         <StackPanel Grid.Row="7" Grid.ColumnSpan="7" Orientation="Horizontal" HorizontalAlignment="Right">
             <TextBlock x:Name="StatusText" Width="260" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Text="停止中" />
+            <Button Content="通知…" Width="70" Margin="4,0" Click="NotifyButton_Click"
+                    ToolTip="色違いや止まった時に Discord へ知らせる設定" />
             <Button Content="保存" Width="90" Margin="4,0" Click="SaveButton_Click"
                     ToolTip="入力内容をプロジェクトに保存する" />
             <Button Content="Start" Width="90" Margin="4,0" Click="StartButton_Click"

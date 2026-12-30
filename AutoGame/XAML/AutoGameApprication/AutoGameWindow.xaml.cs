@@ -42,6 +42,15 @@ namespace AutoGameApprication
                 ApplyToSettings();
             };
             LoadFromSettings();
+            if (!HatchStatusReporter.Notifiers.Contains(DiscordWebhookNotifier.Instance))
+            {
+                HatchStatusReporter.Notifiers.Add(DiscordWebhookNotifier.Instance);
+            }
+        }
+
+        private void NotifyButton_Click(object sender, RoutedEventArgs e)
+        {
+            new NotificationSettingsWindow { Owner = this }.ShowDialog();
         }
 
         private EggHatchSettings EggSettings => _mainWindow.Settings.EggHatch ??= new EggHatchSettings();
@@ -384,6 +393,7 @@ namespace AutoGameApprication
                 AppLog.Write("自動孵化を開始しました。");
 
                 StopKeepAwake();
+                StartProgressReports(runner);
                 HatchStatusReporter.Write(new HatchStatus("running", "自動孵化を始めました。", "", HatchStepRunner.DisplayName(GameState.FlyToTown), "", 0, 0, null, DateTime.Now));
                 Task.Run(() =>
                 {
@@ -391,15 +401,16 @@ namespace AutoGameApprication
                     try
                     {
                         NavigationRunner.RunWithAutomaticMode(controller, () =>
-                            runner.RunAll(GameState.FlyToTown, cancellation.Token, step => _currentStep = step));
+                            runner.RunAll(GameState.FlyToTown, cancellation.Token, step => _currentStep = step,
+                                reason => HatchStatusReporter.Write(new HatchStatus("retrying", reason, "retry", HatchStepRunner.DisplayName(_currentStep), "", runner.HatchedTotal, runner.Restarts, null, DateTime.Now))));
                     }
                     catch (Exception exception)
                     {
                         failure = exception;
                     }
 
-                    // 止まった時の画面を残す（End で止めた時と終わった時は残さない）。
-                    (string Screen, string? ImagePath) report = failure is null or OperationCanceledException
+                    // 止まった時と終わった時の画面を残す（End で止めた時は残さない）。
+                    (string Screen, string? ImagePath) report = failure is OperationCanceledException
                         ? (string.Empty, null)
                         : runner.CaptureForReport(HatchStatusReporter.ImageFolder);
                     return (failure, report);
@@ -433,6 +444,7 @@ namespace AutoGameApprication
                     HatchStatusReporter.Write(new HatchStatus(state, message, kind, step, report.Screen, runner.HatchedTotal, runner.Restarts, report.ImagePath, DateTime.Now));
                     AppLog.Write($"自動孵化: {message}");
                     _statusTimer.Stop();
+                    StopProgressReports();
                     CurrentCountTextBox.Text = runner.HatchedTotal.ToString();
                     MessageText.Text = message;
                     if (ReferenceEquals(_runCancellation, cancellation))
@@ -477,6 +489,24 @@ namespace AutoGameApprication
             }
 
             UpdateStatus();
+        }
+
+        private DispatcherTimer? _progressTimer;
+
+        /// <summary>実行中は 1 時間ごとに経過を書き出す（Discord へ送るかは通知の設定の「1 時間ごとの経過」で決まる）。</summary>
+        private void StartProgressReports(HatchStepRunner runner)
+        {
+            StopProgressReports();
+            _progressTimer = new DispatcherTimer { Interval = TimeSpan.FromHours(1) };
+            _progressTimer.Tick += (_, _) => HatchStatusReporter.Write(new HatchStatus(
+                "progress", "自動孵化を続けています。", "", HatchStepRunner.DisplayName(_currentStep), "", runner.HatchedTotal, runner.Restarts, null, DateTime.Now));
+            _progressTimer.Start();
+        }
+
+        private void StopProgressReports()
+        {
+            _progressTimer?.Stop();
+            _progressTimer = null;
         }
 
         /// <summary>止まった後、Switch がスリープしないように入力を送る間隔。</summary>

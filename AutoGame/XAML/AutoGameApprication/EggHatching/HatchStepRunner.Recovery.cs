@@ -28,7 +28,7 @@ namespace AutoGameApprication.EggHatching
         /// <summary>
         /// start から Completed まで工程を続けて実行する。止まった時は理由に合わせてやり直し、やり直せない時は例外を投げる。
         /// </summary>
-        public GameState RunAll(GameState start, CancellationToken cancellationToken, Action<GameState>? onStep = null)
+        public GameState RunAll(GameState start, CancellationToken cancellationToken, Action<GameState>? onStep = null, Action<string>? onRecover = null)
         {
             GameState state = start;
             var retries = new Dictionary<GameState, int>();
@@ -65,6 +65,7 @@ namespace AutoGameApprication.EggHatching
                     {
                         retries[state] = tried + 1;
                         _log($"「{DisplayName(state)}」で止まりました（{exception.Message}）。画面を閉じて、この工程をやり直します（{tried + 1}/{S.StepRetryLimit} 回目）。");
+                        onRecover?.Invoke($"「{DisplayName(state)}」で止まったので、この工程をやり直します（{tried + 1}/{S.StepRetryLimit} 回目）: {exception.Message}");
                         RecoverToField(cancellationToken);
                         continue;
                     }
@@ -77,6 +78,7 @@ namespace AutoGameApprication.EggHatching
                     Restarts++;
                     retries.Clear();
                     _log($"「{DisplayName(state)}」で止まりました（{exception.Message}）。町へ戻ってやり直します（{Restarts}/{S.RestartLimit} 回目）。");
+                    onRecover?.Invoke($"「{DisplayName(state)}」で止まったので、町へ戻ってやり直します（{Restarts}/{S.RestartLimit} 回目）: {exception.Message}");
                     RecoverToField(cancellationToken);
                     state = PrepareRestart(state, cancellationToken);
                 }
