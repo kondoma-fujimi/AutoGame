@@ -347,7 +347,7 @@ namespace AutoGameApprication.EggHatching
         /// <summary>
         /// 黄色の帯（選ばれている行）の文字が wanted になるまで button を押す。押す前と後で、帯を何度か読み直して確かめる。
         /// - wanted と読めた帯が 2 回続けて同じ位置にあれば合格（古い画面や読みちがいで A を押さないため）。
-        /// - 押すのは、帯が wanted でない文字（other があれば、それに当てはまる文字）と 2 回続けて同じ位置で読めた時だけ。
+        /// - 押すのは、帯が 2 回続けて同じ位置にあり、2 回とも wanted でない（other があれば 2 回とも other に当てはまる）時だけ。文字の完全一致は見ない。
         ///   読めない・読むたびに変わる時は、押さずに読み直す。
         /// - 押した後は、帯の位置が押す前から変わるのを待ってから読む（1.5 秒たっても変わらなければ、押せていなかったとみなす）。
         /// - 読めた文字は毎回ログに出す。3 秒読み直しても決められなければ、何もせずに false を返す。
@@ -404,8 +404,10 @@ namespace AutoGameApprication.EggHatching
                 }
 
                 bool isWanted = wanted(now.Text);
+                // 文字の完全一致は見ない。帯の左のアイコンが「第」「0」「ー」などと読まれ、読むたびに変わるため（実機 0:25 のログ）。
+                // 同じ位置で 2 回続けて、どちらも wanted か、どちらも wanted でない（other があれば両方とも other）なら決める。
                 bool same = previous is { } last && Math.Abs(last.Y - now.Y) <= 4 && last.Wanted == isWanted &&
-                            (isWanted || Plain(last.Text) == Plain(now.Text));
+                            (isWanted || other is null || (other(last.Text) && other(now.Text)));
                 previous = (now.Y, now.Text, isWanted);
                 if (!same)
                 {
