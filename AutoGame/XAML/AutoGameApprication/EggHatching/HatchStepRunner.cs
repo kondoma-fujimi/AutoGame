@@ -865,6 +865,7 @@ namespace AutoGameApprication.EggHatching
                         {
                             eggPower = true;
                             EggPowerStartedAt = DateTimeOffset.UtcNow;
+                            _eggsThisPower = 0;
                             _log($"食事の画面にタマゴパワーが出ました: {powers}");
                         }
                     }
@@ -901,6 +902,7 @@ namespace AutoGameApprication.EggHatching
                 }
 
                 EggPowerStartedAt = DateTimeOffset.UtcNow;
+                _eggsThisPower = 0;
                 _log("タマゴパワーは確かめずに進みます（設定でオフ）。");
             }
 
@@ -1009,6 +1011,7 @@ namespace AutoGameApprication.EggHatching
             DateTimeOffset end = started + TimeSpan.FromMinutes(S.EggPowerMinutes);
             var interval = TimeSpan.FromMinutes(Math.Max(0.1, S.EggWaitMinutes));
             int cycle = 0;
+            int emptyStreak = 0;
             do
             {
                 cycle++;
@@ -1025,12 +1028,14 @@ namespace AutoGameApprication.EggHatching
 
                 // タマゴがあれば受け取り、「まだ 中には 何も 入っていないようだ」が出るまでバスケットを確かめ直す。
                 int receivedNow = 0;
+                BasketResult result = BasketResult.Done;
                 for (int look = 0; look < 10; look++)
                 {
-                    (int received, bool empty) = CollectBasket(receivedNow > 0, cancellationToken);
+                    (int received, result) = CollectBasketOrReposition(receivedNow > 0, cancellationToken);
                     receivedNow += received;
                     EggsReceived += received;
-                    if (empty || received == 0)
+                    _eggsThisPower += received;
+                    if (result == BasketResult.Empty || received == 0)
                     {
                         break;
                     }
@@ -1041,8 +1046,23 @@ namespace AutoGameApprication.EggHatching
                 _log(receivedNow > 0
                     ? $"[{cycle} 回目] タマゴを {receivedNow} 個受け取りました（この実行で {EggsReceived} 個）。"
                     : $"[{cycle} 回目] バスケットはまだ空でした。");
+
+                emptyStreak = receivedNow == 0 && result == BasketResult.Empty ? emptyStreak + 1 : 0;
+                if (S.EmptyBasketWarnCycles > 0 && emptyStreak == S.EmptyBasketWarnCycles)
+                {
+                    // 「何も 入っていない」が出ているのでバスケットの前には立てている。親の組み合わせなど、ほかの理由かもしれないので知らせる（止めはしない）。
+                    string reason = $"バスケットが {emptyStreak} 回続けて空でした（空の会話は出たので、立つ位置は合っています）。タマゴができない組み合わせや、タマゴパワーが付いていないことも考えられます。";
+                    _log(reason);
+                    Warn(reason);
+                }
             }
             while (DateTimeOffset.UtcNow < end);
+
+            if (_ocr is { IsAvailable: true } && _eggsThisPower == 0)
+            {
+                // 受け取ったタマゴが 0 個なら、孵化の準備でボックスを全部探しても無駄なので、ここで止めて知らせる。
+                throw new HatchStopException("タマゴパワーが続いた間に、バスケットからタマゴを 1 個も受け取れませんでした。ボックスは探さずに止めます。親の組み合わせ、タマゴパワー、バスケットの前へ歩くルートを確認してください。");
+            }
 
             _log($"タマゴパワーが切れたので、バスケットの確認を終わります（{cycle} 回確かめました）。");
             EnsurePicnic("受け取った後", cancellationToken);
@@ -1061,7 +1081,81 @@ namespace AutoGameApprication.EggHatching
         public int EggsReceived { get; private set; }
 
 
-        private (int Received, bool Empty) CollectBasket(bool afterReceiving, CancellationToken cancellationToken)
+        /// <summary>このタマゴパワーの間にバスケットから受け取ったタマゴの数。</summary>
+        private int _eggsThisPower;
+
+        private enum BasketResult
+        {
+            /// <summary>「何も 入っていない」が出た（バスケットは開いた）。</summary>
+            Empty,
+
+            /// <summary>バスケットの会話が出て終わった（タマゴを受け取った、または文字が読めない）。</summary>
+            Done,
+
+            /// <summary>A を押してもバスケットの会話が一度も出なかった（立つ位置や向きがずれている）。</summary>
+            NotOpened,
+        }
+
+        /// <summary>
+        /// バスケットを確かめる。開かなかったら、少しずつ向きを変えて押し直し、それでもだめならピクニックを開き直して
+        /// バスケットの前まで歩き直す（タマゴパワーの残り時間を待って無駄にしないため）。
+        /// </summary>
+        private (int Received, BasketResult Result) CollectBasketOrReposition(bool afterReceiving, CancellationToken cancellationToken)
+        {
+            var first = CollectBasket(afterReceiving, cancellationToken);
+            if (first.Result != BasketResult.NotOpened)
+            {
+                return first;
+            }
+
+            _log("A を押してもバスケットの会話が出ません（開いていません）。立つ位置か向きがずれたかもしれないので、少し向きを変えて押し直します。");
+            (byte X, byte Y, string Name)[] directions = { (0x80, 0x00, "上"), (0x00, 0x80, "左"), (0xFF, 0x80, "右"), (0x80, 0xFF, "下") };
+            foreach (var (x, y, name) in directions)
+            {
+                EnsurePicnic("バスケットを探す間", cancellationToken);
+                try
+                {
+                    _controller.SendAutomaticReport(0, leftX: x, leftY: y, rightX: 0x80, rightY: 0x80);
+                    Sleep(Math.Max(30, S.BasketNudgeMilliseconds), cancellationToken);
+                }
+                finally
+                {
+                    _controller.ReleaseAutomaticInputs();
+                }
+
+                Sleep(300, cancellationToken);
+                _log($"{name}へ少し向きを変えました。");
+                var nudged = CollectBasket(afterReceiving, cancellationToken);
+                if (nudged.Result != BasketResult.NotOpened)
+                {
+                    return nudged;
+                }
+            }
+
+            _log("向きを変えても開かないので、ピクニックを開き直して、バスケットの前まで歩き直します。");
+            QuitPicnicIfOpen(cancellationToken);
+            StartPicnic(cancellationToken);
+            var again = CollectBasket(afterReceiving, cancellationToken);
+            if (again.Result != BasketResult.NotOpened)
+            {
+                return again;
+            }
+
+            throw new HatchStepException($"ピクニックを開き直して歩き直しても、バスケットが開きません。ルート「{S.BasketRoute}」がバスケットの前まで届いているか確認してください。");
+        }
+
+        /// <summary>バスケットの会話の文か（操作の案内「…をもどす」「…をやめる」などは含めない）。</summary>
+        private static bool IsBasketText(string text) =>
+            text.Contains("バスケット", StringComparison.Ordinal) || text.Contains("のぞきこ", StringComparison.Ordinal) ||
+            text.Contains("入って", StringComparison.Ordinal) || text.Contains("何も", StringComparison.Ordinal) ||
+            text.Contains("タマゴ", StringComparison.Ordinal) || text.Contains("中には", StringComparison.Ordinal) ||
+            BasketReceivedPattern.IsMatch(text.Normalize(System.Text.NormalizationForm.FormKC));
+
+        /// <summary>ピクニックの画面に出ている操作の案内か。</summary>
+        private static bool IsControlHint(string text) =>
+            !IsBasketText(text) && (text.Contains("もどす", StringComparison.Ordinal) || text.Contains("やめる", StringComparison.Ordinal));
+
+        private (int Received, BasketResult Result) CollectBasket(bool afterReceiving, CancellationToken cancellationToken)
         {
             if (!string.IsNullOrWhiteSpace(S.BasketRoute) && !_atBasket)
             {
@@ -1078,8 +1172,10 @@ namespace AutoGameApprication.EggHatching
 
             _log("バスケットを調べます。");
             bool readable = _ocr is { IsAvailable: true };
-            bool sawDialog = false;
+            bool sawBasket = false;
             bool finished = false;
+            bool loggedHint = false;
+            int pressesWithoutBasket = 0;
             int received = 0;
             string lastCounted = string.Empty;
             for (int i = 0; i < S.BasketAPresses; i++)
@@ -1091,19 +1187,32 @@ namespace AutoGameApprication.EggHatching
                 }
 
                 string dialog = ReadDialog(cancellationToken);
-                if (dialog.Length == 0)
+                if (!sawBasket && !IsBasketText(dialog))
                 {
-                    if (sawDialog)
+                    // まだバスケットの会話が出ていない。操作の案内などは会話とみなさない。
+                    if (dialog.Length > 0 && !loggedHint)
                     {
-                        _log("バスケットの会話が終わりました。");
-                        finished = true;
-                        break;
+                        _log($"  バスケットの会話ではない文字なので数えません: {dialog}");
+                        loggedHint = true;
+                    }
+
+                    if (++pressesWithoutBasket >= Math.Max(1, S.BasketOpenChecks))
+                    {
+                        _log($"  A を {pressesWithoutBasket} 回押しても、バスケットの会話が出ませんでした。");
+                        return (received, BasketResult.NotOpened);
                     }
 
                     continue;
                 }
 
-                sawDialog = true;
+                if (dialog.Length == 0 || IsControlHint(dialog))
+                {
+                    _log("バスケットの会話が終わりました。");
+                    finished = true;
+                    break;
+                }
+
+                sawBasket = true;
                 _log($"  会話: {dialog}");
                 string normalized = dialog.Normalize(System.Text.NormalizationForm.FormKC);
                 // 1 個ごとに「入っていた」「引きとりますか？」（はい で受け取る）「引きとりました」と出るので、
@@ -1127,7 +1236,7 @@ namespace AutoGameApprication.EggHatching
                 {
                     _log(afterReceiving || received > 0 ? "バスケットは空になりました。" : "バスケットの中は空でした。");
                     Press(SwitchButton.A, 800, "会話を閉じる", cancellationToken);
-                    return (received, true);
+                    return (received, BasketResult.Empty);
                 }
             }
 
@@ -1136,7 +1245,7 @@ namespace AutoGameApprication.EggHatching
                 FinishDialog(cancellationToken);
             }
 
-            return (received, false);
+            return (received, BasketResult.Done);
         }
 
         /// <summary>タマゴを受け取った後の文（「引きとりました」など）。</summary>
