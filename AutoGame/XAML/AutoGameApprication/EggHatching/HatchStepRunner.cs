@@ -582,12 +582,9 @@ namespace AutoGameApprication.EggHatching
 
             VerifyPartyBeforePicnic(parents.Select(parent => parent.Name), cancellationToken);
 
-            if (S.MoveToEmptyBoxAfterGather)
-            {
-                // 受け取ったタマゴは最後に開いていたボックスの空きから入るので、空のボックスを開いてから閉じる。
-                // タマゴと孵ったポケモンがそのボックスにまとまり、親や孵化用のポケモンのボックスに混ざらない。
-                MoveToEmptyBox(cancellationToken);
-            }
+            // 受け取ったタマゴは最後に開いていたボックスの空きから入るので、タマゴを入れるボックスを開いてから閉じる。
+            // タマゴと孵ったポケモンがそのボックスにまとまり、親や孵化用のポケモンのボックスに混ざらない。
+            OpenEggLandingBox(cancellationToken);
 
             // バスケットで受け取ったタマゴは、手持ちがいっぱいなら最後に開いていたボックスの空きから入るので、そのボックスを覚えておく。
             MoveCursorForBoxName(cancellationToken);
@@ -2263,6 +2260,12 @@ namespace AutoGameApprication.EggHatching
                 return;
             }
 
+            if (ReservedBoxes().Contains(box))
+            {
+                _log($"孵ったポケモンを入れるボックスの{BoxName(box)}は親・孵化用のポケモンのボックスなので、孵ったポケモンは手持ちに残します（タマゴの補充でタマゴのボックスと入れかわります）。");
+                return;
+            }
+
             GoToBox(box, cancellationToken);
             // 手持ちは抜けると上に詰まるので、下の位置から移す。
             hatched.Reverse();
@@ -2648,7 +2651,69 @@ namespace AutoGameApprication.EggHatching
         /// 今のボックスから R で順に切りかえ、ポケモンが 1 匹もいないボックスを開く。
         /// 全部のボックスを見ても空のボックスが無ければ、元のボックスに戻って続ける（タマゴはそのボックスの空きに入る）。
         /// </summary>
-        private void MoveToEmptyBox(CancellationToken cancellationToken)
+        /// <summary>
+        /// 受け取ったタマゴが入るボックスを開く。AUTO の画面で選んだボックスがあればそこを、無ければ空のボックスを探す。
+        /// 選んだボックスに空きが無い時や空のボックスが無い時は、空きのある次のボックスへ進む。親・孵化用のポケモンのボックスは使わない。
+        /// </summary>
+        private void OpenEggLandingBox(CancellationToken cancellationToken)
+        {
+            HashSet<int> reserved = ReservedBoxes();
+            int chosen = Egg.EggLandingBoxIndex;
+            if (chosen >= 0 && chosen < BoxCount)
+            {
+                if (reserved.Contains(chosen))
+                {
+                    _log($"タマゴを入れるボックスに選んだ{BoxName(chosen)}は親・孵化用のポケモンのボックスなので使わず、空きのある次のボックスを探します。");
+                }
+                else
+                {
+                    GoToBox(chosen, cancellationToken);
+                }
+            }
+            else if (S.MoveToEmptyBoxAfterGather && MoveToEmptyBox(reserved, cancellationToken))
+            {
+                return;
+            }
+
+            for (int pressed = 0; pressed < BoxCount; pressed++)
+            {
+                if (pressed > 0)
+                {
+                    Press(SwitchButton.R, 700, "次のボックスへ（タマゴを入れる空きを探す）", cancellationToken);
+                }
+
+                MoveCursorForBoxName(cancellationToken);
+                using Mat frame = CaptureBase(cancellationToken);
+                (string text, int index) = ReadBoxName(frame);
+                string label = index >= 0 ? BoxName(index) : $"ボックス「{PokemonNameMatcher.Display(text)}」";
+                if (index < 0)
+                {
+                    // どのボックスか分からないと、親のボックスかどうか確かめられない。
+                    _log($"{label}の名前が読めないので、ここにはタマゴを入れません。");
+                    continue;
+                }
+
+                if (reserved.Contains(index))
+                {
+                    _log($"{label}は親・孵化用のポケモンのボックスなので、タマゴは入れません。");
+                    continue;
+                }
+
+                int free = BoxScreenVision.AllPositions().Count(position => position.Area == BoxArea.Box && !BoxScreenVision.IsOccupied(frame, position));
+                if (free > 0)
+                {
+                    _log($"{label}を開きました（空き {free} マス）。受け取ったタマゴはここに入ります。");
+                    return;
+                }
+
+                _log($"{label}に空きがないので、次のボックスへ進みます。");
+            }
+
+            throw new HatchStopException("受け取ったタマゴを入れる空きのあるボックスがありません（親・孵化用のポケモンのボックスは使いません）。ボックスを空けてください。");
+        }
+
+        /// <summary>空のボックスを開いて true を返す。親・孵化用のポケモンのボックスは飛ばす。見つからなければ false。</summary>
+        private bool MoveToEmptyBox(HashSet<int> reserved, CancellationToken cancellationToken)
         {
             for (int pressed = 0; pressed < BoxCount; pressed++)
             {
@@ -2663,13 +2728,19 @@ namespace AutoGameApprication.EggHatching
                 if (occupied == 0)
                 {
                     (string text, int index) = ReadBoxName(frame);
+                    if (index >= 0 && reserved.Contains(index))
+                    {
+                        continue;
+                    }
+
                     _log($"空のボックス{(index >= 0 ? $"（{BoxName(index)}）" : $"「{PokemonNameMatcher.Display(text)}」")}を開きました。受け取ったタマゴはここに入ります。");
-                    return;
+                    return true;
                 }
             }
 
             // 一周して元のボックスに戻っている。
-            _log("空のボックスが見つからなかったので、親のボックスのままにします。受け取ったタマゴはこのボックスの空きに入ります。");
+            _log("空のボックスが見つからなかったので、空きのあるボックスを探します（親・孵化用のポケモンのボックスには入れません）。");
+            return false;
         }
 
         /// <summary>

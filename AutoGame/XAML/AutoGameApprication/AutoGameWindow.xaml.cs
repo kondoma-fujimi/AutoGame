@@ -90,6 +90,7 @@ namespace AutoGameApprication
             SelectBox(Parent2BoxComboBox, egg.Parent2);
             SelectBox(HatchBoxComboBox, egg.Hatch);
             SelectBox(HatcherBoxComboBox, egg.Hatcher);
+            EggLandingBoxComboBox.SelectedIndex = egg.EggLandingBoxIndex >= 0 && egg.EggLandingBoxIndex < egg.BoxNames.Count ? egg.EggLandingBoxIndex + 1 : 0;
             SelectLanguage(Parent1LanguageComboBox, egg.Parent1);
             SelectLanguage(Parent2LanguageComboBox, egg.Parent2);
 
@@ -105,6 +106,7 @@ namespace AutoGameApprication
             ReadSelection(Parent2ComboBox, Parent2BoxComboBox, egg.Parent2);
             ReadSelection(HatchComboBox, HatchBoxComboBox, egg.Hatch);
             ReadSelection(HatcherComboBox, HatcherBoxComboBox, egg.Hatcher);
+            egg.EggLandingBoxIndex = EggLandingBoxComboBox.SelectedIndex > 0 ? EggLandingBoxComboBox.SelectedIndex - 1 : -1;
             ReadLanguage(Parent1LanguageComboBox, egg.Parent1);
             ReadLanguage(Parent2LanguageComboBox, egg.Parent2);
             egg.RecordVideo = RecordVideoCheckBox.IsChecked == true;
@@ -207,6 +209,11 @@ namespace AutoGameApprication
             {
                 comboBox.ItemsSource = boxNames.ToList();
             }
+
+            // タマゴの置き場は先頭に「自動」を置く（番号は 1 つずれる）。
+            int landing = EggLandingBoxComboBox.SelectedIndex;
+            EggLandingBoxComboBox.ItemsSource = new[] { "自動（空のボックスを探す）" }.Concat(boxNames).ToList();
+            EggLandingBoxComboBox.SelectedIndex = landing >= 0 && landing <= boxNames.Count ? landing : 0;
         }
 
         private void PokemonComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)

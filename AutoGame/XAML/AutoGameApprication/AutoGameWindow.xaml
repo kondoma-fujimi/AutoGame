@@ -39,6 +39,7 @@
             <RowDefinition Height="*" MaxHeight="92" />
             <RowDefinition Height="*" MaxHeight="92" />
             <RowDefinition Height="*" MaxHeight="92" />
+            <RowDefinition Height="30" />
             <RowDefinition Height="32" />
             <RowDefinition Height="36" />
             <RowDefinition Height="32" />
@@ -176,14 +177,31 @@
                       LostKeyboardFocus="PokemonComboBox_LostKeyboardFocus" KeyDown="PokemonComboBox_KeyDown" />
             <Button Grid.Column="5" Content="画像" Margin="0,3" Padding="4,0" Tag="Hatch"
                     ToolTip="ドット絵の一覧から選ぶ" Click="PickPokemonButton_Click" />
-            <TextBlock Text="入れる先" Grid.Row="1" Grid.Column="2" Margin="6,0,0,0" VerticalAlignment="Center" />
+            <TextBlock Text="孵った後" Grid.Row="1" Grid.Column="2" Margin="6,0,0,0" VerticalAlignment="Center"
+                       ToolTip="色違いでなかった、孵ったポケモンを移すボックス（デバッグ画面の「孵化ポケモンのボックスへ移す」がオンの時だけ）" />
             <ComboBox x:Name="HatchBoxComboBox" Grid.Row="1" Grid.Column="3" Margin="0,3" VerticalContentAlignment="Center"
-                      ToolTip="孵化したポケモンを入れるボックス" />
+                      ToolTip="色違いでなかった、孵ったポケモンを移すボックス（デバッグ画面の「孵化ポケモンのボックスへ移す」がオンの時だけ）。タマゴを入れるボックスは下の「タマゴの最初のボックス」で選びます" />
             <Button Grid.Row="1" Grid.Column="4" Content="編集" Margin="4,3" Padding="2,0"
                     ToolTip="ボックス名のリストを編集する" Click="EditBoxNamesButton_Click" />
         </Grid>
 
-        <StackPanel Grid.Row="5" Orientation="Horizontal" VerticalAlignment="Center">
+        <!-- 受け取ったタマゴを入れるボックス -->
+        <Grid Grid.Row="5">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="150" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="52" />
+                <ColumnDefinition Width="92" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="タマゴの最初のボックス" VerticalAlignment="Center"
+                       ToolTip="自動孵化で受け取ったタマゴを最初に入れるボックス。いっぱいになったら次の空きのあるボックスへ進みます。孵った後のポケモンの入れ先とは別です" />
+            <ComboBox x:Name="EggLandingBoxComboBox" Grid.Column="1" Margin="4,3" VerticalContentAlignment="Center"
+                      ToolTip="受け取ったタマゴを入れるボックス。「自動」なら空のボックスを探します。空きが足りなければ次の空きのあるボックスへ進み、親・孵化用のボックスには入れません" />
+            <Button Grid.Column="2" Content="編集" Margin="4,3" Padding="2,0"
+                    ToolTip="ボックス名のリストを編集する" Click="EditBoxNamesButton_Click" />
+        </Grid>
+
+        <StackPanel Grid.Row="6" Orientation="Horizontal" VerticalAlignment="Center">
             <TextBlock Text="欲しい数" VerticalAlignment="Center" ToolTip="今は使っていません。色違い候補が出たら止まります。" />
             <TextBox x:Name="DesiredCountTextBox" Width="46" Margin="6,2,12,2" Text="1" />
             <TextBlock Text="孵した数" VerticalAlignment="Center" />
@@ -193,10 +211,10 @@
                       ToolTip="準備（孵化を始めるまで）、孵化のくり返しの最後の1回、色違いが出た回を、Capture先の video フォルダーに mp4 で保存します（アプリの画面ごと映ります。音は入りません）" />
             <Button Content="画像から検索" Margin="12,2,0,2" Padding="6,2" IsEnabled="False" />
         </StackPanel>
-        <TextBlock x:Name="MessageText" Grid.Row="6" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
+        <TextBlock x:Name="MessageText" Grid.Row="7" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
                    ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
                    Foreground="{StaticResource DexErrorOnScreenBrush}" FontWeight="Bold" VerticalAlignment="Center" />
-        <DockPanel Grid.Row="7">
+        <DockPanel Grid.Row="8">
             <Button DockPanel.Dock="Right" Content="End" Width="64" Margin="4,1,0,1" Click="EndButton_Click" />
             <Button DockPanel.Dock="Right" Content="Start" Width="74" Margin="4,1,0,1" Click="StartButton_Click"
                     Style="{StaticResource DexMainButtonStyle}" />
