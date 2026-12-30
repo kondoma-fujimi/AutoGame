@@ -154,6 +154,11 @@ namespace AutoGameApprication
                         "キャラクター移動で記録したルート。ピクニックを始めた位置からテーブルを回り込み、横の黄色い台のバスケットの前まで歩くものを選んでください。同じピクニックの 2 回目からは歩きません。「（歩かない）」ならその場で A を押します");
                     AddInt("バスケットで A を押す最大の回数", () => s.BasketAPresses, v => s.BasketAPresses = v, 1, 200,
                         "タマゴを受け取ったら、空の表示が出るまでバスケットを確かめ直します");
+                    AddInt("バスケットが開いたか見る A の回数", () => s.BasketOpenChecks, v => s.BasketOpenChecks = v, 1, 20,
+                        "この回数押してもバスケットの会話が出なければ、向きを変えて押し直し、だめならピクニックを開き直して歩き直します");
+                    AddInt("向きを変える時にスティックを倒す時間（ミリ秒）", () => s.BasketNudgeMilliseconds, v => s.BasketNudgeMilliseconds = v, 30, 1000);
+                    AddInt("続けて空ならお知らせする回数（0 で知らせない）", () => s.EmptyBasketWarnCycles, v => s.EmptyBasketWarnCycles = v, 0, 10,
+                        "止めはせず、状態のファイルと通知で知らせます");
                     break;
 
                 case GameState.SetupParty:

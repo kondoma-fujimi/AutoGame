@@ -241,5 +241,19 @@ namespace AutoGameApprication.EggHatching
                 return ("不明", null);
             }
         }
+
+        /// <summary>止めずに知らせたいこと（バスケットが続けて空など）を、状態のファイルと通知へ書き出す。失敗しても孵化は続ける。</summary>
+        private void Warn(string reason)
+        {
+            try
+            {
+                (string screen, string? image) = CaptureForReport(HatchStatusReporter.ImageFolder);
+                HatchStatusReporter.Write(new HatchStatus("warning", reason, "warning", DisplayName(CurrentStep), screen, HatchedTotal, Restarts, image, DateTime.Now));
+            }
+            catch (Exception exception)
+            {
+                _log($"お知らせを書き出せませんでした（{exception.GetType().Name}）。孵化は続けます。");
+            }
+        }
     }
 }

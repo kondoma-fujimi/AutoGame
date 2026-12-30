@@ -167,6 +167,15 @@ namespace AutoGameApprication.EggHatching
         /// <summary>バスケットを調べるために A を押す最大の回数（受け取りの会話も A で送る。空のときや会話が終わったら途中でやめる）。</summary>
         public int BasketAPresses { get; set; } = 60;
 
+        /// <summary>A をこの回数押してもバスケットの会話が出なければ「開かなかった」とみなし、向きを変えたりピクニックを開き直したりする。</summary>
+        public int BasketOpenChecks { get; set; } = 4;
+
+        /// <summary>バスケットが開かなかった時に、向きを変えるためスティックを倒す時間（ミリ秒）。</summary>
+        public int BasketNudgeMilliseconds { get; set; } = 150;
+
+        /// <summary>バスケットが続けてこの回数空だったら知らせる（止めはしない）。0 なら知らせない。</summary>
+        public int EmptyBasketWarnCycles { get; set; } = 2;
+
         // ---- 5. 手持ちを整理する（親をボックスへ戻す） ----
 
         /// <summary>親を戻すボックス（1 始まり。0 なら孵化メニューで選んだ親のボックス）。</summary>
@@ -281,6 +290,9 @@ namespace AutoGameApprication.EggHatching
             AfterMealRoute ??= string.Empty;
             // 1 個ごとに会話が 3 つ出るので、前の既定（12 回）では 10 個受け取る途中で終わる。
             BasketAPresses = BasketAPresses == 12 ? 60 : Math.Max(1, BasketAPresses);
+            BasketOpenChecks = BasketOpenChecks <= 0 ? 4 : BasketOpenChecks;
+            BasketNudgeMilliseconds = BasketNudgeMilliseconds <= 0 ? 150 : BasketNudgeMilliseconds;
+            EmptyBasketWarnCycles = Math.Max(0, EmptyBasketWarnCycles);
             ButtonWaitMilliseconds = Math.Max(50, ButtonWaitMilliseconds);
             CursorWaitMilliseconds = Math.Max(50, CursorWaitMilliseconds);
             CircleStepMilliseconds = Math.Max(30, CircleStepMilliseconds);
