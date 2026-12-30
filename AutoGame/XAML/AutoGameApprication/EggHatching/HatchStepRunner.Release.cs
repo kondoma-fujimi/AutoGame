@@ -185,6 +185,8 @@ namespace AutoGameApprication.EggHatching
                 ShiftPartyUp(slot, taken.PartyCount);
             }
 
+            ShiftKeptShinyUp(slot);
+
             return true;
         }
 
