@@ -154,6 +154,11 @@ namespace AutoGameApprication
                         "キャラクター移動で記録したルート。ピクニックを始めた位置からテーブルを回り込み、横の黄色い台のバスケットの前まで歩くものを選んでください。同じピクニックの 2 回目からは歩きません。「（歩かない）」ならその場で A を押します");
                     AddInt("バスケットで A を押す最大の回数", () => s.BasketAPresses, v => s.BasketAPresses = v, 1, 200,
                         "タマゴを受け取ったら、空の表示が出るまでバスケットを確かめ直します");
+                    AddInt("バスケットが開いたか見る A の回数", () => s.BasketOpenChecks, v => s.BasketOpenChecks = v, 1, 20,
+                        "この回数押してもバスケットの会話が出なければ、向きを変えて押し直し、だめならピクニックを開き直して歩き直します");
+                    AddInt("向きを変える時にスティックを倒す時間（ミリ秒）", () => s.BasketNudgeMilliseconds, v => s.BasketNudgeMilliseconds = v, 30, 1000);
+                    AddInt("続けて空ならお知らせする回数（0 で知らせない）", () => s.EmptyBasketWarnCycles, v => s.EmptyBasketWarnCycles = v, 0, 10,
+                        "止めはせず、状態のファイルと通知で知らせます");
                     break;
 
                 case GameState.SetupParty:
@@ -206,6 +211,17 @@ namespace AutoGameApprication
                         "左スティックを前、右スティック（視点）を右に倒し続けて、ほぼ同じ場所で回ります。戦闘になったら「にげる」で逃げます");
                     AddInt("会話を読む間隔（ミリ秒）", () => s.DialogCheckMilliseconds, v => s.DialogCheckMilliseconds = v, 300, 10000);
                     AddInt("手持ちのタマゴの数（この工程だけ実行するとき）", () => s.EggsPerBatch, v => s.EggsPerBatch = v, 1, 5);
+                    AddHeader("進まなくなった時");
+                    AddInt("関係のない会話がこの回数続いたら戻る", () => s.StuckDialogChecks, v => s.StuckDialogChecks = v, 1, 20,
+                        "店員との会話などが開いたままになった時。B で閉じて（注文や購入はしない）、そらをとぶで町へ戻って歩き直します");
+                    AddDouble("この時間 1 匹も孵らなければ戻る（分、0 で見ない）", () => s.NoHatchProgressMinutes, v => s.NoHatchProgressMinutes = v, 0, 60);
+                    AddInt("1 回の孵化で戻る回数", () => s.MaxStuckRecoveries, v => s.MaxStuckRecoveries = v, 0, 10);
+                    AddInt("この回数続けて走ったら町へ戻って歩き直す（0 で戻らない）", () => s.ReturnToHatchSpotEveryBatches, v => s.ReturnToHatchSpotEveryBatches = v, 0, 50,
+                        "ぐるぐる走るうちに店の入口などへ寄っていくのを防ぎます。「そらをとぶの後、走り回る場所へ歩くルート」が要ります");
+                    AddHeader("止まった時（AUTO）");
+                    AddInt("同じ工程をやり直す回数（読み違いなど）", () => s.StepRetryLimit, v => s.StepRetryLimit = v, 0, 10);
+                    AddInt("町へ戻ってやり直す回数（1 回の実行で）", () => s.RestartLimit, v => s.RestartLimit = v, 0, 20,
+                        "色違い・取り違えのおそれ・設定の誤りなどでは、やり直さずに止めます");
                     break;
 
                 case GameState.CheckShiny:

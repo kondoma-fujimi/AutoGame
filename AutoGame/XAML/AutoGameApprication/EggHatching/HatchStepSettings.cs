@@ -87,6 +87,26 @@ namespace AutoGameApprication.EggHatching
         /// </summary>
         public bool RestorePartyAtEnd { get; set; } = true;
 
+        // ---- 止まった時 ----
+
+        /// <summary>読み違いなどで止まった時、画面を閉じて同じ工程をやり直す回数。</summary>
+        public int StepRetryLimit { get; set; } = 2;
+
+        /// <summary>道に迷った時などに、そらをとぶで町へ戻ってその回をやり直す回数（1 回の実行で合わせて）。</summary>
+        public int RestartLimit { get; set; } = 3;
+
+        /// <summary>走っている間、孵化と関係のない会話がこの回数続けて読めたら、進まなくなったとみなす。</summary>
+        public int StuckDialogChecks { get; set; } = 2;
+
+        /// <summary>走っている間、この時間（分）たっても「おや？」も孵化も無ければ、進まなくなったとみなす。0 で見ない。</summary>
+        public double NoHatchProgressMinutes { get; set; } = 6;
+
+        /// <summary>走っている間に進まなくなった時、会話を閉じてそらをとぶで町へ戻る回数（1 回の孵化で）。超えたらその回をやり直す。</summary>
+        public int MaxStuckRecoveries { get; set; } = 3;
+
+        /// <summary>この回数続けて同じ場所で走ったら、そらをとぶで町へ戻って走る場所へ歩き直す（0 で戻らない。走り回る場所へ歩くルートが要る）。</summary>
+        public int ReturnToHatchSpotEveryBatches { get; set; } = 1;
+
         /// <summary>指定したボックスに親・孵化用のポケモンがいなければ、ほかのボックスも順に探す。</summary>
         public bool SearchAllBoxes { get; set; }
 
@@ -146,6 +166,15 @@ namespace AutoGameApprication.EggHatching
 
         /// <summary>バスケットを調べるために A を押す最大の回数（受け取りの会話も A で送る。空のときや会話が終わったら途中でやめる）。</summary>
         public int BasketAPresses { get; set; } = 60;
+
+        /// <summary>A をこの回数押してもバスケットの会話が出なければ「開かなかった」とみなし、向きを変えたりピクニックを開き直したりする。</summary>
+        public int BasketOpenChecks { get; set; } = 4;
+
+        /// <summary>バスケットが開かなかった時に、向きを変えるためスティックを倒す時間（ミリ秒）。</summary>
+        public int BasketNudgeMilliseconds { get; set; } = 150;
+
+        /// <summary>バスケットが続けてこの回数空だったら知らせる（止めはしない）。0 なら知らせない。</summary>
+        public int EmptyBasketWarnCycles { get; set; } = 2;
 
         // ---- 5. 手持ちを整理する（親をボックスへ戻す） ----
 
@@ -261,6 +290,9 @@ namespace AutoGameApprication.EggHatching
             AfterMealRoute ??= string.Empty;
             // 1 個ごとに会話が 3 つ出るので、前の既定（12 回）では 10 個受け取る途中で終わる。
             BasketAPresses = BasketAPresses == 12 ? 60 : Math.Max(1, BasketAPresses);
+            BasketOpenChecks = BasketOpenChecks <= 0 ? 4 : BasketOpenChecks;
+            BasketNudgeMilliseconds = BasketNudgeMilliseconds <= 0 ? 150 : BasketNudgeMilliseconds;
+            EmptyBasketWarnCycles = Math.Max(0, EmptyBasketWarnCycles);
             ButtonWaitMilliseconds = Math.Max(50, ButtonWaitMilliseconds);
             CursorWaitMilliseconds = Math.Max(50, CursorWaitMilliseconds);
             CircleStepMilliseconds = Math.Max(30, CircleStepMilliseconds);

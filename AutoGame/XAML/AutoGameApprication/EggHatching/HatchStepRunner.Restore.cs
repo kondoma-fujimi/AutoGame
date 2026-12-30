@@ -256,7 +256,7 @@ namespace AutoGameApprication.EggHatching
             var missing = Enumerable.Range(0, members.Count).Where(member => LocationOf(member) is null).ToList();
             if (missing.Count > 0)
             {
-                throw new HatchStepException($"孵化前の手持ちのうち「{string.Join("・", missing.Select(member => members[member].Display))}」の場所が分からないので、手持ちは戻さずに止めます。");
+                throw new HatchStopException($"孵化前の手持ちのうち「{string.Join("・", missing.Select(member => members[member].Display))}」の場所が分からないので、手持ちは戻さずに止めます。");
             }
 
             _log("孵化を始める前の手持ちに戻します。");
@@ -286,7 +286,7 @@ namespace AutoGameApprication.EggHatching
                 (string nickname, string species) = ReadSelectedName(position, cancellationToken);
                 if (!MatchesMember(nickname, species, member))
                 {
-                    throw new HatchStepException(
+                    throw new HatchStopException(
                         $"{where}には孵化前の手持ち{member.Slot + 1}「{member.Display}」がいるはずですが、「{PokemonNameMatcher.Display(string.IsNullOrWhiteSpace(nickname) ? species : nickname)}」でした。取り違えないよう、ここで止めます。");
                 }
 
@@ -294,7 +294,7 @@ namespace AutoGameApprication.EggHatching
                 MovePokemon(position, BoxPosition.PartySlot(target), cancellationToken);
                 if (!Tracking)
                 {
-                    throw new HatchStepException($"手持ちを戻している途中で場所を追いかけられなくなったので止めます（{_trackingLost}）。");
+                    throw new HatchStopException($"手持ちを戻している途中で場所を追いかけられなくなったので止めます（{_trackingLost}）。");
                 }
             }
 
