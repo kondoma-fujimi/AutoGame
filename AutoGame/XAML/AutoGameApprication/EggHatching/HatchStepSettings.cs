@@ -268,6 +268,21 @@ namespace AutoGameApprication.EggHatching
         public bool MoveHatchedToBox { get; set; }
 
         /// <summary>
+        /// 色違いでなかった、この実行で孵ったポケモンを手持ちから逃がす（ボックスがいっぱいにならないように）。元に戻せないので初めはオフ。
+        /// 逃がすのは、この実行でタマゴを入れた欄で孵ったと確かめられたポケモンだけ。色違い候補・迷うもの・孵化用・元の手持ちは逃がさない。
+        /// </summary>
+        public bool ReleaseHatched { get; set; }
+
+        /// <summary>逃がすのは、色違いマークの値がしきい値のこの割合より小さいときだけ（迷うものは残す）。</summary>
+        public double ReleaseMaxShinyRatio { get; set; } = 0.5;
+
+        /// <summary>ポケモンを選んで A で出るメニューで、「にがす」まで下を押す回数。</summary>
+        public int ReleaseMenuDownPresses { get; set; } = 4;
+
+        /// <summary>「ほんとうに にがしますか？」で「はい」まで上を押す回数（カーソルが「いいえ」にある時は 1）。</summary>
+        public int ReleaseConfirmUpPresses { get; set; } = 1;
+
+        /// <summary>
         /// ボックスのタマゴが無くなったら、町へ移動するところから（レストラン → ピクニック → 孵化）やり直す。
         /// オフならそこで終わる（デバッグ用）。色違いが出たら、どちらでも止まる。
         /// </summary>
@@ -285,6 +300,9 @@ namespace AutoGameApprication.EggHatching
             EggPowerMinutes = Math.Max(0, EggPowerMinutes);
             HatcherBox = Math.Max(0, HatcherBox);
             HatcherName ??= string.Empty;
+            ReleaseMaxShinyRatio = ReleaseMaxShinyRatio is > 0 and <= 1 ? ReleaseMaxShinyRatio : 0.5;
+            ReleaseMenuDownPresses = Math.Clamp(ReleaseMenuDownPresses, 0, 10);
+            ReleaseConfirmUpPresses = Math.Clamp(ReleaseConfirmUpPresses, 0, 3);
             HatcherAbility ??= string.Empty;
             DishName ??= string.Empty;
             AfterMealRoute ??= string.Empty;

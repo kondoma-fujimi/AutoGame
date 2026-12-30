@@ -234,6 +234,12 @@ namespace AutoGameApprication
                     AddBool("色違いでなければ孵化ポケモンのボックスへ移す", () => s.MoveHatchedToBox, v => s.MoveHatchedToBox = v,
                         "オフなら手持ちに残し、タマゴの補充でボックスのタマゴと入れかえます");
                     AddBoxChoice("孵化ポケモンのボックス", () => Egg.Hatch.BoxIndex, v => SetHatchBox(v), "（未選択）");
+                    AddBool("色違いでなかった孵化ポケモンを逃がす（元に戻せません）", () => s.ReleaseHatched, v => s.ReleaseHatched = v,
+                        "この実行でタマゴを入れた手持ちの欄で孵ったポケモンだけを逃がします。色違い候補・判定に迷うもの・孵化用・元の手持ちは逃がしません");
+                    AddDouble("逃がすのは色違いマークの値がしきい値のこの割合より小さい時だけ", () => s.ReleaseMaxShinyRatio, v => s.ReleaseMaxShinyRatio = v, 0.01, 1);
+                    AddInt("メニューで「にがす」まで下を押す回数", () => s.ReleaseMenuDownPresses, v => s.ReleaseMenuDownPresses = v, 0, 10,
+                        "ポケモンを選んで A で出るメニュー。違う項目を選んだ時は「にがしますか」が出ないので、何もせずに止めます");
+                    AddInt("「にがしますか」で「はい」まで上を押す回数", () => s.ReleaseConfirmUpPresses, v => s.ReleaseConfirmUpPresses = v, 0, 3);
                     AddBool("タマゴが無くなったら最初からやり直す（色違いが出るまで）", () => s.RepeatUntilShiny, v => s.RepeatUntilShiny = v,
                         "オフならボックスのタマゴが無くなったところで終わります");
                     break;
