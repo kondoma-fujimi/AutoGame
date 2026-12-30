@@ -75,6 +75,12 @@ namespace AutoGameApprication.EggHatching
         /// </summary>
         public bool MoveToEmptyBoxAfterGather { get; set; } = true;
 
+        /// <summary>
+        /// 親を手持ちに入れる前に、手持ち1 以外を親・孵化用のポケモンのボックス以外へ預ける。
+        /// 親のボックスが満杯でも、親や孵化用のポケモンを戻す場所が残る。
+        /// </summary>
+        public bool DepositBeforeGather { get; set; } = true;
+
         /// <summary>指定したボックスに親・孵化用のポケモンがいなければ、ほかのボックスも順に探す。</summary>
         public bool SearchAllBoxes { get; set; }
 
