@@ -191,7 +191,7 @@
                 <ColumnDefinition Width="150" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="52" />
-                <ColumnDefinition Width="92" />
+                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <TextBlock Text="タマゴの最初のボックス" VerticalAlignment="Center"
                        ToolTip="自動孵化で受け取ったタマゴを最初に入れるボックス。いっぱいになったら次の空きのあるボックスへ進みます。孵った後のポケモンの入れ先とは別です" />
@@ -199,6 +199,12 @@
                       ToolTip="受け取ったタマゴを入れるボックス。「自動」なら空のボックスを探します。空きが足りなければ次の空きのあるボックスへ進み、親・孵化用のボックスには入れません" />
             <Button Grid.Column="2" Content="編集" Margin="4,3" Padding="2,0"
                     ToolTip="ボックス名のリストを編集する" Click="EditBoxNamesButton_Click" />
+            <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Text="性別" Margin="6,0,4,0" VerticalAlignment="Center"
+                           ToolTip="欲しい色違いの性別。指定した時は、違う性別の色違いは逃がさずに残して知らせ、孵化を続けます。性別が読めない色違いは止めて知らせます" />
+                <ComboBox x:Name="ShinyGenderComboBox" Width="54" Margin="0,3" VerticalContentAlignment="Center"
+                          ToolTip="欲しい色違いの性別。「指定なし」なら、どの色違いでも止まります" />
+            </StackPanel>
         </Grid>
 
         <StackPanel Grid.Row="6" Orientation="Horizontal" VerticalAlignment="Center">

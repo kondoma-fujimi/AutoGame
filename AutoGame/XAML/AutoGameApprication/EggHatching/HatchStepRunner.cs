@@ -2202,6 +2202,16 @@ namespace AutoGameApprication.EggHatching
         // 8. 色違いの確認
         // ------------------------------------------------------------------
 
+        /// <summary>欲しい性別でなかったので残した色違いの数（この実行の間）。</summary>
+        public int ShinyKept { get; private set; }
+
+        private static string GenderName(PokemonGender gender) => gender switch
+        {
+            PokemonGender.Male => "オス",
+            PokemonGender.Female => "メス",
+            _ => "不明",
+        };
+
         private void CheckShiny(CancellationToken cancellationToken)
         {
             OpenBox(cancellationToken);
@@ -2239,7 +2249,28 @@ namespace AutoGameApprication.EggHatching
                 _log($"手持ち{slot + 1}: {PokemonNameMatcher.Display(nickname)}　色違いマーク {score:F3}（しきい値 {S.ShinyMarkThreshold:F3}）{(shiny ? " → 色違い候補！" : "")}");
                 if (shiny)
                 {
-                    throw new ShinyFoundException($"手持ち{slot + 1}に色違い候補（{PokemonNameMatcher.Display(nickname)}）が見つかりました。安全のため止めます。");
+                    PokemonGender wanted = Egg.ShinyGender;
+                    if (wanted == PokemonGender.Unknown)
+                    {
+                        throw new ShinyFoundException($"手持ち{slot + 1}に色違い候補（{PokemonNameMatcher.Display(nickname)}）が見つかりました。安全のため止めます。");
+                    }
+
+                    PokemonGender gender = BoxScreenVision.ReadGender(frame);
+                    if (gender == PokemonGender.Unknown)
+                    {
+                        throw new ShinyFoundException($"手持ち{slot + 1}に色違い候補（{PokemonNameMatcher.Display(nickname)}）が見つかりましたが、性別が読めません。安全のため止めます。");
+                    }
+
+                    if (gender == wanted)
+                    {
+                        throw new ShinyFoundException($"手持ち{slot + 1}に欲しい性別（{GenderName(gender)}）の色違い候補（{PokemonNameMatcher.Display(nickname)}）が見つかりました。止めます。");
+                    }
+
+                    // 違う性別の色違いは逃がさずに残す（色違いマークの値が高いので、逃がす工程でも選ばれない）。知らせて孵化を続ける。
+                    string kept = $"手持ち{slot + 1}に{GenderName(gender)}の色違い候補（{PokemonNameMatcher.Display(nickname)}）が出ました。欲しいのは{GenderName(wanted)}なので、逃がさずに残して孵化を続けます。";
+                    _log(kept);
+                    ShinyKept++;
+                    Warn(kept, "shiny");
                 }
 
                 hatched.Add(slot);

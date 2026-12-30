@@ -42,6 +42,12 @@ namespace AutoGameApprication.EggHatching
         /// </summary>
         public int EggLandingBoxIndex { get; set; } = -1;
 
+        /// <summary>
+        /// 欲しい色違いの性別。Unknown（指定なし）なら、どの色違いでも止まる。
+        /// 指定した時は、違う性別の色違いは残して知らせ、孵化を続ける。性別が読めない色違いは止めて知らせる。
+        /// </summary>
+        public Automation.Vision.PokemonGender ShinyGender { get; set; } = Automation.Vision.PokemonGender.Unknown;
+
         /// <summary>ボックス名の一覧。ゲーム内でボックス名を変えている場合に合わせて編集できる。</summary>
         public List<string> BoxNames { get; set; } = CreateDefaultBoxNames();
 
