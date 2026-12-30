@@ -117,6 +117,13 @@ public sealed class GameTitleDetector : IDisposable
             return best;
         }
 
+        // 「プレイ中」の表示が無ければ、一番左の枠は起動中のソフトではない（ソフトが起動していない時や、
+        // カーソルを右へ動かして列が流れた時）。ほかのソフトを起動中と取り違えないよう、決めない。
+        if (!HasPlayingBadge(gray))
+        {
+            return null;
+        }
+
         // 一番左の枠のアイコンと一番よく一致したものを、起動中のソフトとみなす。
         foreach (LoadedHomeIcon icon in _homeIcons)
         {
@@ -187,6 +194,34 @@ public sealed class GameTitleDetector : IDisposable
                 titleScreen.Image.Height + margin * 2)
             .Intersect(new Rect(0, 0, gray.Width, gray.Height));
         return Match(gray, search, titleScreen.Image);
+    }
+
+    // 一番左の枠の下に重なる「プレイ中」の黒い札（1280x720 基準）。
+    private static readonly Rect PlayingBadgeArea = new(190, 395, 150, 40);
+
+    /// <summary>一番左の枠に「プレイ中」の黒い札（暗い地に白い文字）が重なっているか。</summary>
+    private static bool HasPlayingBadge(Mat gray)
+    {
+        var area = new Rect(
+                (int)(PlayingBadgeArea.X * WorkScale),
+                (int)(PlayingBadgeArea.Y * WorkScale),
+                (int)(PlayingBadgeArea.Width * WorkScale),
+                (int)(PlayingBadgeArea.Height * WorkScale))
+            .Intersect(new Rect(0, 0, gray.Width, gray.Height));
+        if (area.Width <= 0 || area.Height <= 0)
+        {
+            return false;
+        }
+
+        using var region = new Mat(gray, area);
+        using var dark = new Mat();
+        using var bright = new Mat();
+        Cv2.Threshold(region, dark, 70, 255, ThresholdTypes.BinaryInv);
+        Cv2.Threshold(region, bright, 160, 255, ThresholdTypes.Binary);
+        double total = area.Width * area.Height;
+        double darkRatio = Cv2.CountNonZero(dark) / total;
+        double brightRatio = Cv2.CountNonZero(bright) / total;
+        return darkRatio >= 0.6 && brightRatio >= 0.01;
     }
 
     /// <summary>一番よく一致した大きさでのスコアと、その左端の X 座標を返す。</summary>
