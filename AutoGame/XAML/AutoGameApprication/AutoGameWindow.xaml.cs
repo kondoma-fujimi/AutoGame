@@ -91,6 +91,8 @@ namespace AutoGameApprication
             SelectBox(HatchBoxComboBox, egg.Hatch);
             SelectBox(HatcherBoxComboBox, egg.Hatcher);
             EggLandingBoxComboBox.SelectedIndex = egg.EggLandingBoxIndex >= 0 && egg.EggLandingBoxIndex < egg.BoxNames.Count ? egg.EggLandingBoxIndex + 1 : 0;
+            ShinyGenderComboBox.ItemsSource ??= ShinyGenderItems.Select(item => item.Label).ToList();
+            ShinyGenderComboBox.SelectedIndex = Math.Max(0, Array.FindIndex(ShinyGenderItems, item => item.Value == egg.ShinyGender));
             SelectLanguage(Parent1LanguageComboBox, egg.Parent1);
             SelectLanguage(Parent2LanguageComboBox, egg.Parent2);
 
@@ -107,6 +109,9 @@ namespace AutoGameApprication
             ReadSelection(HatchComboBox, HatchBoxComboBox, egg.Hatch);
             ReadSelection(HatcherComboBox, HatcherBoxComboBox, egg.Hatcher);
             egg.EggLandingBoxIndex = EggLandingBoxComboBox.SelectedIndex > 0 ? EggLandingBoxComboBox.SelectedIndex - 1 : -1;
+            egg.ShinyGender = ShinyGenderComboBox.SelectedIndex is int gender && gender >= 0 && gender < ShinyGenderItems.Length
+                ? ShinyGenderItems[gender].Value
+                : Automation.Vision.PokemonGender.Unknown;
             ReadLanguage(Parent1LanguageComboBox, egg.Parent1);
             ReadLanguage(Parent2LanguageComboBox, egg.Parent2);
             egg.RecordVideo = RecordVideoCheckBox.IsChecked == true;
@@ -133,6 +138,13 @@ namespace AutoGameApprication
                 comboBox.Text = selection.PokemonName ?? string.Empty;
             }
         }
+
+        private static readonly (string Label, Automation.Vision.PokemonGender Value)[] ShinyGenderItems =
+        {
+            ("指定なし", Automation.Vision.PokemonGender.Unknown),
+            ("オス", Automation.Vision.PokemonGender.Male),
+            ("メス", Automation.Vision.PokemonGender.Female)
+        };
 
         private static readonly (string Label, Automation.Vision.NameLanguage Value)[] LanguageItems =
         {

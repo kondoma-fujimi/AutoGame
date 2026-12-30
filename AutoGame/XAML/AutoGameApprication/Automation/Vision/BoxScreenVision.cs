@@ -43,6 +43,14 @@ public readonly record struct BoxPosition(BoxArea Area, int Row, int Column)
 }
 
 /// <summary>ボックス画面の位置と、カーソル・選択中のポケモンの判定。</summary>
+/// <summary>ボックスの右上に出る性別。</summary>
+public enum PokemonGender
+{
+    Unknown,
+    Male,
+    Female,
+}
+
 public static class BoxScreenVision
 {
     public const int PartyCount = 6;
@@ -224,6 +232,43 @@ public static class BoxScreenVision
     public const double OccupiedThreshold = 0.028;
 
     public static bool IsOccupied(Mat baseBgr, BoxPosition position) => OccupancyScore(baseBgr, position) >= OccupiedThreshold;
+
+    /// <summary>右上の名前の欄の右端にある性別のマーク（♂ は青、♀ は赤の丸）を探す範囲（1280x720 基準）。</summary>
+    public static readonly Rect GenderMarkArea = new(1215, 6, 62, 44);
+
+    /// <summary>右上の性別のマークの色から性別を読む。マークが無い・読めない時は Unknown。</summary>
+    public static PokemonGender ReadGender(Mat baseBgr)
+    {
+        Rect area = GenderMarkArea.Intersect(new Rect(0, 0, baseBgr.Width, baseBgr.Height));
+        if (area.Width <= 0 || area.Height <= 0)
+        {
+            return PokemonGender.Unknown;
+        }
+
+        using var region = new Mat(baseBgr, area);
+        using var hsv = new Mat();
+        using var red1 = new Mat();
+        using var red2 = new Mat();
+        using var blue = new Mat();
+        Cv2.CvtColor(region, hsv, ColorConversionCodes.BGR2HSV);
+        Cv2.InRange(hsv, new Scalar(0, 120, 120), new Scalar(10, 255, 255), red1);
+        Cv2.InRange(hsv, new Scalar(165, 120, 120), new Scalar(180, 255, 255), red2);
+        Cv2.InRange(hsv, new Scalar(95, 120, 120), new Scalar(130, 255, 255), blue);
+        int redCount = Cv2.CountNonZero(red1) + Cv2.CountNonZero(red2);
+        int blueCount = Cv2.CountNonZero(blue);
+        const int minPixels = 60;
+        if (redCount >= minPixels && redCount > blueCount * 3)
+        {
+            return PokemonGender.Female;
+        }
+
+        if (blueCount >= minPixels && blueCount > redCount * 3)
+        {
+            return PokemonGender.Male;
+        }
+
+        return PokemonGender.Unknown;
+    }
 
     /// <summary>色違いのマーク（白いキラキラ）がありそうか。範囲の中の白い画素の割合。</summary>
     public static double ShinyMarkScore(Mat baseBgr, Rect area)
