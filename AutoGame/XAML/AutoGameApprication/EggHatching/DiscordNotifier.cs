@@ -128,6 +128,7 @@ namespace AutoGameApprication.EggHatching
             "completed" => settings.OnCompleted,
             "stopped" when status.Kind == "shiny" => settings.OnShiny,
             "stopped" => settings.OnStop,
+            "warning" => settings.OnStop,
             "retrying" => settings.OnRetry,
             "progress" => settings.Hourly,
             _ => false
@@ -140,6 +141,7 @@ namespace AutoGameApprication.EggHatching
                 "completed" => "✅ 自動孵化が終わりました",
                 "stopped" when status.Kind == "shiny" => "✨ 色違い候補が出ました！",
                 "stopped" => "⚠️ 自動孵化が止まりました（確認が要ります）",
+                "warning" => "👀 確かめてほしいことがあります（孵化は続けています）",
                 "retrying" => "🔁 自動でやり直しています",
                 "progress" => "⏱️ 自動孵化の経過",
                 _ => "自動孵化"
