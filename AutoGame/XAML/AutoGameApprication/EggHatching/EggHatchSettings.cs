@@ -36,6 +36,12 @@ namespace AutoGameApprication.EggHatching
         /// <summary>孵化させたいポケモンと、孵化したポケモンを入れるボックス。</summary>
         public PokemonBoxSelection Hatch { get; set; } = new();
 
+        /// <summary>
+        /// バスケットで受け取ったタマゴを入れるボックス（0 から）。-1 なら空のボックスを自動で探す。
+        /// 空きが足りなければ次の空きのあるボックスへ進み、親・孵化用のポケモンのボックスには入れない。
+        /// </summary>
+        public int EggLandingBoxIndex { get; set; } = -1;
+
         /// <summary>ボックス名の一覧。ゲーム内でボックス名を変えている場合に合わせて編集できる。</summary>
         public List<string> BoxNames { get; set; } = CreateDefaultBoxNames();
 
