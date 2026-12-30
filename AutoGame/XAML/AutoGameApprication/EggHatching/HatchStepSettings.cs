@@ -81,6 +81,12 @@ namespace AutoGameApprication.EggHatching
         /// </summary>
         public bool DepositBeforeGather { get; set; } = true;
 
+        /// <summary>
+        /// 孵化を始める前（最初の回で親を手持ちに加える前）の手持ちを覚えておき、ボックスのタマゴが無くなって終わる時に同じ並びへ戻す。
+        /// 色違い候補やエラーで止まった時と、End で止めた時は戻さない。
+        /// </summary>
+        public bool RestorePartyAtEnd { get; set; } = true;
+
         /// <summary>指定したボックスに親・孵化用のポケモンがいなければ、ほかのボックスも順に探す。</summary>
         public bool SearchAllBoxes { get; set; }
 

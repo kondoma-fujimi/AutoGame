@@ -33,7 +33,7 @@ namespace AutoGameApprication.EggHatching
     /// ・ボックスのカーソル位置・ポケモンのいる欄・色違いマーク: BoxScreenVision（色で判定）
     /// ・ボックス名・右上のポケモン名・会話の文字: Windows の文字認識（WindowsOcrLabelReader）
     /// </summary>
-    public sealed class HatchStepRunner
+    public sealed partial class HatchStepRunner
     {
         /// <summary>タマゴを選んだときに右上に出る名前。</summary>
         public const string EggName = "タマゴ";
@@ -163,6 +163,12 @@ namespace AutoGameApprication.EggHatching
                     if (!S.RepeatUntilShiny)
                     {
                         _log($"ボックスのタマゴが無くなったので終わります（この実行で {HatchedTotal} 匹孵しました）。色違いが出るまで続けるときは「タマゴが無くなったら最初からやり直す」をオンにしてください。");
+                        if (S.RestorePartyAtEnd && _originalParty is not null)
+                        {
+                            RestoreOriginalParty(cancellationToken);
+                            CloseToField(cancellationToken);
+                        }
+
                         return GameState.Completed;
                     }
 
@@ -335,6 +341,12 @@ namespace AutoGameApprication.EggHatching
             }
 
             OpenBox(cancellationToken);
+            if (S.RestorePartyAtEnd && _originalParty is null)
+            {
+                // 最初の回だけ、孵化を始める前の手持ちを覚えておく（終わったら同じ並びに戻す）。
+                RecordOriginalParty(cancellationToken);
+            }
+
             var icons = new List<IconFeature>();
             try
             {
@@ -1299,7 +1311,7 @@ namespace AutoGameApprication.EggHatching
                     }
 
                     (string nickname, string species) = ReadNames(frame);
-                    if (string.IsNullOrWhiteSpace(nickname) && string.IsNullOrWhiteSpace(species))
+                    if (!HasName(nickname, species))
                     {
                         // 空のマスがポケモンありと判定されることがある。右上に名前が出なければ空とみなす。
                         _log($"手持ち{slot + 1}は名前が出ないので、空とみなします。");
@@ -1494,7 +1506,7 @@ namespace AutoGameApprication.EggHatching
                 }
 
                 (string nickname, string species) = ReadNames(frame);
-                if (string.IsNullOrWhiteSpace(nickname) && string.IsNullOrWhiteSpace(species))
+                if (!HasName(nickname, species))
                 {
                     // 空のマスがポケモンありと判定されることがある。名前が出なければ空とみなす。
                     targets.Add(slot);
@@ -2017,7 +2029,7 @@ namespace AutoGameApprication.EggHatching
                 }
 
                 (string nickname, string species) = ReadNames(frame);
-                if (string.IsNullOrWhiteSpace(nickname) && string.IsNullOrWhiteSpace(species))
+                if (!HasName(nickname, species))
                 {
                     _log($"手持ち{slot + 1}は名前が出ないので、空とみなします。");
                     continue;
@@ -2267,6 +2279,7 @@ namespace AutoGameApprication.EggHatching
                 current = Disambiguate(current, expected);
                 if (current == target)
                 {
+                    _viewBox = target;
                     return;
                 }
 
@@ -2426,6 +2439,7 @@ namespace AutoGameApprication.EggHatching
                     score = BoxScreenVision.OccupancyScore(frame, cell);
                 }
 
+                // 置く前の確かめでは、迷ったらポケモンがいるとみなす（1 文字や数字だけのニックネームもあるので、文字が少しでも読めたら空きにしない）。
                 if (string.IsNullOrWhiteSpace(nickname) && string.IsNullOrWhiteSpace(species))
                 {
                     return cell;
@@ -2479,17 +2493,26 @@ namespace AutoGameApprication.EggHatching
             var party = new List<string>();
             for (int slot = 0; slot < BoxScreenVision.PartyCount; slot++)
             {
-                BoxPosition position = BoxPosition.PartySlot(slot);
-                MoveCursor(position, cancellationToken);
-                Sleep(S.CursorWaitMilliseconds, cancellationToken);
-                using Mat frame = CaptureBase(cancellationToken);
-                (string nickname, string species) = ReadNames(frame);
-                if (string.IsNullOrWhiteSpace(nickname) && string.IsNullOrWhiteSpace(species))
+                (string nickname, string species) = ReadPartyName(slot, cancellationToken);
+                if (!HasName(nickname, species))
                 {
                     continue;
                 }
 
                 string shown = PokemonNameMatcher.Display(string.IsNullOrWhiteSpace(species) ? nickname : species);
+                if (!allowed.Any(name => IsName(nickname, species, name)))
+                {
+                    // 読み違いのことがあるので、もう一度読んでから決める。
+                    Sleep(400, cancellationToken);
+                    (nickname, species) = ReadPartyName(slot, cancellationToken);
+                    shown = PokemonNameMatcher.Display(string.IsNullOrWhiteSpace(species) ? nickname : species);
+                }
+
+                if (!HasName(nickname, species))
+                {
+                    continue;
+                }
+
                 if (!allowed.Any(name => IsName(nickname, species, name)))
                 {
                     throw new HatchStepException($"手持ち{slot + 1}に親と孵化用のポケモン以外の「{shown}」がいます。別の種類のタマゴができるので、ピクニックの前に止めます。");
@@ -2517,9 +2540,11 @@ namespace AutoGameApprication.EggHatching
         private void MovePokemon(BoxPosition from, BoxPosition to, CancellationToken cancellationToken)
         {
             MoveCursor(from, cancellationToken);
-            Press(S.GrabButton, S.ButtonWaitMilliseconds, $"{from} のポケモンをつかむ", cancellationToken);
+            MoveSnapshot? snapshot = TakeMoveSnapshot(to, cancellationToken);
+            bool grabbed = Press(S.GrabButton, S.ButtonWaitMilliseconds, $"{from} のポケモンをつかむ", cancellationToken);
             MoveCursor(to, cancellationToken);
-            Press(S.DropButton, S.ButtonWaitMilliseconds + 300, $"{to} に置く", cancellationToken);
+            bool dropped = Press(S.DropButton, S.ButtonWaitMilliseconds + 300, $"{to} に置く", cancellationToken);
+            TrackMove(from, to, snapshot, grabbed && dropped);
         }
 
         /// <summary>カーソルを position へ動かして、右上の名前（ニックネーム・2 行目）を読む。</summary>
@@ -2826,7 +2851,14 @@ namespace AutoGameApprication.EggHatching
             }
 
             List<string> texts = _ocr.Read(baseBgr, BoxScreenVision.BoxNameArea).Select(label => label.Text).ToList();
-            return MatchBoxName(texts, Egg.BoxNames);
+            (string Text, int Index) result = MatchBoxName(texts, Egg.BoxNames);
+            if (_viewBox < 0 && result.Index >= 0)
+            {
+                // 今どのボックスを開いているか分からなかったときだけ、読めた名前で決める（ボタンを押した回数で数えるほうが確か）。
+                _viewBox = result.Index;
+            }
+
+            return result;
         }
 
         public static (string Text, int Index) MatchBoxName(IReadOnlyList<string> texts, IReadOnlyList<string> boxNames)
@@ -2863,17 +2895,19 @@ namespace AutoGameApprication.EggHatching
             }
         }
 
-        private void Press(SwitchButton button, int waitAfterMilliseconds, string description, CancellationToken cancellationToken, bool confirm = true)
+        /// <returns>ボタンを送ったか（確認で送らなかったときは false）。</returns>
+        private bool Press(SwitchButton button, int waitAfterMilliseconds, string description, CancellationToken cancellationToken, bool confirm = true)
         {
             cancellationToken.ThrowIfCancellationRequested();
             string text = $"{button.ToDisplayName()}: {description}";
             if (confirm && _confirm is not null && !_confirm(text, cancellationToken))
             {
                 _log($"[送らない] {text}");
-                return;
+                return false;
             }
 
             _controller.SendAutomaticReport(button.ToMask(), button.ToHat());
+            OnButtonSent(button);
             try
             {
                 Sleep(PressMilliseconds, cancellationToken);
@@ -2884,6 +2918,7 @@ namespace AutoGameApprication.EggHatching
             }
 
             Sleep(waitAfterMilliseconds, cancellationToken);
+            return true;
         }
 
         private VisionResult Analyze(CancellationToken cancellationToken)

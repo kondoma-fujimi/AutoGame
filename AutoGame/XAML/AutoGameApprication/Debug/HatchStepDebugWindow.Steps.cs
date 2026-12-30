@@ -117,6 +117,8 @@ namespace AutoGameApprication
                     AddBool("国際孵化になる組み合わせ（言語の違う親）を選ぶ", () => s.PreferInternational, v => s.PreferInternational = v);
                     AddBool("親を入れる前に、手持ち1以外を親のボックス以外へ預ける", () => s.DepositBeforeGather, v => s.DepositBeforeGather = v,
                         "親・孵化用のポケモンのボックスが満杯でも、手持ちのポケモンが親のマスをふさがず、親を戻す場所が残ります");
+                    AddBool("終わったら、孵化を始める前の手持ちに戻す", () => s.RestorePartyAtEnd, v => s.RestorePartyAtEnd = v,
+                        "最初の回で親を手持ちに加える前の手持ちを覚え、預けたマスを追いかけて、タマゴが無くなって終わる時に同じ並びへ戻します。色違い・エラー・End で止めた時は戻しません");
                     AddBool("手持ちに加えた後、空のボックスを開いてから閉じる", () => s.MoveToEmptyBoxAfterGather, v => s.MoveToEmptyBoxAfterGather = v,
                         "受け取ったタマゴは最後に開いていたボックスの空きに入るので、タマゴと孵ったポケモンが空のボックスにまとまります。空のボックスが無ければ今のボックスのままです");
                     AddBoxCommon();
