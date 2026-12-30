@@ -8,8 +8,8 @@ using OpenCvSharp;
 namespace AutoGameApprication.Recording
 {
     /// <summary>
-    /// ゲーム画面を動画ファイル（mp4）に録画する。音は入らない。
-    /// キャプチャボードは開かず、ゲーム画面が読み込んだ最新の画像を一定間隔で受け取る。
+    /// 渡された画像（AppScreenComposer がまとめたアプリの画面など）を動画ファイル（mp4）に録画する。音は入らない。
+    /// 一定間隔で最新の画像を受け取る。
     /// 録画に失敗しても例外は外へ出さず、ログに書いて録画だけをやめる（孵化などは止めない）。
     /// </summary>
     public sealed class VideoRecorder : IVideoClip
@@ -48,6 +48,9 @@ namespace AutoGameApprication.Recording
         }
 
         public string FilePath { get; }
+
+        /// <summary>録画中の動画が 1 本でもあるか。</summary>
+        public static bool IsAnyActive => !Active.IsEmpty;
 
         /// <summary>録画を始める。ファイルへの書き込みは別スレッドで行うので、すぐに戻る。</summary>
         public static VideoRecorder Start(

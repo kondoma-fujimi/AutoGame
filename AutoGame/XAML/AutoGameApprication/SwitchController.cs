@@ -3,6 +3,7 @@ using System.IO.Ports;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Threading;
+using AutoGameApprication.Controller;
 
 namespace AutoGameApprication
 {
@@ -11,6 +12,7 @@ namespace AutoGameApprication
         private const int HatNone = 0x08;
         private readonly SerialPort _serialPort;
         private readonly string _portName;
+        private readonly ManualPadState? _pad;
         private readonly object _sendLock = new();
         private byte[]? _lastLoggedReport;
         private bool _automaticMode;
@@ -19,9 +21,11 @@ namespace AutoGameApprication
             Interval = TimeSpan.FromMilliseconds(20)
         };
 
-        public SwitchController(string portName)
+        /// <param name="pad">画面のコントローラーのボタン。Manual 操作でキーボードの入力と合わせて送る。</param>
+        public SwitchController(string portName, ManualPadState? pad = null)
         {
             _portName = portName;
+            _pad = pad;
             _serialPort = new SerialPort(portName, 115200)
             {
                 DataBits = 8,
@@ -147,7 +151,7 @@ namespace AutoGameApprication
             }
         }
 
-        private static byte[] BuildManualReport()
+        private byte[] BuildManualReport()
         {
             ushort buttons = 0;
             AddButton(ref buttons, "H", 1 << 2);
@@ -174,6 +178,22 @@ namespace AutoGameApprication
             // 右スティック（JIS配列）: ';'=左, ']'=右, '@'=上, ':'=下
             byte rightX = IsKeyPressed(0xBB) ? (byte)0x00 : IsKeyPressed(0xDD) ? (byte)0xFF : (byte)0x80;
             byte rightY = IsKeyPressed(0xC0) ? (byte)0x00 : IsKeyPressed(0xBA) ? (byte)0xFF : (byte)0x80;
+
+            if (_pad is not null)
+            {
+                // キーボードを押している向きを優先し、押していなければ画面のボタンの入力を使う。
+                buttons |= _pad.Buttons;
+                hat = hat == HatNone ? _pad.Hat : hat;
+                if (leftX == 0x80 && leftY == 0x80)
+                {
+                    (leftX, leftY) = (_pad.LeftX, _pad.LeftY);
+                }
+
+                if (rightX == 0x80 && rightY == 0x80)
+                {
+                    (rightX, rightY) = (_pad.RightX, _pad.RightY);
+                }
+            }
 
             return BuildReport(buttons, hat, leftX, leftY, rightX, rightY);
         }

@@ -11,12 +11,12 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Include="..\AutoGameApprication\Recording\*.cs" Link="Shared\Recording\%(Filename)%(Extension)" />
+    <Compile Include="..\AutoGameApprication\Recording\*.cs" Exclude="..\AutoGameApprication\Recording\AppScreenComposer.cs" Link="Shared\Recording\%(Filename)%(Extension)" />
     <Compile Include="..\AutoGameApprication\AppLog.cs" Link="Shared\AppLog.cs" />
     <Compile Include="..\AutoGameApprication\Automation\AutomationModels.cs" Link="Shared\Automation\AutomationModels.cs" />
     <Compile Include="..\AutoGameApprication\Automation\VisionModels.cs" Link="Shared\Automation\VisionModels.cs" />
     <Compile Include="..\AutoGameApprication\Automation\CaptureService.cs" Link="Shared\Automation\CaptureService.cs" />
-    <Compile Include="..\AutoGameApprication\Controller\*.cs" Link="Shared\Controller\%(Filename)%(Extension)" />
+    <Compile Include="..\AutoGameApprication\Controller\*.cs" Exclude="..\AutoGameApprication\Controller\ControllerPad.cs" Link="Shared\Controller\%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

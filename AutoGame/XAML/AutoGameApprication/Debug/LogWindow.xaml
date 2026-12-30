@@ -4,24 +4,12 @@
         Title="ログ出力"
         Width="800"
         Height="400"
-        MinWidth="660"
-        MinHeight="350"
         WindowStartupLocation="CenterOwner"
         ResizeMode="CanResize"
         Style="{StaticResource DexWindowStyle}"
         Tag="LOG">
     <Grid Margin="4">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="30" />
-            <RowDefinition Height="*" />
-        </Grid.RowDefinitions>
-        <TextBlock Grid.Row="0"
-                   Text="ログ出力"
-                   HorizontalAlignment="Center"
-                   VerticalAlignment="Center"
-                   FontSize="14" />
         <ListBox x:Name="LogListBox"
-                 Grid.Row="1"
                  Style="{StaticResource DexLogListBoxStyle}"
                  FontFamily="Consolas"
                  FontSize="12"

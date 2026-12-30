@@ -1,3 +1,4 @@
+using AutoGameApprication.Layout;
 using AutoGameApprication.Projects;
 using Microsoft.Win32;
 using System.IO;
@@ -10,8 +11,10 @@ using Window = System.Windows.Window;
 
 namespace AutoGameApprication
 {
-    public partial class ControlWindow : Window
+    public partial class ControlWindow : Window, ISlotWindow
     {
+        public LayoutSlot Slot => LayoutSlot.Control;
+
         private readonly MainWindow _mainWindow;
         private Navigation.NavigationWindow? _navigationWindow;
         private SwitchController? _switchController;
@@ -23,6 +26,7 @@ namespace AutoGameApprication
         {
             _mainWindow = mainWindow;
             InitializeComponent();
+            ControllerPad.Attach(() => _switchController);
             RefreshGameTitleLabel();
             RefreshOutputDirectoryLabel();
             RefreshComPorts(_mainWindow.Settings.ComPortName);
@@ -37,6 +41,8 @@ namespace AutoGameApprication
             };
             AppLog.Write($"設定を読み込みました: {_mainWindow.Settings.GameTitle}");
         }
+
+        private void ArrangeWindowsMenuItem_Click(object sender, RoutedEventArgs e) => WindowArranger.ArrangeAll();
 
         private void AutoButton_Click(object sender, RoutedEventArgs e)
         {
@@ -55,7 +61,7 @@ namespace AutoGameApprication
                 ToggleManualControl();
                 StatusText.Text = _switchController is null
                     ? "Manual操作を終了しました"
-                    : $"{_mainWindow.Settings.ComPortName}を開いて送信中（受信確認なし）";
+                    : $"{_mainWindow.Settings.ComPortName}を開いて送信中（下のボタンとキーボードで操作できます）";
             }
             catch (Exception exception)
             {
@@ -448,7 +454,7 @@ namespace AutoGameApprication
                     $"使用可能なCOMポートが選択されていません。現在の設定は{_mainWindow.Settings.ComPortName}です。機器を接続して「再取得」を押し、検出されたポートを選択してください。");
             }
 
-            var controller = new SwitchController(portName);
+            var controller = new SwitchController(portName, ControllerPad.Input);
             controller.Disconnected += (_, _) =>
             {
                 if (ReferenceEquals(_switchController, controller))
@@ -484,6 +490,7 @@ namespace AutoGameApprication
                     Owner = _mainWindow
                 };
                 _autoGameWindow.Closed += (_, _) => _autoGameWindow = null;
+                WindowArranger.Arrange(_autoGameWindow);
             }
 
             if (!_autoGameWindow.IsVisible)

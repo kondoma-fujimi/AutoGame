@@ -5,6 +5,7 @@ using System.Windows.Input;
 using System.Windows.Threading;
 using AutoGameApprication.Automation;
 using AutoGameApprication.Automation.Vision;
+using AutoGameApprication.Layout;
 using AutoGameApprication.Navigation;
 using AutoGameApprication.EggHatching;
 using AutoGameApprication.PokemonData;
@@ -13,8 +14,10 @@ using AutoGameApprication.Recording;
 
 namespace AutoGameApprication
 {
-    public partial class AutoGameWindow : Window
+    public partial class AutoGameWindow : Window, ISlotWindow
     {
+        public LayoutSlot Slot => LayoutSlot.Auto;
+
         private readonly MainWindow _mainWindow;
         private readonly Func<SwitchController?> _controllerAccessor;
         private readonly DispatcherTimer _statusTimer;
@@ -494,7 +497,7 @@ namespace AutoGameApprication
             AppLog.Write($"自動孵化の動画を残します: {folder}");
             return new HatchVideoDirector(
                 folder,
-                path => VideoRecorder.Start(path, _mainWindow.TryCopyLatestFrame),
+                _mainWindow.StartVideo,
                 message => AppLog.Write($"[動画] {message}"));
         }
 

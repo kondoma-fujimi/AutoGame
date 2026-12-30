@@ -32,8 +32,6 @@ namespace AutoGameApprication
             debugMenu.Items.Add(CreateMenuItem("画面と操作の記録（AI学習用）...", ShowGameplayRecorderWindow));
             MainMenu.Items.Add(debugMenu);
             Title += "  [DEBUG]";
-
-            ShowLogWindow();
         }
 
         partial void CloseDebugWindows()
@@ -53,7 +51,20 @@ namespace AutoGameApprication
 
         internal void ShowLogWindow()
         {
-            _logWindow ??= CreateOwnedWindow(new LogWindow(), () => _logWindow = null);
+            if (_logWindow is null)
+            {
+                // ログの場所を空けるため、開いた時と閉じた時にゲーム画面の高さを変える。
+                _logWindow = CreateOwnedWindow(new LogWindow(), () =>
+                {
+                    _logWindow = null;
+                    Layout.WindowArranger.Arrange(_mainWindow);
+                });
+                Layout.WindowArranger.Arrange(_logWindow);
+                ShowOrActivate(_logWindow);
+                Layout.WindowArranger.Arrange(_mainWindow);
+                return;
+            }
+
             ShowOrActivate(_logWindow);
         }
 

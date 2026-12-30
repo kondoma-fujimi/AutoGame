@@ -1,5 +1,6 @@
 ﻿using AutoGameApprication.Automation.Vision;
 using AutoGameApprication.Controller;
+using AutoGameApprication.Layout;
 using AutoGameApprication.Recording;
 using OpenCvSharp;
 using OpenCvSharp.WpfExtensions;
@@ -13,7 +14,7 @@ namespace AutoGameApprication
     /// <summary>
     /// Interaction logic for MainWindow.xaml
     /// </summary>
-    public partial class MainWindow : Window
+    public partial class MainWindow : Window, ISlotWindow
     {
         private readonly ControlWindow _controlWindow;
         private readonly DispatcherTimer _captureTimer;
@@ -23,6 +24,7 @@ namespace AutoGameApprication
         private long _frameNumber;
         private volatile bool _isCapturing;
         private VideoRecorder? _recorder;
+        private readonly AppScreenComposer _screenComposer;
 
         // 映っている画面のタイトル判定（プロジェクトと違うタイトルなら警告する）
         private static readonly TimeSpan TitleCheckInterval = TimeSpan.FromSeconds(2);
@@ -31,6 +33,8 @@ namespace AutoGameApprication
         private bool _titleCheckRunning;
         private DateTime _lastTitleCheck = DateTime.MinValue;
         private readonly HashSet<string> _reportedTitleIds = new(StringComparer.OrdinalIgnoreCase);
+
+        public LayoutSlot Slot => LayoutSlot.Game;
 
         public bool IsCapturing => _capture?.IsOpened() == true;
 
@@ -61,14 +65,18 @@ namespace AutoGameApprication
                 Interval = TimeSpan.FromMilliseconds(33)
             };
             _captureTimer.Tick += CaptureTimer_Tick;
+            _screenComposer = new AppScreenComposer(this);
             // ControlWindow を先に生成するが、Owner の設定と Show は
             // ウィンドウが表示された後（Loaded イベント）に行う
             _controlWindow = new ControlWindow(this);
+            WindowArranger.Arrange(this);
+            WindowArranger.Arrange(_controlWindow);
             Loaded += MainWindow_Loaded;
             Closed += (_, _) =>
             {
                 StopCapture();
                 // 途中で終わると再生できないファイルになるので、録画中の動画（自動孵化のものも）を閉じ終わるまで待つ
+                _screenComposer.Stop();
                 VideoRecorder.StopAll(TimeSpan.FromSeconds(15));
                 // 判定中なら別スレッドが画像を使っているので破棄しない（アプリ終了時に解放される）
                 if (!_titleCheckRunning)
@@ -177,7 +185,7 @@ namespace AutoGameApprication
             AppLog.Write($"スクリーンショットを保存しました: {path}");
         }
 
-        /// <summary>ゲーム画面を動画（mp4）に録画し始める。保存先のパスを返す。</summary>
+        /// <summary>アプリの画面を動画（mp4）に録画し始める。保存先のパスを返す。</summary>
         public string StartRecording()
         {
             if (!IsCapturing)
@@ -186,10 +194,19 @@ namespace AutoGameApprication
             }
 
             string path = Path.Combine(VideoDirectory, $"録画_{DateTime.Now:yyyyMMdd_HHmmss}.mp4");
-            _recorder = VideoRecorder.Start(path, TryCopyLatestFrame);
+            _recorder = StartVideo(path);
             AppLog.Write($"録画を開始しました: {path}");
             return path;
         }
+
+        /// <summary>アプリの画面（ゲーム画面・ログ・AUTO・ゲーム操作）を 1 枚にまとめて録画し始める。別スレッドから呼んでよい。</summary>
+        public VideoRecorder StartVideo(string path) => VideoRecorder.Start(path, _screenComposer.TryCopyFrame);
+
+        /// <summary>このウィンドウの中で、ゲームの映像が映っている場所。映像が無ければ Empty。</summary>
+        internal System.Windows.Rect GameScreenBounds =>
+            GameScreen.Source is null || GameScreen.ActualWidth < 1
+                ? System.Windows.Rect.Empty
+                : GameScreen.TransformToAncestor(this).TransformBounds(new System.Windows.Rect(GameScreen.RenderSize));
 
         /// <summary>録画を終える。保存した動画のパスを返す（保存できなければ null。理由はログに出る）。</summary>
         public async Task<string?> StopRecordingAsync()
