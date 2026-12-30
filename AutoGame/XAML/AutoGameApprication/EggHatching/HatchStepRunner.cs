@@ -524,6 +524,8 @@ namespace AutoGameApprication.EggHatching
                 }
             }
 
+            VerifyPartyBeforePicnic(parents.Select(parent => parent.Name), cancellationToken);
+
             // バスケットで受け取ったタマゴは、手持ちがいっぱいなら最後に開いていたボックスの空きから入るので、そのボックスを覚えておく。
             MoveCursorForBoxName(cancellationToken);
             using (Mat lastBox = CaptureBase(cancellationToken))
@@ -1138,7 +1140,7 @@ namespace AutoGameApprication.EggHatching
                 }
 
                 GoToBox(box, cancellationToken);
-                BoxPosition empty = EmptyCells(cancellationToken).FirstOrDefault(BoxPosition.None);
+                BoxPosition empty = VerifiedEmptyCell(cancellationToken);
                 if (!empty.IsValid)
                 {
                     throw new HatchStepException($"{BoxName(box)}に空きがないため、{parent.Label}を戻せません。");
@@ -1292,7 +1294,7 @@ namespace AutoGameApprication.EggHatching
                     }
                 }
 
-                BoxPosition empty = EmptyCells(cancellationToken).FirstOrDefault(BoxPosition.None);
+                BoxPosition empty = VerifiedEmptyCell(cancellationToken);
                 while (!empty.IsValid)
                 {
                     if (++boxesTried >= BoxCount)
@@ -1302,7 +1304,7 @@ namespace AutoGameApprication.EggHatching
 
                     _log("このボックスに空きがないので、次のボックスへ進みます。");
                     Press(SwitchButton.R, 700, "次のボックスへ", cancellationToken);
-                    empty = EmptyCells(cancellationToken).FirstOrDefault(BoxPosition.None);
+                    empty = VerifiedEmptyCell(cancellationToken);
                 }
 
                 _log($"手持ち{slot + 1}の「{name}」をボックスの{empty}へ預けます。");
@@ -2031,18 +2033,18 @@ namespace AutoGameApprication.EggHatching
             }
 
             GoToBox(box, cancellationToken);
-            List<BoxPosition> empty = EmptyCells(cancellationToken).ToList();
             // 手持ちは抜けると上に詰まるので、下の位置から移す。
             hatched.Reverse();
             for (int i = 0; i < hatched.Count; i++)
             {
-                if (i >= empty.Count)
+                BoxPosition empty = VerifiedEmptyCell(cancellationToken);
+                if (!empty.IsValid)
                 {
                     throw new HatchStepException($"{BoxName(box)}に空きが足りないため、孵ったポケモンを全部は移せませんでした。");
                 }
 
-                _log($"手持ち{hatched[i] + 1}を{BoxName(box)}の{empty[i]}へ移します。");
-                MovePokemon(BoxPosition.PartySlot(hatched[i]), empty[i], cancellationToken);
+                _log($"手持ち{hatched[i] + 1}を{BoxName(box)}の{empty}へ移します。");
+                MovePokemon(BoxPosition.PartySlot(hatched[i]), empty, cancellationToken);
             }
         }
 
@@ -2327,6 +2329,69 @@ namespace AutoGameApprication.EggHatching
         {
             using Mat frame = CaptureBase(cancellationToken);
             return SnakeOrder().Where(cell => !BoxScreenVision.IsOccupied(frame, cell)).ToList();
+        }
+
+        /// <summary>
+        /// 今のボックスの空きのマスを、カーソルを合わせて右上に名前が出ないことを確かめてから返す（無ければ BoxPosition.None）。
+        /// 色の薄いアイコン（ヌメラ・クレッフィなど）は空きと見間違えることがあり、そのまま置くと元からいたポケモンと入れかわってしまう。
+        /// 名前が出たマスは空きではないとみなして、次の空きを確かめる。
+        /// </summary>
+        private BoxPosition VerifiedEmptyCell(CancellationToken cancellationToken)
+        {
+            List<BoxPosition> candidates = EmptyCells(cancellationToken).ToList();
+            if (_ocr is null)
+            {
+                return candidates.FirstOrDefault(BoxPosition.None);
+            }
+
+            foreach (BoxPosition cell in candidates)
+            {
+                (string nickname, string species) = ReadSelectedName(cell, cancellationToken);
+                if (string.IsNullOrWhiteSpace(nickname) && string.IsNullOrWhiteSpace(species))
+                {
+                    return cell;
+                }
+
+                _log($"{cell}は空きに見えましたが「{PokemonNameMatcher.Display(string.IsNullOrWhiteSpace(nickname) ? species : nickname)}」がいるので、次の空きを探します。");
+            }
+
+            return BoxPosition.None;
+        }
+
+        /// <summary>
+        /// ピクニックの前に、手持ちが親 2 匹（と孵化用のポケモン）だけになっているか確かめる。ほかのポケモンがいると別の種類のタマゴができるので止める。
+        /// </summary>
+        private void VerifyPartyBeforePicnic(IEnumerable<string> parentNames, CancellationToken cancellationToken)
+        {
+            var allowed = parentNames.Where(name => !string.IsNullOrWhiteSpace(name)).ToList();
+            if (!string.IsNullOrWhiteSpace(HatcherName))
+            {
+                allowed.Add(HatcherName);
+            }
+
+            var party = new List<string>();
+            for (int slot = 0; slot < BoxScreenVision.PartyCount; slot++)
+            {
+                BoxPosition position = BoxPosition.PartySlot(slot);
+                MoveCursor(position, cancellationToken);
+                Sleep(S.CursorWaitMilliseconds, cancellationToken);
+                using Mat frame = CaptureBase(cancellationToken);
+                (string nickname, string species) = ReadNames(frame);
+                if (string.IsNullOrWhiteSpace(nickname) && string.IsNullOrWhiteSpace(species))
+                {
+                    continue;
+                }
+
+                string shown = PokemonNameMatcher.Display(string.IsNullOrWhiteSpace(species) ? nickname : species);
+                if (!allowed.Any(name => IsName(nickname, species, name)))
+                {
+                    throw new HatchStepException($"手持ち{slot + 1}に親と孵化用のポケモン以外の「{shown}」がいます。別の種類のタマゴができるので、ピクニックの前に止めます。");
+                }
+
+                party.Add($"{slot + 1}:{shown}");
+            }
+
+            _log($"手持ちは親と孵化用のポケモンだけです（{string.Join("、", party)}）。");
         }
 
         private static IEnumerable<BoxPosition> SnakeOrder()
