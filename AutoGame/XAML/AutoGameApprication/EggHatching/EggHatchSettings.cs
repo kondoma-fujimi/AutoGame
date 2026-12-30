@@ -48,6 +48,12 @@ namespace AutoGameApprication.EggHatching
         /// </summary>
         public Automation.Vision.PokemonGender ShinyGender { get; set; } = Automation.Vision.PokemonGender.Unknown;
 
+        /// <summary>
+        /// 色違い（欲しい性別のもの）が出ても止めずに、逃がさずに残して知らせ、手持ちとボックスに残っているタマゴを全部かえしてから終わる。
+        /// 新しいタマゴは作りに行かない。オフなら色違いが出たところで止まる。
+        /// </summary>
+        public bool ContinueAfterShiny { get; set; }
+
         /// <summary>ボックス名の一覧。ゲーム内でボックス名を変えている場合に合わせて編集できる。</summary>
         public List<string> BoxNames { get; set; } = CreateDefaultBoxNames();
 

@@ -195,6 +195,20 @@ namespace AutoGameApprication.EggHatching
                     }
 
                     CloseToField(cancellationToken);
+                    if (FinishWhenEggsRunOut)
+                    {
+                        _log(ShinyKept > 0
+                            ? $"残りのタマゴをかえし終わったので終わります（この実行で {HatchedTotal} 匹孵し、色違い候補を {ShinyKept} 匹残しました）。"
+                            : $"残りのタマゴをかえし終わったので終わります（この実行で {HatchedTotal} 匹孵しました）。");
+                        if (S.RestorePartyAtEnd && _originalParty is not null)
+                        {
+                            RestoreOriginalParty(cancellationToken);
+                            CloseToField(cancellationToken);
+                        }
+
+                        return GameState.Completed;
+                    }
+
                     if (!S.RepeatUntilShiny)
                     {
                         _log($"ボックスのタマゴが無くなったので終わります（この実行で {HatchedTotal} 匹孵しました）。色違いが出るまで続けるときは「タマゴが無くなったら最初からやり直す」をオンにしてください。");
@@ -1620,7 +1634,10 @@ namespace AutoGameApprication.EggHatching
         /// </summary>
         private int _eggLandingBox = -1;
 
-        private int EggStartBox => _eggLandingBox >= 0 && _eggLandingBox < BoxCount ? _eggLandingBox : S.EggBox - 1;
+        private int EggStartBox =>
+            _eggLandingBox >= 0 && _eggLandingBox < BoxCount ? _eggLandingBox
+            : Egg.EggLandingBoxIndex >= 0 && Egg.EggLandingBoxIndex < BoxCount ? Egg.EggLandingBoxIndex
+            : S.EggBox - 1;
 
         /// <summary>
         /// 手持ちのタマゴを入れる位置（設定の位置から下）を確かめ、空いているところと、孵ったポケモンがいるところに、
@@ -2239,22 +2256,13 @@ namespace AutoGameApprication.EggHatching
         // 8. 色違いの確認
         // ------------------------------------------------------------------
 
-        /// <summary>欲しい性別でなかったので残した色違いの数（この実行の間）。</summary>
-        public int ShinyKept { get; private set; }
-
-        private static string GenderName(PokemonGender gender) => gender switch
-        {
-            PokemonGender.Male => "オス",
-            PokemonGender.Female => "メス",
-            _ => "不明",
-        };
-
         private void CheckShiny(CancellationToken cancellationToken)
         {
             OpenBox(cancellationToken);
             Rect shinyArea = new(S.ShinyMarkX, S.ShinyMarkY, S.ShinyMarkWidth, S.ShinyMarkHeight);
             var hatched = new List<int>();
             var scores = new Dictionary<int, double>();
+            int keptThisBatch = 0;
             for (int slot = S.EggFirstPartySlot - 1; slot < BoxScreenVision.PartyCount; slot++)
             {
                 BoxPosition position = BoxPosition.PartySlot(slot);
@@ -2286,28 +2294,32 @@ namespace AutoGameApprication.EggHatching
                 _log($"手持ち{slot + 1}: {PokemonNameMatcher.Display(nickname)}　色違いマーク {score:F3}（しきい値 {S.ShinyMarkThreshold:F3}）{(shiny ? " → 色違い候補！" : "")}");
                 if (shiny)
                 {
+                    string name = PokemonNameMatcher.Display(nickname);
                     PokemonGender wanted = Egg.ShinyGender;
-                    if (wanted == PokemonGender.Unknown)
-                    {
-                        throw new ShinyFoundException($"手持ち{slot + 1}に色違い候補（{PokemonNameMatcher.Display(nickname)}）が見つかりました。安全のため止めます。");
-                    }
-
                     PokemonGender gender = BoxScreenVision.ReadGender(frame);
-                    if (gender == PokemonGender.Unknown)
+                    string genderText = gender == PokemonGender.Unknown ? "" : $"{GenderName(gender)}の";
+                    bool unclear = wanted != PokemonGender.Unknown && gender == PokemonGender.Unknown;
+                    if (wanted == PokemonGender.Unknown || gender == wanted || unclear)
                     {
-                        throw new ShinyFoundException($"手持ち{slot + 1}に色違い候補（{PokemonNameMatcher.Display(nickname)}）が見つかりましたが、性別が読めません。安全のため止めます。");
+                        string found = unclear
+                            ? $"手持ち{slot + 1}に色違い候補（{name}）が見つかりましたが、性別が読めません。"
+                            : $"手持ち{slot + 1}に{genderText}色違い候補（{name}）が見つかりました。";
+                        if (!Egg.ContinueAfterShiny)
+                        {
+                            throw new ShinyFoundException(found + "安全のため止めます。");
+                        }
+
+                        // 「色違いが出ても残りのタマゴをかえす」: 逃がさずに残し、残りのタマゴをかえしたら終わる（新しいタマゴは作りに行かない）。
+                        FinishWhenEggsRunOut = true;
+                        KeepShiny(slot, name, found + "逃がさずに残し、残りのタマゴをかえしてから終わります。");
+                    }
+                    else
+                    {
+                        // 違う性別の色違いは逃がさずに残す（色違いマークの値が高いので、逃がす工程でも選ばれない）。知らせて孵化を続ける。
+                        KeepShiny(slot, name, $"手持ち{slot + 1}に{genderText}色違い候補（{name}）が出ました。欲しいのは{GenderName(wanted)}なので、逃がさずに残して孵化を続けます。");
                     }
 
-                    if (gender == wanted)
-                    {
-                        throw new ShinyFoundException($"手持ち{slot + 1}に欲しい性別（{GenderName(gender)}）の色違い候補（{PokemonNameMatcher.Display(nickname)}）が見つかりました。止めます。");
-                    }
-
-                    // 違う性別の色違いは逃がさずに残す（色違いマークの値が高いので、逃がす工程でも選ばれない）。知らせて孵化を続ける。
-                    string kept = $"手持ち{slot + 1}に{GenderName(gender)}の色違い候補（{PokemonNameMatcher.Display(nickname)}）が出ました。欲しいのは{GenderName(wanted)}なので、逃がさずに残して孵化を続けます。";
-                    _log(kept);
-                    ShinyKept++;
-                    Warn(kept, "shiny");
+                    keptThisBatch++;
                 }
 
                 hatched.Add(slot);
@@ -2317,7 +2329,8 @@ namespace AutoGameApprication.EggHatching
             int newlyHatched = _lastHatchedCount >= 0 ? Math.Min(_lastHatchedCount, hatched.Count) : hatched.Count;
             _lastHatchedCount = -1;
             HatchedTotal += newlyHatched;
-            _log($"色違いはいませんでした（確かめたのは {hatched.Count} 匹、今回孵ったのは {newlyHatched} 匹、この実行で {HatchedTotal} 匹）。");
+            _log((keptThisBatch > 0 ? $"色違い候補を {keptThisBatch} 匹残しました" : "色違いはいませんでした") +
+                 $"（確かめたのは {hatched.Count} 匹、今回孵ったのは {newlyHatched} 匹、この実行で {HatchedTotal} 匹）。");
             EggsInParty = -1;
             if (S.ReleaseHatched && hatched.Count > 0)
             {
@@ -2882,6 +2895,12 @@ namespace AutoGameApprication.EggHatching
         /// <summary>from のポケモンをつかんで to に置く（to にポケモンがいれば入れかわる）。</summary>
         private void MovePokemon(BoxPosition from, BoxPosition to, CancellationToken cancellationToken)
         {
+            string? keptShiny = null;
+            if (from.Area == BoxArea.Party && _keptShiny.Remove(from.Row, out string? keptName))
+            {
+                keptShiny = keptName;
+            }
+
             if (_eggSlots.Count > 0 && (from.Area == BoxArea.Party || to.Area == BoxArea.Party))
             {
                 // 手持ちが動いたら、どの欄にタマゴを入れたかは分からなくなる（逃がす候補にしない）。
@@ -2894,6 +2913,10 @@ namespace AutoGameApprication.EggHatching
             MoveCursor(to, cancellationToken);
             bool dropped = Press(S.DropButton, S.ButtonWaitMilliseconds + 300, $"{to} に置く", cancellationToken);
             TrackMove(from, to, snapshot, grabbed && dropped);
+            if (keptShiny is not null)
+            {
+                OnKeptShinyMoved(keptShiny, to);
+            }
         }
 
         /// <summary>カーソルを position へ動かして、右上の名前（ニックネーム・2 行目）を読む。</summary>

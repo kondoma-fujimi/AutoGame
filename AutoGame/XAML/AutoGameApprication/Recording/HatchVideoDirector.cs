@@ -112,6 +112,21 @@ namespace AutoGameApprication.Recording
             }
         }
 
+        /// <summary>
+        /// 色違いを残して孵化を続ける時に呼ぶ（色違いの確認の途中）。その回の動画を「色違い_時刻.mp4」として残し、
+        /// 次の工程から新しい動画を録り始める。
+        /// </summary>
+        public void OnShinyKept()
+        {
+            if (!_inLoop)
+            {
+                return;
+            }
+
+            Save($"色違い_{DateTime.Now:yyyyMMdd_HHmmss}.mp4", overwrite: false, ShinyTail);
+            _hatchingSeen = false;
+        }
+
         /// <summary>自動孵化が終わった時に呼ぶ。動画を全部閉じ終わったら完了する。</summary>
         public Task Finish(HatchVideoEnd end)
         {

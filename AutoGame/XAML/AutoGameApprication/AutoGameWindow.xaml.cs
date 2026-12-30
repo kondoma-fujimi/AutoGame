@@ -97,6 +97,7 @@ namespace AutoGameApprication
             SelectLanguage(Parent2LanguageComboBox, egg.Parent2);
 
             DesiredCountTextBox.Text = egg.DesiredCount.ToString();
+            ContinueAfterShinyCheckBox.IsChecked = egg.ContinueAfterShiny;
             RecordVideoCheckBox.IsChecked = egg.RecordVideo;
         }
 
@@ -115,6 +116,7 @@ namespace AutoGameApprication
             ReadLanguage(Parent1LanguageComboBox, egg.Parent1);
             ReadLanguage(Parent2LanguageComboBox, egg.Parent2);
             egg.RecordVideo = RecordVideoCheckBox.IsChecked == true;
+            egg.ContinueAfterShiny = ContinueAfterShinyCheckBox.IsChecked == true;
             if (int.TryParse(DesiredCountTextBox.Text.Trim(), out int desiredCount) && desiredCount > 0)
             {
                 egg.DesiredCount = desiredCount;
@@ -368,8 +370,14 @@ namespace AutoGameApprication
             }
         }
 
-        private void StartButton_Click(object sender, RoutedEventArgs e)
+        private void StartButton_Click(object sender, RoutedEventArgs e) => StartRun(remainingEggsOnly: false);
+
+        /// <summary>町への移動やタマゴ作りをせず、手持ちとボックスに残っているタマゴから孵化を始める。</summary>
+        private void ContinueButton_Click(object sender, RoutedEventArgs e) => StartRun(remainingEggsOnly: true);
+
+        private void StartRun(bool remainingEggsOnly)
         {
+            GameState firstStep = remainingEggsOnly ? GameState.PrepareHatching : GameState.FlyToTown;
             if (IsRunning)
             {
                 return;
@@ -412,24 +420,26 @@ namespace AutoGameApprication
                 var cancellation = new CancellationTokenSource();
                 _runCancellation = cancellation;
                 _runner = runner;
-                _currentStep = GameState.FlyToTown;
+                runner.FinishWhenEggsRunOut = remainingEggsOnly;
+                _currentStep = firstStep;
                 MessageText.Text = string.Empty;
                 CurrentCountTextBox.Text = "0";
                 _statusTimer.Start();
                 UpdateStatus();
-                AppLog.Write("自動孵化を開始しました。");
+                AppLog.Write(remainingEggsOnly ? "自動孵化を、残りのタマゴから始めました。" : "自動孵化を開始しました。");
 
                 HatchVideoDirector? video = EggSettings.RecordVideo ? CreateVideoDirector() : null;
+                runner.ShinyKeptCallback = video is null ? null : video.OnShinyKept;
                 StopKeepAwake();
                 StartProgressReports(runner);
-                HatchStatusReporter.Write(new HatchStatus("running", "自動孵化を始めました。", "", HatchStepRunner.DisplayName(GameState.FlyToTown), "", 0, 0, null, DateTime.Now));
+                HatchStatusReporter.Write(new HatchStatus("running", remainingEggsOnly ? "自動孵化を、残りのタマゴから始めました。" : "自動孵化を始めました。", "", HatchStepRunner.DisplayName(firstStep), "", 0, 0, null, DateTime.Now));
                 Task.Run(() =>
                 {
                     Exception? failure = null;
                     try
                     {
                         NavigationRunner.RunWithAutomaticMode(controller, () =>
-                            runner.RunAll(GameState.FlyToTown, cancellation.Token, step =>
+                            runner.RunAll(firstStep, cancellation.Token, step =>
                                 {
                                     _currentStep = step;
                                     video?.OnStep(step);
@@ -461,6 +471,8 @@ namespace AutoGameApprication
                     string step = HatchStepRunner.DisplayName(_currentStep);
                     string message = failure switch
                     {
+                        null when runner.ShinyKept > 0 =>
+                            $"タマゴが無くなったので終わりました（{runner.HatchedTotal} 匹孵しました）。残した色違い候補: {string.Join("、", runner.KeptShinyPlaces)}",
                         null => $"タマゴが無くなったので終わりました（{runner.HatchedTotal} 匹孵しました）。",
                         OperationCanceledException => $"停止しました（{runner.HatchedTotal} 匹孵しました）。",
                         ShinyFoundException => $"色違い候補で止めました: {failure.Message}",

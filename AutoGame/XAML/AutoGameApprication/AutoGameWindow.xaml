@@ -41,6 +41,7 @@
             <RowDefinition Height="*" MaxHeight="92" />
             <RowDefinition Height="30" />
             <RowDefinition Height="32" />
+            <RowDefinition Height="26" />
             <RowDefinition Height="36" />
             <RowDefinition Height="32" />
         </Grid.RowDefinitions>
@@ -217,14 +218,19 @@
                       ToolTip="準備（孵化を始めるまで）、孵化のくり返しの最後の1回、色違いが出た回を、Capture先の video フォルダーに mp4 で保存します（アプリの画面ごと映ります。音は入りません）" />
             <Button Content="画像から検索" Margin="12,2,0,2" Padding="6,2" IsEnabled="False" />
         </StackPanel>
-        <TextBlock x:Name="MessageText" Grid.Row="7" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
+        <CheckBox x:Name="ContinueAfterShinyCheckBox" Grid.Row="7" Content="色違いが出ても、残りのタマゴをかえしてから終わる"
+                  VerticalAlignment="Center" VerticalContentAlignment="Center" Foreground="{StaticResource DexScreenTextBrush}"
+                  ToolTip="オンなら、色違いが出ても止めずに残して知らせ、手持ちとボックスに残っているタマゴを全部かえしてから終わります（新しいタマゴは作りません）。オフなら、色違いが出たところで止まります" />
+        <TextBlock x:Name="MessageText" Grid.Row="8" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
                    ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
                    Foreground="{StaticResource DexErrorOnScreenBrush}" FontWeight="Bold" VerticalAlignment="Center" />
-        <DockPanel Grid.Row="8">
+        <DockPanel Grid.Row="9">
             <Button DockPanel.Dock="Right" Content="End" Width="64" Margin="4,1,0,1" Click="EndButton_Click" />
             <Button DockPanel.Dock="Right" Content="Start" Width="74" Margin="4,1,0,1" Click="StartButton_Click"
                     Style="{StaticResource DexMainButtonStyle}" />
-            <Button DockPanel.Dock="Right" Content="保存" Width="52" Margin="4,1,0,1" Click="SaveButton_Click"
+            <Button DockPanel.Dock="Right" Content="続きから" Width="70" Margin="4,1,0,1" Click="ContinueButton_Click"
+                    ToolTip="町への移動やタマゴ作りをせず、手持ちとボックスに残っているタマゴから孵化を始めます。全部かえしたら終わります" />
+            <Button DockPanel.Dock="Right" Content="保存" Width="48" Margin="4,1,0,1" Click="SaveButton_Click"
                     ToolTip="入力内容をプロジェクトに保存する" />
             <Button DockPanel.Dock="Right" Content="通知…" Width="56" Margin="4,1,0,1" Click="NotifyButton_Click"
                     ToolTip="色違いや止まった時に Discord へ知らせる設定" />

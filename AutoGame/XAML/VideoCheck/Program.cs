@@ -69,6 +69,9 @@ void CheckLogic()
         $"1_準備={prepareText}", "2_孵化ループ=Hatching,CheckShiny", "色違い=RefillEgg,Hatching,CheckShiny");
     Scenario("2 周目の準備は録らない", [.. prepare, .. batch, .. prepare, GameState.Hatching, GameState.CheckShiny], HatchVideoEnd.Shiny,
         $"1_準備={prepareText}", "2_孵化ループ=Hatching,CheckShiny", "色違い=Hatching,CheckShiny");
+    // (GameState)(-1) は「色違いを残して孵化を続ける」（色違いの確認の途中で OnShinyKept を呼ぶ）。
+    Scenario("色違いを残して続ける", [.. prepare, GameState.Hatching, GameState.CheckShiny, (GameState)(-1), GameState.RefillEgg, GameState.Hatching, GameState.CheckShiny], HatchVideoEnd.Completed,
+        $"1_準備={prepareText}", "色違い=Hatching,CheckShiny", "2_孵化ループ=RefillEgg,Hatching,CheckShiny");
     Scenario("後から足した工程（逃がすなど）は録らない", [.. prepare, .. batch, GameState.Stopped, .. prepare], HatchVideoEnd.Stopped,
         $"1_準備={prepareText}", "2_孵化ループ=Hatching,CheckShiny");
 }
@@ -80,6 +83,12 @@ void Scenario(string name, GameState[] steps, HatchVideoEnd end, params string[]
     var director = new HatchVideoDirector(folder, path => current = new FakeClip(path), _ => { });
     foreach (GameState step in steps)
     {
+        if (step == (GameState)(-1))
+        {
+            director.OnShinyKept();
+            continue;
+        }
+
         director.OnStep(step);
         current?.Add(step);
     }
