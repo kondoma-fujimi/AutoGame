@@ -131,14 +131,14 @@ namespace AutoGameApprication.EggHatching
             // 1. A で「（名前）を どうしますか?」のメニュー（移動する／強さを見る／もちものを持たせる／マーキング／逃がす／やめる）。
             Press(SwitchButton.A, S.ButtonWaitMilliseconds, $"手持ち{slot + 1}（{name}）のメニューを開く", cancellationToken);
             string menu = ReadDialog(cancellationToken);
-            if (!menu.Contains("どうしますか", StringComparison.Ordinal))
+            if (!Plain(menu).Contains("とうしますか", StringComparison.Ordinal))
             {
                 CancelRelease(cancellationToken);
                 throw new HatchStopException($"手持ち{slot + 1}で A を押しても「どうしますか?」のメニューが出ませんでした（読めた文字: {(menu.Length == 0 ? "なし" : menu)}）。何も逃がさずに止めました。");
             }
 
             // 2. 黄色のカーソルの文字が「逃がす」になるまで下を押す（並びが変わっても回数に頼らない）。
-            if (!MoveHighlightTo(IsReleaseItem, "「逃がす」", Math.Max(6, S.ReleaseMenuDownPresses + 2), SwitchButton.DpadDown, cancellationToken))
+            if (!MoveHighlightTo(IsReleaseItem, "「逃がす」", MenuColumns, Math.Max(6, S.ReleaseMenuDownPresses + 2), SwitchButton.DpadDown, cancellationToken))
             {
                 CancelRelease(cancellationToken);
                 throw new HatchStopException("メニューで「逃がす」にカーソルを合わせられませんでした。何も逃がさずに止めました。");
@@ -146,7 +146,7 @@ namespace AutoGameApprication.EggHatching
 
             Press(SwitchButton.A, S.ButtonWaitMilliseconds, "「逃がす」を選ぶ", cancellationToken);
             string prompt = ReadDialog(cancellationToken);
-            if (!IsReleaseItem(prompt) || !prompt.Contains("ますか", StringComparison.Ordinal))
+            if (!IsReleaseItem(prompt) || !Plain(prompt).Contains("ますか", StringComparison.Ordinal))
             {
                 CancelRelease(cancellationToken);
                 throw new HatchStopException($"「逃がす」を選んだのに「本当に 逃がしますか?」が出ませんでした（読めた文字: {(prompt.Length == 0 ? "なし" : prompt)}）。何も逃がさずに止めました。");
@@ -155,8 +155,7 @@ namespace AutoGameApprication.EggHatching
             _log($"  会話: {prompt}");
 
             // 3. 最初は「いいえ」にあるので、黄色のカーソルが「はい」になるまで上を押す。
-            if (!MoveHighlightTo(text => text.Contains("はい", StringComparison.Ordinal) && !text.Contains("いいえ", StringComparison.Ordinal),
-                    "「はい」", Math.Max(2, S.ReleaseConfirmUpPresses + 1), SwitchButton.DpadUp, cancellationToken))
+            if (!MoveHighlightTo(IsYes, "「はい」", ConfirmColumns, Math.Max(2, S.ReleaseConfirmUpPresses + 1), SwitchButton.DpadUp, cancellationToken))
             {
                 CancelRelease(cancellationToken);
                 throw new HatchStopException("「本当に 逃がしますか?」で「はい」にカーソルを合わせられませんでした。何も逃がさずに止めました。");
@@ -189,8 +188,44 @@ namespace AutoGameApprication.EggHatching
             return true;
         }
 
-        private static bool IsReleaseItem(string text) =>
-            text.Contains("逃が", StringComparison.Ordinal) || text.Contains("にがす", StringComparison.Ordinal) || text.Contains("にがし", StringComparison.Ordinal);
+        /// <summary>
+        /// 比べるための形にする（濁点・半濁点を外し、空白を詰める）。文字認識は「ど」を「と」、「が」を「か」、「ば」を「は」と読むことがある。
+        /// </summary>
+        private static string Plain(string text)
+        {
+            var builder = new System.Text.StringBuilder();
+            foreach (char c in text.Normalize(System.Text.NormalizationForm.FormKC).Normalize(System.Text.NormalizationForm.FormD))
+            {
+                if (c is '\u3099' or '\u309A' or '\u309B' or '\u309C' || char.IsWhiteSpace(c))
+                {
+                    continue;
+                }
+
+                builder.Append(c);
+            }
+
+            return builder.ToString().Normalize(System.Text.NormalizationForm.FormC);
+        }
+
+        private static bool IsReleaseItem(string text)
+        {
+            string plain = Plain(text);
+            return plain.Contains("逃か", StringComparison.Ordinal) || plain.Contains("にかす", StringComparison.Ordinal) || plain.Contains("にかし", StringComparison.Ordinal);
+        }
+
+        /// <summary>「はい」の帯か（「いいえ」や「はいはい」（ばいばい）は違う）。</summary>
+        private static bool IsYes(string text)
+        {
+            string plain = Plain(text);
+            return plain == "はい" || (plain.Contains("はい", StringComparison.Ordinal) && !plain.Contains("いいえ", StringComparison.Ordinal) &&
+                                       !plain.Contains("はいはい", StringComparison.Ordinal) && plain.Length <= 4);
+        }
+
+        /// <summary>手持ちのメニュー（移動する…逃がす・やめる）の帯を探す横の範囲（1280x720 基準）。左の手持ちの欄の黄色を含めない。</summary>
+        private static readonly (int Left, int Right) MenuColumns = (268, 560);
+
+        /// <summary>「はい／いいえ」の帯を探す横の範囲。左の「もちもの」の黄色い文字を含めない。</summary>
+        private static readonly (int Left, int Right) ConfirmColumns = (940, 1190);
 
         /// <summary>逃がすのをやめてボックスへ戻る（B 1 回で確認もメニューも閉じる。念のためもう 1 回押す前に確かめる）。</summary>
         private void CancelRelease(CancellationToken cancellationToken)
@@ -205,13 +240,13 @@ namespace AutoGameApprication.EggHatching
         /// <summary>
         /// 黄色のカーソルの帯（メニューや「はい／いいえ」の選ばれている行）の文字を読み、wanted になるまで button を押す。合わせられたら true。
         /// </summary>
-        private bool MoveHighlightTo(Func<string, bool> wanted, string label, int maxPresses, SwitchButton button, CancellationToken cancellationToken)
+        private bool MoveHighlightTo(Func<string, bool> wanted, string label, (int Left, int Right) columns, int maxPresses, SwitchButton button, CancellationToken cancellationToken)
         {
             for (int pressed = 0; ; pressed++)
             {
                 Sleep(S.CursorWaitMilliseconds, cancellationToken);
                 using Mat frame = CaptureBase(cancellationToken);
-                List<string> texts = HighlightBands(frame).Select(band => ReadText(frame, band)).Where(text => text.Length > 0).ToList();
+                List<string> texts = HighlightBands(frame, columns).Select(band => ReadText(frame, band)).Where(text => text.Length > 0).ToList();
                 if (texts.Any(wanted))
                 {
                     _log($"  カーソルが{label}にあります（{string.Join(" / ", texts)}）。");
@@ -231,7 +266,7 @@ namespace AutoGameApprication.EggHatching
         /// <summary>
         /// 画面の中の、横に長い黄色の帯（選ばれている行）を探す。マスのカーソル（幅 80 くらい）や右上の名前の欄は除く。
         /// </summary>
-        private static List<Rect> HighlightBands(Mat baseBgr)
+        private static List<Rect> HighlightBands(Mat baseBgr, (int Left, int Right) columns)
         {
             using var hsv = new Mat();
             using var yellow = new Mat();
@@ -249,15 +284,17 @@ namespace AutoGameApprication.EggHatching
                 if (y < yellow.Rows)
                 {
                     int start = -1, last = -1;
-                    for (int x = 0; x <= yellow.Cols; x++)
+                    int from = Math.Clamp(columns.Left, 0, yellow.Cols);
+                    int to = Math.Clamp(columns.Right, from, yellow.Cols);
+                    for (int x = from; x <= to; x++)
                     {
-                        bool on = x < yellow.Cols && yellow.At<byte>(y, x) > 0;
+                        bool on = x < to && yellow.At<byte>(y, x) > 0;
                         if (on)
                         {
                             start = start < 0 ? x : start;
                             last = x;
                         }
-                        else if (start >= 0 && (x - last > maxGap || x == yellow.Cols))
+                        else if (start >= 0 && (x - last > maxGap || x == to))
                         {
                             if (last + 1 - start >= minWidth && last + 1 - start > runRight - runLeft)
                             {

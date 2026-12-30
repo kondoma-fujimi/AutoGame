@@ -506,7 +506,9 @@ namespace AutoGameApprication
         private void AddBool(string label, Func<bool> get, Action<bool> set, string? toolTip = null)
         {
             var check = new CheckBox { IsChecked = get(), VerticalAlignment = VerticalAlignment.Center };
-            check.Click += (_, _) => set(check.IsChecked == true);
+            // Click だけだと、キーボードや UI Automation で切りかえた時に設定へ入らないので、チェックの変化を見る。
+            check.Checked += (_, _) => set(true);
+            check.Unchecked += (_, _) => set(false);
             AddRow(label, check, toolTip);
         }
 
