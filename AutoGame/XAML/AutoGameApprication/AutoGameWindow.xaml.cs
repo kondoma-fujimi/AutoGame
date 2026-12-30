@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -47,6 +47,8 @@ namespace AutoGameApprication
                 // 閉じたときも入力内容をプロジェクトの設定に残す（プロジェクトの保存時に一緒に保存される）
                 ApplyToSettings();
             };
+            // デバッグ画面で変えた「最初からやり直す」を、この画面に戻った時に見せ直す。
+            Activated += (_, _) => ShowRepeatUntilShiny();
             LoadFromSettings();
             if (!HatchStatusReporter.Notifiers.Contains(DiscordWebhookNotifier.Instance))
             {
@@ -98,6 +100,7 @@ namespace AutoGameApprication
 
             DesiredCountTextBox.Text = egg.DesiredCount.ToString();
             ContinueAfterShinyCheckBox.IsChecked = egg.ContinueAfterShiny;
+            ShowRepeatUntilShiny();
             RecordVideoCheckBox.IsChecked = egg.RecordVideo;
         }
 
@@ -121,6 +124,36 @@ namespace AutoGameApprication
             {
                 egg.DesiredCount = desiredCount;
             }
+        }
+
+        private bool _showingRepeatUntilShiny;
+
+        /// <summary>
+        /// 「タマゴが無くなったら最初からやり直す」はデバッグ画面と同じ設定（HatchStepSettings.RepeatUntilShiny）。
+        /// どちらの画面で変えても同じ値になるよう、チェックを変えた時にすぐ書き込み、ApplyToSettings では書き込まない
+        /// （デバッグ画面で変えた後に、この画面の古い表示で上書きしないため）。
+        /// </summary>
+        private void ShowRepeatUntilShiny()
+        {
+            _showingRepeatUntilShiny = true;
+            try
+            {
+                RepeatUntilShinyCheckBox.IsChecked = (EggSettings.Steps ??= new HatchStepSettings()).RepeatUntilShiny;
+            }
+            finally
+            {
+                _showingRepeatUntilShiny = false;
+            }
+        }
+
+        private void RepeatUntilShinyCheckBox_Changed(object sender, RoutedEventArgs e)
+        {
+            if (_showingRepeatUntilShiny || !IsInitialized)
+            {
+                return;
+            }
+
+            (EggSettings.Steps ??= new HatchStepSettings()).RepeatUntilShiny = RepeatUntilShinyCheckBox.IsChecked == true;
         }
 
         private IEnumerable<ComboBox> PokemonComboBoxes => new[] { Parent1ComboBox, Parent2ComboBox, HatcherComboBox, HatchComboBox };

@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -509,6 +509,17 @@ namespace AutoGameApprication
             // Click だけだと、キーボードや UI Automation で切りかえた時に設定へ入らないので、チェックの変化を見る。
             check.Checked += (_, _) => set(true);
             check.Unchecked += (_, _) => set(false);
+            // AUTO の画面など、ほかの画面で同じ設定を変えた時に、この画面に戻ったら見せ直す。
+            EventHandler refresh = (_, _) =>
+            {
+                bool value = get();
+                if (check.IsChecked != value)
+                {
+                    check.IsChecked = value;
+                }
+            };
+            check.Loaded += (_, _) => Activated += refresh;
+            check.Unloaded += (_, _) => Activated -= refresh;
             AddRow(label, check, toolTip);
         }
 
