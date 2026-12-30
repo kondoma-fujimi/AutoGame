@@ -276,10 +276,10 @@ namespace AutoGameApprication.EggHatching
         /// <summary>逃がすのは、色違いマークの値がしきい値のこの割合より小さいときだけ（迷うものは残す）。</summary>
         public double ReleaseMaxShinyRatio { get; set; } = 0.5;
 
-        /// <summary>ポケモンを選んで A で出るメニューで、「にがす」まで下を押す回数。</summary>
+        /// <summary>ポケモンを選んで A で出るメニューで、「逃がす」まで下を押す回数の目安（黄色のカーソルの文字で確かめるので、これより少し多く押せる）。</summary>
         public int ReleaseMenuDownPresses { get; set; } = 4;
 
-        /// <summary>「ほんとうに にがしますか？」で「はい」まで上を押す回数（カーソルが「いいえ」にある時は 1）。</summary>
+        /// <summary>「本当に 逃がしますか?」で「はい」まで上を押す回数の目安（最初は「いいえ」にあるので 1。黄色のカーソルの文字で確かめる）。</summary>
         public int ReleaseConfirmUpPresses { get; set; } = 1;
 
         /// <summary>
