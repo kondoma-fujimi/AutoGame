@@ -1,4 +1,4 @@
-using AutoGameApprication.Automation.Vision;
+﻿using AutoGameApprication.Automation.Vision;
 using AutoGameApprication.Controller;
 using OpenCvSharp;
 
@@ -130,8 +130,8 @@ namespace AutoGameApprication.EggHatching
 
             // 1. A で「（名前）を どうしますか?」のメニュー（移動する／強さを見る／もちものを持たせる／マーキング／逃がす／やめる）。
             Press(SwitchButton.A, S.ButtonWaitMilliseconds, $"手持ち{slot + 1}（{name}）のメニューを開く", cancellationToken);
-            string menu = ReadDialog(cancellationToken);
-            if (!Plain(menu).Contains("とうしますか", StringComparison.Ordinal))
+            (bool menuShown, string menu) = WaitForText(text => Plain(text).Contains("とうしますか", StringComparison.Ordinal), cancellationToken);
+            if (!menuShown)
             {
                 CancelRelease(cancellationToken);
                 throw new HatchStopException($"手持ち{slot + 1}で A を押しても「どうしますか?」のメニューが出ませんでした（読めた文字: {(menu.Length == 0 ? "なし" : menu)}）。何も逃がさずに止めました。");
@@ -145,8 +145,8 @@ namespace AutoGameApprication.EggHatching
             }
 
             Press(SwitchButton.A, S.ButtonWaitMilliseconds, "「逃がす」を選ぶ", cancellationToken);
-            string prompt = ReadDialog(cancellationToken);
-            if (!IsReleaseItem(prompt) || !Plain(prompt).Contains("ますか", StringComparison.Ordinal))
+            (bool promptShown, string prompt) = WaitForText(text => IsReleaseItem(text) && Plain(text).Contains("ますか", StringComparison.Ordinal), cancellationToken);
+            if (!promptShown)
             {
                 CancelRelease(cancellationToken);
                 throw new HatchStopException($"「逃がす」を選んだのに「本当に 逃がしますか?」が出ませんでした（読めた文字: {(prompt.Length == 0 ? "なし" : prompt)}）。何も逃がさずに止めました。");
@@ -162,17 +162,16 @@ namespace AutoGameApprication.EggHatching
             }
 
             Press(SwitchButton.A, S.ButtonWaitMilliseconds + 500, "「はい」で逃がす", cancellationToken);
-            string after = ReadDialog(cancellationToken);
-            _log($"  会話: {(after.Length == 0 ? "（なし）" : after)}");
-            FinishDialog(cancellationToken);
+            // 「（名前）を 逃がしてあげた / ばいばい（名前）」。読めなくても、下で手持ちが 1 匹減ったかを確かめる。
+            (bool afterShown, string after) = WaitForText(IsReleasedText, cancellationToken);
+            _log($"  会話: {(after.Length == 0 ? "（なし）" : after)}{(afterShown ? "" : "（逃がした文は読めませんでした）")}");
+            // 下の案内（Y いれかえ など）も会話の欄に入るので、「文字が消えるまで A」にはしない。
+            // A を押すのは逃がした後の文が読めている時だけにして、詰まってきた次のポケモンの上で A を押さないようにする。
+            FinishReleaseDialog(cancellationToken);
             Sleep(S.CursorWaitMilliseconds, cancellationToken);
 
-            // 4. 逃がした後の文はまだ実機で見ていないので、手持ちが 1 匹減ったかで確かめる。
-            int partyAfter;
-            using (Mat frame = CaptureBase(cancellationToken))
-            {
-                partyAfter = CountParty(frame);
-            }
+            // 4. 手持ちが 1 匹減ったかで確かめる。下の子が詰まってくる動きの途中を数えないよう、少しの間は数え直す。
+            int partyAfter = WaitForPartyCount(partyBefore - 1, cancellationToken);
 
             if (partyAfter != partyBefore - 1)
             {
@@ -188,6 +187,52 @@ namespace AutoGameApprication.EggHatching
             ShiftKeptShinyUp(slot);
 
             return true;
+        }
+
+        /// <summary>「（名前）を 逃がしてあげた」「ばいばい（名前）」の文か。</summary>
+        private static bool IsReleasedText(string text)
+        {
+            string plain = Plain(text);
+            return plain.Contains("逃かして", StringComparison.Ordinal) || plain.Contains("にかして", StringComparison.Ordinal) ||
+                   plain.Contains("はいはい", StringComparison.Ordinal) || plain.Contains("あけた", StringComparison.Ordinal);
+        }
+
+        /// <summary>逃がした後の文が読める間だけ A で送る。文が消えたら（下の案内だけになったら）押さずに戻る。</summary>
+        private void FinishReleaseDialog(CancellationToken cancellationToken)
+        {
+            for (int i = 0; i < 4; i++)
+            {
+                string text = ReadDialog(cancellationToken);
+                if (!IsReleasedText(text))
+                {
+                    return;
+                }
+
+                Press(SwitchButton.A, 800, $"逃がした後の会話を送る（{PokemonNameMatcher.Display(text)}）", cancellationToken);
+            }
+
+            _log("逃がした後の会話が消えません。これ以上 A は押さずに進みます。");
+        }
+
+        /// <summary>手持ちの数が wanted になるまで、2 秒ほど数え直す。ならなければ最後に数えた値を返す。</summary>
+        private int WaitForPartyCount(int wanted, CancellationToken cancellationToken)
+        {
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            while (true)
+            {
+                int count;
+                using (Mat frame = CaptureBase(cancellationToken))
+                {
+                    count = CountParty(frame);
+                }
+
+                if (count == wanted || clock.ElapsedMilliseconds >= 2000)
+                {
+                    return count;
+                }
+
+                Sleep(250, cancellationToken);
+            }
         }
 
         /// <summary>
@@ -207,6 +252,31 @@ namespace AutoGameApprication.EggHatching
             }
 
             return builder.ToString().Normalize(System.Text.NormalizationForm.FormC);
+        }
+
+        /// <summary>
+        /// 会話の文が wanted に合うまで、ボタンを押さずに読み直す（文が出きる前に読むと違う文字になるため）。
+        /// 時間内に合わなければ、最後に読めた文と false を返す。
+        /// </summary>
+        private (bool Matched, string Text) WaitForText(Func<string, bool> wanted, CancellationToken cancellationToken, int timeoutMilliseconds = 3000)
+        {
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            string text = string.Empty;
+            while (true)
+            {
+                text = ReadDialog(cancellationToken);
+                if (wanted(text))
+                {
+                    return (true, text);
+                }
+
+                if (clock.ElapsedMilliseconds >= timeoutMilliseconds)
+                {
+                    return (false, text);
+                }
+
+                Sleep(250, cancellationToken);
+            }
         }
 
         private static bool IsReleaseItem(string text)
@@ -244,6 +314,7 @@ namespace AutoGameApprication.EggHatching
         /// </summary>
         private bool MoveHighlightTo(Func<string, bool> wanted, string label, (int Left, int Right) columns, int maxPresses, SwitchButton button, CancellationToken cancellationToken)
         {
+            var waitForBand = System.Diagnostics.Stopwatch.StartNew();
             for (int pressed = 0; ; pressed++)
             {
                 Sleep(S.CursorWaitMilliseconds, cancellationToken);
@@ -255,6 +326,14 @@ namespace AutoGameApprication.EggHatching
                     return true;
                 }
 
+                if (texts.Count == 0 && waitForBand.ElapsedMilliseconds < 3000)
+                {
+                    // 黄色の帯がまだ出ていない（メニューや「はい／いいえ」が出きる前）。ボタンは押さずに読み直す。
+                    pressed--;
+                    continue;
+                }
+
+                waitForBand.Restart();
                 if (pressed >= maxPresses)
                 {
                     _log($"  {label}が見つかりません（黄色のカーソルの文字: {(texts.Count == 0 ? "なし" : string.Join(" / ", texts))}）。");

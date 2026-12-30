@@ -1,4 +1,4 @@
-using System.Text;
+﻿using System.Text;
 using OpenCvSharp;
 
 namespace AutoGameApprication.Automation.Vision;
@@ -199,6 +199,7 @@ public static class BoxScreenVision
             return 0;
         }
 
+        bool highlighted = false;
         using (var whole = new Mat(baseBgr, rect))
         {
             if (YellowFraction(whole) >= 0.3)
@@ -206,12 +207,47 @@ public static class BoxScreenVision
                 // カーソルのあるマスは黄色地で、上に三角の印が出る。三角をポケモンと数えないよう、上の 4 割を除いて比べる。
                 int top = rect.Height * 2 / 5;
                 rect = new Rect(rect.X, rect.Y + top, rect.Width, rect.Height - top);
+                highlighted = true;
             }
         }
 
         using var region = new Mat(baseBgr, rect);
         using Mat mask = ForegroundMask(region);
+        if (!highlighted)
+        {
+            // 黄色地のマスは地の色が三角と同じ色なので、上の 4 割を除くだけにする。
+            RemoveCursorTriangle(region, mask);
+        }
+
         return Cv2.CountNonZero(mask) / (double)(rect.Width * rect.Height);
+    }
+
+    /// <summary>
+    /// 空いた欄にカーソルがある時は、欄の地は黄色にならず、上の端から黄緑〜水色の三角の印だけが出る。
+    /// 実機の画像（逃がした後の手持ち6）では、この三角だけで 0.10〜0.15 になり、ポケモンがいると数えていた。
+    /// 三角の色（色相 25〜100、彩度 100 以上、明るさ 150 以上）の画素がまとまってあり、欄の上の端に触れている時だけ、
+    /// その画素と周りの数画素を数えないようにする。
+    /// </summary>
+    private static void RemoveCursorTriangle(Mat region, Mat foreground)
+    {
+        using var hsv = new Mat();
+        using var cursor = new Mat();
+        Cv2.CvtColor(region, hsv, ColorConversionCodes.BGR2HSV);
+        Cv2.InRange(hsv, new Scalar(25, 100, 150), new Scalar(100, 255, 255), cursor);
+        if (Cv2.CountNonZero(cursor) < 150)
+        {
+            return;
+        }
+
+        Rect box = Cv2.BoundingRect(cursor);
+        if (box.Y > 12)
+        {
+            return;
+        }
+
+        using Mat kernel = Cv2.GetStructuringElement(MorphShapes.Ellipse, new Size(9, 9));
+        Cv2.Dilate(cursor, cursor, kernel);
+        foreground.SetTo(Scalar.All(0), cursor);
     }
 
     /// <summary>黄色（カーソルのマスの地の色）の画素の割合。</summary>
