@@ -2346,13 +2346,22 @@ namespace AutoGameApprication.EggHatching
 
             foreach (BoxPosition cell in candidates)
             {
-                (string nickname, string species) = ReadSelectedName(cell, cancellationToken);
+                MoveCursor(cell, cancellationToken);
+                Sleep(S.CursorWaitMilliseconds, cancellationToken);
+                string nickname, species;
+                double score;
+                using (Mat frame = CaptureBase(cancellationToken))
+                {
+                    (nickname, species) = ReadNames(frame);
+                    score = BoxScreenVision.OccupancyScore(frame, cell);
+                }
+
                 if (string.IsNullOrWhiteSpace(nickname) && string.IsNullOrWhiteSpace(species))
                 {
                     return cell;
                 }
 
-                _log($"{cell}は空きに見えましたが「{PokemonNameMatcher.Display(string.IsNullOrWhiteSpace(nickname) ? species : nickname)}」がいるので、次の空きを探します。");
+                _log($"{cell}は空きに見えましたが「{PokemonNameMatcher.Display(string.IsNullOrWhiteSpace(nickname) ? species : nickname)}」がいるので、次の空きを探します（空きの判定 {score:F3}、しきい値 {BoxScreenVision.OccupiedThreshold:F3}）。");
             }
 
             return BoxPosition.None;
