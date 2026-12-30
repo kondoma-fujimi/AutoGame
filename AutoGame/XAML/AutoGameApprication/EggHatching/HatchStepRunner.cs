@@ -2013,10 +2013,18 @@ namespace AutoGameApprication.EggHatching
                         continue;
                     }
 
-                    string text = ReadDialog(cancellationToken);
+                    string text;
+                    bool dialogWindow;
+                    using (Mat frame = CaptureBase(cancellationToken))
+                    {
+                        text = ReadText(frame, DialogArea);
+                        dialogWindow = HasDialogWindow(frame);
+                    }
+
                     bool hatchDialog = text.Contains("うまれた", StringComparison.Ordinal) || text.Contains("生まれた", StringComparison.Ordinal) ||
                                        text.Contains("おや", StringComparison.Ordinal);
-                    otherDialogStreak = !hatchDialog && LooksLikeName(text) ? otherDialogStreak + 1 : 0;
+                    // 背景の模様を文字と読むことがあるので、画面の下に会話の窓（暗い地の枠）が出ている時だけ数える。
+                    otherDialogStreak = !hatchDialog && dialogWindow && LooksLikeName(text) ? otherDialogStreak + 1 : 0;
                     string? stuck = otherDialogStreak >= Math.Max(1, S.StuckDialogChecks)
                         ? $"孵化と関係のない会話が開いています（{PokemonNameMatcher.Display(text)}）"
                         : S.NoHatchProgressMinutes > 0 && progressClock.Elapsed.TotalMinutes >= S.NoHatchProgressMinutes
@@ -2030,7 +2038,13 @@ namespace AutoGameApprication.EggHatching
                         }
 
                         _controller.ReleaseAutomaticInputs();
-                        RecoverWhileHatching(stuck, cancellationToken);
+                        int remaining = RecoverWhileHatching(stuck, cancellationToken);
+                        if (expected - remaining != hatched)
+                        {
+                            _log($"手持ちのタマゴは残り {remaining} 個だったので、孵った数を {hatched} から {Math.Max(0, expected - remaining)} に直します。");
+                            hatched = Math.Clamp(expected - remaining, 0, expected);
+                        }
+
                         otherDialogStreak = 0;
                         progressClock.Restart();
                         dialogClock.Restart();
@@ -2064,6 +2078,29 @@ namespace AutoGameApprication.EggHatching
 
             _log($"タマゴ {hatched} 個が孵りました。");
             _lastHatchedCount = hatched;
+        }
+
+        /// <summary>会話の窓（画面の下の暗い地の枠）を見る範囲（1280x720 基準、窓の内側）。</summary>
+        private static readonly Rect DialogWindowArea = new(345, 540, 590, 100);
+
+        /// <summary>
+        /// 画面の下に会話の窓が出ているか。窓の内側はほぼ一色の暗い地なので、暗い画素が 7 割以上あるかで見る
+        /// （届いた画面では、会話の窓 0.88〜0.95、夜の町や夕方の町 0.43 以下、昼の町 0.1 以下）。
+        /// </summary>
+        public static bool HasDialogWindow(Mat baseBgr)
+        {
+            Rect area = DialogWindowArea.Intersect(new Rect(0, 0, baseBgr.Width, baseBgr.Height));
+            if (area.Width <= 0 || area.Height <= 0)
+            {
+                return false;
+            }
+
+            using var region = new Mat(baseBgr, area);
+            using var hsv = new Mat();
+            using var dark = new Mat();
+            Cv2.CvtColor(region, hsv, ColorConversionCodes.BGR2HSV);
+            Cv2.InRange(hsv, new Scalar(0, 0, 0), new Scalar(180, 139, 89), dark);
+            return Cv2.CountNonZero(dark) >= area.Width * area.Height * 0.7;
         }
 
         /// <summary>ボックスを開いて、手持ちのタマゴを数える（閉じてフィールドへ戻る）。</summary>
