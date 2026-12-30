@@ -155,7 +155,7 @@ namespace AutoGameApprication.EggHatching
             _log($"  会話: {prompt}");
 
             // 3. 最初は「いいえ」にあるので、黄色のカーソルが「はい」になるまで上を押す。
-            if (!MoveHighlightTo(IsYes, "「はい」", ConfirmColumns, Math.Max(2, S.ReleaseConfirmUpPresses + 1), SwitchButton.DpadUp, cancellationToken))
+            if (!MoveHighlightTo(IsYes, "「はい」", ConfirmColumns, Math.Max(2, S.ReleaseConfirmUpPresses + 1), SwitchButton.DpadUp, cancellationToken, IsNo))
             {
                 CancelRelease(cancellationToken);
                 throw new HatchStopException("「本当に 逃がしますか?」で「はい」にカーソルを合わせられませんでした。何も逃がさずに止めました。");
@@ -321,6 +321,13 @@ namespace AutoGameApprication.EggHatching
                                        !plain.Contains("はいはい", StringComparison.Ordinal) && plain.Length <= 4);
         }
 
+        /// <summary>「いいえ」の帯か。</summary>
+        private static bool IsNo(string text)
+        {
+            string plain = Plain(text);
+            return plain.Contains("いいえ", StringComparison.Ordinal) || plain == "いえ" || plain.EndsWith("いえ", StringComparison.Ordinal);
+        }
+
         /// <summary>手持ちのメニュー（移動する…逃がす・やめる）の帯を探す横の範囲（1280x720 基準）。左の手持ちの欄の黄色を含めない。</summary>
         private static readonly (int Left, int Right) MenuColumns = (268, 560);
 
@@ -338,37 +345,109 @@ namespace AutoGameApprication.EggHatching
         }
 
         /// <summary>
-        /// 黄色のカーソルの帯（メニューや「はい／いいえ」の選ばれている行）の文字を読み、wanted になるまで button を押す。合わせられたら true。
+        /// 黄色の帯（選ばれている行）の文字が wanted になるまで button を押す。押す前と後で、帯を何度か読み直して確かめる。
+        /// - wanted と読めた帯が 2 回続けて同じ位置にあれば合格（古い画面や読みちがいで A を押さないため）。
+        /// - 押すのは、帯が wanted でない文字（other があれば、それに当てはまる文字）と 2 回続けて同じ位置で読めた時だけ。
+        ///   読めない・読むたびに変わる時は、押さずに読み直す。
+        /// - 押した後は、帯の位置が押す前から変わるのを待ってから読む（1.5 秒たっても変わらなければ、押せていなかったとみなす）。
+        /// - 読めた文字は毎回ログに出す。3 秒読み直しても決められなければ、何もせずに false を返す。
         /// </summary>
-        private bool MoveHighlightTo(Func<string, bool> wanted, string label, (int Left, int Right) columns, int maxPresses, SwitchButton button, CancellationToken cancellationToken)
+        private bool MoveHighlightTo(Func<string, bool> wanted, string label, (int Left, int Right) columns, int maxPresses, SwitchButton button, CancellationToken cancellationToken,
+            Func<string, bool>? other = null)
         {
-            var waitForBand = System.Diagnostics.Stopwatch.StartNew();
-            for (int pressed = 0; ; pressed++)
+            const int settleMilliseconds = 3000;
+            const int moveMilliseconds = 1500;
+            var waiting = System.Diagnostics.Stopwatch.StartNew();
+            var sincePress = new System.Diagnostics.Stopwatch();
+            int pressed = 0;
+            int? pressedAtY = null;
+            (int Y, string Text, bool Wanted)? previous = null;
+            string lastSeen = "なし";
+            while (true)
             {
-                Sleep(S.CursorWaitMilliseconds, cancellationToken);
-                using Mat frame = CaptureBase(cancellationToken);
-                List<string> texts = HighlightBands(frame, columns).Select(band => ReadText(frame, band)).Where(text => text.Length > 0).ToList();
-                if (texts.Any(wanted))
+                Sleep(150, cancellationToken);
+                (int Y, string Text)? band;
+                using (Mat frame = CaptureBase(cancellationToken))
                 {
-                    _log($"  カーソルが{label}にあります（{string.Join(" / ", texts)}）。");
-                    return true;
+                    List<(int Y, string Text)> reads = HighlightBands(frame, columns)
+                        .Select(rect => (rect.Y, Text: ReadText(frame, rect)))
+                        .Where(read => read.Text.Length > 0)
+                        .ToList();
+                    int index = reads.FindIndex(read => wanted(read.Text));
+                    band = reads.Count == 0 ? null : reads[Math.Max(0, index)];
                 }
 
-                if (texts.Count == 0 && waitForBand.ElapsedMilliseconds < 3000)
+                string seen = band is { } b ? $"{b.Text}（y {b.Y}）" : "なし";
+                if (seen != lastSeen)
                 {
-                    // 黄色の帯がまだ出ていない（メニューや「はい／いいえ」が出きる前）。ボタンは押さずに読み直す。
-                    pressed--;
+                    _log($"    黄色のカーソルの文字: {seen}");
+                    lastSeen = seen;
+                }
+
+                // 押した後、帯がまだ押す前の位置にある間は、古い画面かもしれないので決めない。
+                if (pressedAtY is int before && band is { } moved && Math.Abs(moved.Y - before) <= 4 && sincePress.ElapsedMilliseconds < moveMilliseconds)
+                {
+                    previous = null;
                     continue;
                 }
 
-                waitForBand.Restart();
+                if (band is not { } now)
+                {
+                    previous = null;
+                    if (waiting.ElapsedMilliseconds >= settleMilliseconds)
+                    {
+                        _log($"  {label}が見つかりません（黄色のカーソルの文字が読めません）。");
+                        return false;
+                    }
+
+                    continue;
+                }
+
+                bool isWanted = wanted(now.Text);
+                bool same = previous is { } last && Math.Abs(last.Y - now.Y) <= 4 && last.Wanted == isWanted &&
+                            (isWanted || Plain(last.Text) == Plain(now.Text));
+                previous = (now.Y, now.Text, isWanted);
+                if (!same)
+                {
+                    if (waiting.ElapsedMilliseconds >= settleMilliseconds)
+                    {
+                        _log($"  {label}にあるか決められません（黄色のカーソルの文字: {now.Text}）。");
+                        return false;
+                    }
+
+                    continue;
+                }
+
+                if (isWanted)
+                {
+                    _log($"  カーソルが{label}にあります（{now.Text}）。");
+                    return true;
+                }
+
+                if (other is not null && !other(now.Text))
+                {
+                    // 「いいえ」とはっきり読めない時は押さない（押すと「はい」から外れることがある）。
+                    if (waiting.ElapsedMilliseconds >= settleMilliseconds)
+                    {
+                        _log($"  {label}にあるか決められません（黄色のカーソルの文字: {now.Text}）。");
+                        return false;
+                    }
+
+                    continue;
+                }
+
                 if (pressed >= maxPresses)
                 {
-                    _log($"  {label}が見つかりません（黄色のカーソルの文字: {(texts.Count == 0 ? "なし" : string.Join(" / ", texts))}）。");
+                    _log($"  {label}が見つかりません（黄色のカーソルの文字: {now.Text}）。");
                     return false;
                 }
 
-                Press(button, S.CursorWaitMilliseconds, $"{label}へ（{pressed + 1}）", cancellationToken);
+                pressed++;
+                pressedAtY = now.Y;
+                previous = null;
+                Press(button, S.CursorWaitMilliseconds, $"{label}へ（{pressed}）", cancellationToken);
+                sincePress.Restart();
+                waiting.Restart();
             }
         }
 
