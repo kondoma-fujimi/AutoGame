@@ -1,3 +1,4 @@
+using AutoGameApprication.Recording;
 using AutoGameApprication.Layout;
 using AutoGameApprication.Projects;
 using Microsoft.Win32;
@@ -31,8 +32,10 @@ namespace AutoGameApprication
             RefreshOutputDirectoryLabel();
             RefreshComPorts(_mainWindow.Settings.ComPortName);
             RefreshCaptureDevices();
+            VideoRecorder.Failed += OnRecordingFailed;
             Closed += (_, _) =>
             {
+                VideoRecorder.Failed -= OnRecordingFailed;
                 CloseDebugWindows();
                 _navigationWindow?.Close();
                 _autoGameWindow?.StopAutomation();
@@ -128,6 +131,15 @@ namespace AutoGameApprication
                 ShowOperationError(exception);
             }
         }
+
+        /// <summary>「録画」ボタンの録画が途中で失敗したら、止めるまで待たずに知らせる。</summary>
+        private void OnRecordingFailed(VideoRecorder recorder, string reason) => Dispatcher.BeginInvoke(() =>
+        {
+            if (_mainWindow.ClearFailedRecording(recorder))
+            {
+                StatusText.Text = $"録画できていません: {reason}";
+            }
+        });
 
         private void OpenSettingsMenuItem_Click(object sender, RoutedEventArgs e)
         {

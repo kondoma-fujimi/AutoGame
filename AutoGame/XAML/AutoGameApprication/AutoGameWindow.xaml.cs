@@ -39,8 +39,10 @@ namespace AutoGameApprication
                 Interval = TimeSpan.FromMilliseconds(250)
             };
             _statusTimer.Tick += (_, _) => UpdateStatus();
+            VideoRecorder.Failed += OnRecordingFailed;
             Closed += (_, _) =>
             {
+                VideoRecorder.Failed -= OnRecordingFailed;
                 StopAutomation();
                 // 閉じたときも入力内容をプロジェクトの設定に残す（プロジェクトの保存時に一緒に保存される）
                 ApplyToSettings();
@@ -496,6 +498,15 @@ namespace AutoGameApprication
                 AppLog.Write($"自動孵化開始エラー: {exception.Message}");
             }
         }
+
+        /// <summary>自動孵化の動画が録れていない時に、すぐ画面で知らせる（孵化は続ける）。</summary>
+        private void OnRecordingFailed(VideoRecorder recorder, string reason) => Dispatcher.BeginInvoke(() =>
+        {
+            if (IsRunning && Path.GetFileName(Path.GetDirectoryName(recorder.FilePath))!.StartsWith("孵化_", StringComparison.Ordinal))
+            {
+                MessageText.Text = $"動画を録れていません（孵化は続けます）: {reason}";
+            }
+        });
 
         /// <summary>この実行の動画を、Capture 先の video\孵化_日時 フォルダーに録画する。</summary>
         private HatchVideoDirector CreateVideoDirector()

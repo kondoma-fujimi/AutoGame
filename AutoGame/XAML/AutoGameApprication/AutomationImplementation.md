@@ -38,7 +38,7 @@ Control画面の「Capture先変更」で保存フォルダーを選択し、「
 
 `Recording/AppScreenComposer`が、アプリの画面（ゲーム画面・ログ・AUTO・ゲーム操作）を実際と同じ並びで1920x1080にまとめます。パソコンの画面を撮るのではなくアプリの画面だけを描くので、ほかのソフトや通知は入りません。ゲームの映像は毎回、ほかの画面は順に描き直します（ゲーム操作は1秒に4回）。
 
-`Recording/VideoRecorder`が、まとめた画面を1秒30枚で受け取り、Windowsの機能（`WindowsVideoEncoder`）でH.264のmp4にします。1920x1080で1分約60MBです。録画に失敗しても、ログに書いて録画だけをやめます。AI学習用の「画面と操作の記録」（`Dataset/GameplayRecorder`）とは別の機能です。
+`Recording/VideoRecorder`が、まとめた画面を1秒30枚で受け取り、Windowsの機能（`WindowsVideoEncoder`）でH.264のmp4にします。1920x1080で1分約60MBです。GPUは使いません（実機のPCでは、GPUを使う設定にすると必ず失敗したため）。録画に失敗すると、すぐに画面とログへ理由を出し、録画だけをやめます。AI学習用の「画面と操作の記録」（`Dataset/GameplayRecorder`）とは別の機能です。
 
 - Control画面の「録画」ボタン: `video\録画_日時.mp4`
 - AUTOの「動画を残す」（既定はオン）: `video\孵化_日時\`に、`HatchVideoDirector`が工程に合わせて分けて保存します。
