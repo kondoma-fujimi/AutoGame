@@ -37,6 +37,7 @@
     <Color x:Key="DexButtonBorderColor">#26323A</Color>
     <Color x:Key="DexLampCyanColor">#64E6FF</Color>
     <Color x:Key="DexLampCyanStrokeColor">#173D52</Color>
+    <Color x:Key="DexLampConnectedColor">#4FF0D8</Color>
     <Color x:Key="DexLampYellowColor">#FFD45C</Color>
     <Color x:Key="DexLampYellowStrokeColor">#663A23</Color>
     <Color x:Key="DexLampBlueColor">#48B8F2</Color>
@@ -68,6 +69,7 @@
     <SolidColorBrush x:Key="DexButtonBorderBrush" Color="{StaticResource DexButtonBorderColor}" />
     <SolidColorBrush x:Key="DexLampCyanBrush" Color="{StaticResource DexLampCyanColor}" />
     <SolidColorBrush x:Key="DexLampCyanStrokeBrush" Color="{StaticResource DexLampCyanStrokeColor}" />
+    <SolidColorBrush x:Key="DexLampConnectedBrush" Color="{StaticResource DexLampConnectedColor}" />
     <SolidColorBrush x:Key="DexLampYellowBrush" Color="{StaticResource DexLampYellowColor}" />
     <SolidColorBrush x:Key="DexLampYellowStrokeBrush" Color="{StaticResource DexLampYellowStrokeColor}" />
     <SolidColorBrush x:Key="DexLampBlueBrush" Color="{StaticResource DexLampBlueColor}" />

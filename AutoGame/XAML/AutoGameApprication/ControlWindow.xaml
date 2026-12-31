@@ -16,7 +16,7 @@
             <Setter Property="Margin" Value="2,3" />
         </Style>
         <!-- Pad・Capture board・ScreenShot・Rec：カプセル形＋左に小さいランプ。
-             ランプは、押している間と、Tag が On の間（Pad と Capture board がつながっている間）に青緑に点灯する。 -->
+             ランプは、押している間は水色、Tag が On の間（Pad と Capture board がつながっている間）は緑寄りの青緑に点灯する。 -->
         <Style x:Key="RoundToolbarButtonStyle"
                TargetType="Button"
                BasedOn="{StaticResource ToolbarButtonStyle}">
@@ -63,7 +63,7 @@
                                 <Setter TargetName="Lamp" Property="Fill" Value="{StaticResource DexLampCyanBrush}" />
                             </Trigger>
                             <Trigger Property="Tag" Value="On">
-                                <Setter TargetName="Lamp" Property="Fill" Value="{StaticResource DexLampCyanBrush}" />
+                                <Setter TargetName="Lamp" Property="Fill" Value="{StaticResource DexLampConnectedBrush}" />
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter Property="Opacity" Value="0.4" />
