@@ -29,6 +29,9 @@ namespace AutoGameApprication
         /// <summary>孵化メニュー（AUTO）で入力した内容。</summary>
         public EggHatchSettings EggHatch { get; set; } = new();
 
+        /// <summary>AUTO 画面の「フィールドの色違い探し」で選んだ内容。</summary>
+        public FieldSearch.FieldSearchSettings FieldSearch { get; set; } = new();
+
         /// <summary>キャラクター移動（マップの目的地・記録したルート）。</summary>
         public global::AutoGameApprication.Navigation.NavigationSettings Navigation { get; set; } = new();
     }

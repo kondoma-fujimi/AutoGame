@@ -60,7 +60,7 @@ namespace AutoGameApprication.FieldSearch
                 lastArrival.Restart();
                 using (frame)
                 {
-                    bool onField = FieldScreen.HasMiniMap(frame);
+                    bool onField = FieldScreen.Prepare(frame);
                     List<FieldDetection> detections = onField ? detector.Detect(frame) : new List<FieldDetection>();
                     checkedCount += onField ? 1 : 0;
                     seen = Math.Max(seen, detections.Count);

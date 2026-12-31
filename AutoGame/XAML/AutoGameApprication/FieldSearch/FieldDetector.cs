@@ -85,6 +85,7 @@ namespace AutoGameApprication.FieldSearch
 
                 double ratio = FieldScreen.ColorRatio(frame, box, Target.Shiny);
                 bool shiny = ratio >= Target.Shiny.MinRatio &&
+                    (Target.Unlike is null || FieldScreen.ColorRatio(frame, box, Target.Unlike) < ratio * Target.Unlike.MinRatio) &&
                     (Target.Around is null || FieldScreen.AroundRatio(frame, box, Target.Around) >= Target.Around.MinRatio);
                 found.Add(new FieldDetection(box, score, ratio, shiny));
             }

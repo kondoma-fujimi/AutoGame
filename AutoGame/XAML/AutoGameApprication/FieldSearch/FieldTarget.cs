@@ -6,10 +6,12 @@ namespace AutoGameApprication.FieldSearch
     /// <summary>色の範囲と、その色が要る割合（OpenCV の HSV。色相 0〜179、彩度・明るさ 0〜255）。</summary>
     public sealed class FieldColor
     {
+        /// <summary>HueMax より大きければ、179 と 0 をまたぐ範囲（赤）。</summary>
         public int HueMin { get; set; }
         public int HueMax { get; set; }
         public int SaturationMin { get; set; }
         public int ValueMin { get; set; }
+        public int ValueMax { get; set; } = 255;
 
         /// <summary>この色の部分がこの割合以上なら当てはまるとみなす。</summary>
         public double MinRatio { get; set; } = 0.05;
@@ -34,6 +36,12 @@ namespace AutoGameApprication.FieldSearch
 
         /// <summary>まわりにあるはずの色（水の中のポケモンなら水の色）。枠の外側を見る。null なら見ない。</summary>
         public FieldColor? Around { get; set; }
+
+        /// <summary>
+        /// 似た色を持つ別のポケモンの色（ヘイラッシャの色違いなら、縁が黄色いカジリガメの茶色い甲羅）。
+        /// 枠の中で、この色が色違いの色の MinRatio 倍以上あれば、色違いとみなさない。null なら見ない。
+        /// </summary>
+        public FieldColor? Unlike { get; set; }
 
         [System.Text.Json.Serialization.JsonIgnore]
         public string ModelPath { get; private set; } = string.Empty;

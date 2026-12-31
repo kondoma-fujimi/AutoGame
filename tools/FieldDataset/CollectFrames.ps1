@@ -5,7 +5,7 @@
   CollectFrames.ps1 -Rounds 5 -Force          岸の上から見下ろす
   CollectFrames.ps1 -Rounds 5 -Shore -Force   下の波打ちぎわから、低い目線で見る（始める時も波打ちぎわに立たせておく）
   先に「画面と操作の記録」を始め、主人公を小島に立たせ、メニューのカーソルを「ピクニック」にしておく（一度ピクニックを開けばよい）。1 回ごとに「区切るだけ」を押す。
-  戦闘になった時は「にげる」を選んで続ける。それでもマップが開かない時は止まる。スリープ防止は先に pause にする。
+  戦闘になった時は「にげる」を選んで続ける。アプリの「フィールドの色違い探し」で見張っていれば、候補が見えた時に次の操作を送らず止まる。それでもマップが開かない時は止まる。スリープ防止は先に pause にする。
 #>
 param([int]$Rounds=1,[switch]$Shore,[switch]$Force)
 $ErrorActionPreference='Stop'
@@ -16,7 +16,11 @@ $tools=Split-Path $PSScriptRoot
 $data=Join-Path $tools '..\AutoGame\XAML\AutoGameApprication\bin\Debug\net8.0-windows10.0.19041.0\dataset'
 $session=Get-ChildItem $data -Directory | Sort-Object Name | Select-Object -Last 1
 $frames=Join-Path $session.FullName 'frames'
-function Send($steps){ [void](& "$tools\MoveStick\MoveStick.ps1" -Steps $steps -Force) }
+# アプリの「フィールドの色違い探し」が候補を見つけると、画像が増える。その時は飛び直さず、その場で止まる
+$found=Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'AutoGame\FieldSearch'
+$began=Get-Date
+function Assert-NoShiny{ $f=Get-ChildItem $found -Filter 'shiny_*.png' -ErrorAction SilentlyContinue | Where-Object LastWriteTime -gt $began | Select-Object -First 1; if($f){ throw "色違い候補が見えたので、操作を止めました: $($f.FullName)" } }
+function Send($steps){ Assert-NoShiny; [void](& "$tools\MoveStick\MoveStick.ps1" -Steps $steps -Force) }
 function Latest{ $all=[IO.Directory]::GetFiles($frames,'*.jpg'); [Array]::Sort($all); $all[$all.Length-2] }  # 最後の 1 枚は書きかけかもしれない
 # マップの上の白い帯（1280×720 の画面で y=107）が見えているか
 function Test-Map{

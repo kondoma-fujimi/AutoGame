@@ -1,0 +1,90 @@
+using AutoGameApprication.Automation.Vision;
+using AutoGameApprication.Controller;
+using AutoGameApprication.PokemonData;
+using OpenCvSharp;
+
+namespace AutoGameApprication.EggHatching
+{
+    // フィールドの色違い探しから使う操作。メニュー・ピクニック・戦闘の扱いは孵化と同じものを使う。
+    public sealed partial class HatchStepRunner
+    {
+        /// <summary>戦闘中に Y で開く「様子を見る」の画面で、相手の名前が出る場所。</summary>
+        private static readonly Rect OpponentNameArea = new(545, 94, 165, 36);
+
+        /// <summary>
+        /// 探しているポケモンの名前。指定すると、戦闘になった時に相手の名前を確かめ、これと同じ時と読めない時は逃げずに止める。
+        /// null なら確かめずに逃げる（孵化。色違いはタマゴから出るので、野生の相手は見ない）。
+        /// </summary>
+        public string? WantedPokemon { get; init; }
+
+        /// <summary>ピクニックを開いてすぐ終わる。まわりのポケモンが入れ替わる。</summary>
+        public void RefreshFieldPokemon(CancellationToken cancellationToken)
+        {
+            StartPicnic(cancellationToken);
+            QuitPicnicIfOpen(cancellationToken);
+        }
+
+        /// <summary>戦闘中なら逃げて true を返す。逃げてはいけない相手なら HatchStopException で止める。</summary>
+        public bool HandleBattle(CancellationToken cancellationToken) => EscapeIfInBattle(cancellationToken);
+
+        /// <summary>途中で止まった時に、開いている画面を閉じてフィールドへ戻す。</summary>
+        public void ReturnToField(CancellationToken cancellationToken)
+        {
+            RecoverToField(cancellationToken);
+            QuitPicnicIfOpen(cancellationToken);
+        }
+
+        /// <summary>逃げてよい相手か確かめる。探しているポケモンか、名前が読めなければ止める。</summary>
+        private void StopIfWanted(string wanted, CancellationToken cancellationToken)
+        {
+            for (int attempt = 0; attempt < 3; attempt++)
+            {
+                Press(SwitchButton.Y, 1200, "相手の名前を見る", cancellationToken, confirm: false);
+                string text;
+                using (Mat frame = CaptureBase(cancellationToken))
+                {
+                    text = ReadText(frame, OpponentNameArea);
+                }
+
+                Press(SwitchButton.B, 1200, "戦闘のコマンドへ戻る", cancellationToken, confirm: false);
+                if (PokemonNameMatcher.Matches(text, wanted))
+                {
+                    throw new HatchStopException($"{wanted}と戦闘になったので、逃げずに止めました。色違いか、画面を確かめてください。");
+                }
+
+                if (FindOtherSpecies(text, wanted, PokemonDatabase.ForGame(_settings.GameTitleId).Select(entry => entry.Name)) is { } species)
+                {
+                    _log($"戦闘の相手は{species}です。{wanted}ではないので逃げます。");
+                    return;
+                }
+
+                _log($"戦闘の相手の名前が読めません（読めた文字: {PokemonNameMatcher.Display(text)}）。");
+            }
+
+            throw new HatchStopException("戦闘になりましたが、相手の名前が読めないので、逃げずに止めました。画面を確かめてください。");
+        }
+
+        /// <summary>
+        /// 読んだ文字に当たるポケモン。文字認識の 1 文字違い（ストライク → ストライワ など）は、4 文字以上の名前なら許す。
+        /// 決まらない時と、探しているポケモンの名前にも似ている時は null。
+        /// </summary>
+        internal static string? FindOtherSpecies(string text, string wanted, IEnumerable<string> names)
+        {
+            // 同じ画像を何通りかで読んだ結果が空白で並ぶので、1 つずつ比べる。
+            string[] words = text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(PokemonNameMatcher.Loose).ToArray();
+            string target = PokemonNameMatcher.Loose(wanted);
+            if (words.Any(word => PokemonNameMatcher.Distance(word, target) <= target.Length / 2))
+            {
+                return null;
+            }
+
+            return names
+                .Select(name => (Name: name, Key: PokemonNameMatcher.Loose(name)))
+                .Select(entry => (entry.Name, entry.Key, Distance: words.Select(word => PokemonNameMatcher.Distance(word, entry.Key)).DefaultIfEmpty(int.MaxValue).Min()))
+                .Where(entry => entry.Distance == 0 || (entry.Distance == 1 && entry.Key.Length >= 4))
+                .OrderBy(entry => entry.Distance)
+                .Select(entry => entry.Name)
+                .FirstOrDefault();
+        }
+    }
+}

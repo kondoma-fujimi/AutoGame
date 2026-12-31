@@ -20,23 +20,53 @@ namespace AutoGameApprication
 
         private readonly MainWindow _mainWindow;
         private readonly Func<SwitchController> _ensureController;
-        private readonly Func<bool> _isFieldRouteRunning;
         private readonly DispatcherTimer _statusTimer;
         private CancellationTokenSource? _runCancellation;
         private HatchStepRunner? _runner;
         private volatile GameState _currentStep = GameState.FlyToTown;
 
+        /// <summary>自動孵化が動いているか。</summary>
         public bool IsRunning => _runCancellation is not null;
+
+        /// <summary>フィールドの色違い探しで Switch を操作しているか（見張るだけの時は false）。</summary>
+        public bool IsFieldSearchOperating => FieldPanel.IsOperating;
+
+        public void StopFieldSearch() => FieldPanel.Stop();
+
+        /// <summary>「フィールドの色違い探し」に切り替える。自動孵化が動いている間は切り替えない。</summary>
+        public void ShowFieldSearch()
+        {
+            if (!IsRunning)
+            {
+                ShowMode(field: true);
+            }
+        }
+
+        private void FieldModeButton_Changed(object sender, RoutedEventArgs e) => ShowMode(FieldModeButton.IsChecked == true);
+
+        private void ShowMode(bool field)
+        {
+            HatchModeButton.IsChecked = !field;
+            FieldModeButton.IsChecked = field;
+            HatchPanel.Visibility = field ? Visibility.Collapsed : Visibility.Visible;
+            FieldPanel.Visibility = field ? Visibility.Visible : Visibility.Collapsed;
+            Tag = field ? "AUTO SHINY" : "AUTO HATCH";
+        }
+
+        /// <summary>どちらかが動いている間は切り替えられないようにする（2 つが同時に操作しないように）。</summary>
+        private void UpdateModeButtons() =>
+            HatchModeButton.IsEnabled = FieldModeButton.IsEnabled = !IsRunning && !FieldPanel.IsRunning;
 
         /// <param name="ensureController">接続中のコントローラーを返す。未接続ならつなぎ、つなげなければ例外を投げる。</param>
         public AutoGameWindow(
             MainWindow mainWindow,
-            Func<SwitchController> ensureController, Func<bool> isFieldRouteRunning)
+            Func<SwitchController> ensureController)
         {
             _mainWindow = mainWindow;
             _ensureController = ensureController;
-            _isFieldRouteRunning = isFieldRouteRunning;
             InitializeComponent();
+            FieldPanel.Attach(mainWindow, ensureController);
+            FieldPanel.RunningChanged += UpdateModeButtons;
             _statusTimer = new DispatcherTimer
             {
                 Interval = TimeSpan.FromMilliseconds(250)
@@ -51,7 +81,11 @@ namespace AutoGameApprication
                 ApplyToSettings();
             };
             // デバッグ画面で変えた「最初からやり直す」を、この画面に戻った時に見せ直す。
-            Activated += (_, _) => ShowRepeatUntilShiny();
+            Activated += (_, _) =>
+            {
+                ShowRepeatUntilShiny();
+                FieldPanel.RefreshChoices();
+            };
             LoadFromSettings();
             if (!HatchStatusReporter.Notifiers.Contains(DiscordWebhookNotifier.Instance))
             {
@@ -105,11 +139,18 @@ namespace AutoGameApprication
             ContinueAfterShinyCheckBox.IsChecked = egg.ContinueAfterShiny;
             ShowRepeatUntilShiny();
             RecordVideoCheckBox.IsChecked = egg.RecordVideo;
+            FieldPanel.LoadFromSettings();
+            if (!IsRunning && !FieldPanel.IsRunning)
+            {
+                ShowMode(settings.FieldSearch.Selected);
+            }
         }
 
         /// <summary>画面の入力内容をプロジェクトの設定に書き込む。</summary>
         public void ApplyToSettings()
         {
+            FieldPanel.ApplyToSettings();
+            _mainWindow.Settings.FieldSearch.Selected = FieldModeButton.IsChecked == true;
             EggHatchSettings egg = EggSettings;
             ReadSelection(Parent1ComboBox, Parent1BoxComboBox, egg.Parent1);
             ReadSelection(Parent2ComboBox, Parent2BoxComboBox, egg.Parent2);
@@ -421,11 +462,6 @@ namespace AutoGameApprication
 
             try
             {
-                if (_isFieldRouteRunning())
-                {
-                    throw new InvalidOperationException("フィールドの色違い探しが操作中です。止めてから始めてください。");
-                }
-
                 // コントローラーも、未接続のときだけここでつなぐ。
                 SwitchController controller = _ensureController();
 
@@ -584,6 +620,7 @@ namespace AutoGameApprication
         /// <summary>実行中の工程を止める（ボタン操作の合間で止まり、押しっぱなしの入力は離す）。</summary>
         public void StopAutomation()
         {
+            StopFieldSearch();
             try
             {
                 _runCancellation?.Cancel();
@@ -615,6 +652,7 @@ namespace AutoGameApprication
 
         private void UpdateStatus()
         {
+            UpdateModeButtons();
             if (_runCancellation is null)
             {
                 StatusText.Text = "停止中";

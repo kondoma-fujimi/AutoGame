@@ -1,0 +1,338 @@
+using System.IO;
+using System.Media;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using AutoGameApprication.Automation.Vision;
+using AutoGameApprication.EggHatching;
+using AutoGameApprication.Navigation;
+
+namespace AutoGameApprication.FieldSearch
+{
+    /// <summary>AUTO 画面の中の「フィールドの色違い探し」。見張って、色違い候補が見えたら操作を止めて知らせる。</summary>
+    public partial class FieldSearchPanel : UserControl
+    {
+        private const string IslandOperation = "湖の小島をくり返す（飛び直して、水面を見回す）";
+        private const string NoOperation = "操作しない（見張るだけ）";
+
+        private readonly DispatcherTimer _soundTimer = new() { Interval = TimeSpan.FromSeconds(1.5) };
+        private MainWindow _mainWindow = null!;
+        private Func<SwitchController> _ensureController = null!;
+        private CancellationTokenSource? _cancellation;
+        private int _soundsLeft;
+        private volatile string _progress = string.Empty;
+
+        public FieldSearchPanel()
+        {
+            InitializeComponent();
+            _soundTimer.Tick += (_, _) =>
+            {
+                SystemSounds.Exclamation.Play();
+                if (--_soundsLeft <= 0)
+                {
+                    _soundTimer.Stop();
+                }
+            };
+        }
+
+        /// <summary>Switch を操作している間は true（見張るだけの時は false）。</summary>
+        public bool IsOperating { get; private set; }
+
+        public bool IsRunning => _cancellation is not null;
+
+        /// <summary>始めた時と終わった時に呼ぶ。</summary>
+        public event Action? RunningChanged;
+
+        private FieldSearchSettings Settings => _mainWindow.Settings.FieldSearch ??= new FieldSearchSettings();
+
+        public void Attach(MainWindow mainWindow, Func<SwitchController> ensureController)
+        {
+            _mainWindow = mainWindow;
+            _ensureController = ensureController;
+        }
+
+        public void LoadFromSettings()
+        {
+            RepeatTextBox.Text = Math.Max(0, Settings.Repeat).ToString();
+            SoundCheckBox.IsChecked = Settings.Sound;
+            LoadChoices(Settings.Target, Settings.Operation);
+        }
+
+        public void ApplyToSettings()
+        {
+            Settings.Target = (TargetComboBox.SelectedItem as FieldTarget)?.Name ?? Settings.Target;
+            Settings.Operation = OperationComboBox.SelectedItem as string ?? string.Empty;
+            Settings.Sound = SoundCheckBox.IsChecked == true;
+            if (int.TryParse(RepeatTextBox.Text, out int repeat) && repeat >= 0)
+            {
+                Settings.Repeat = repeat;
+            }
+        }
+
+        /// <summary>一覧を読み直す。「移動」の画面でルートを足した後に戻ってきた時も出るように、選んだものは残す。</summary>
+        public void RefreshChoices()
+        {
+            if (!IsRunning)
+            {
+                LoadChoices((TargetComboBox.SelectedItem as FieldTarget)?.Name ?? Settings.Target, OperationComboBox.SelectedItem as string);
+            }
+        }
+
+        public static string ImageFolder =>
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "AutoGame", "FieldSearch");
+
+        private void LoadChoices(string? target, string? operation)
+        {
+            List<FieldTarget> targets = FieldTarget.LoadAll(FieldTarget.DefaultFolder, message => AppLog.Write($"[色違い探し] {message}"));
+            TargetComboBox.ItemsSource = targets;
+            TargetComboBox.SelectedItem = targets.FirstOrDefault(item => item.Name == target) ?? targets.FirstOrDefault();
+            StartButton.IsEnabled = targets.Count > 0;
+            StatusText.Text = targets.Count > 0 ? "停止中" : $"AI のファイルがありません。{FieldTarget.DefaultFolder} に置いてください。";
+
+            var operations = new List<string> { IslandOperation, NoOperation };
+            operations.AddRange(_mainWindow.Settings.Navigation.Routes.Select(item => item.Name));
+            OperationComboBox.ItemsSource = operations;
+            OperationComboBox.SelectedItem = operation is not null && operations.Contains(operation) ? operation : IslandOperation;
+        }
+
+        private async void StartButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (IsRunning || TargetComboBox.SelectedItem is not FieldTarget target)
+            {
+                return;
+            }
+
+            string operation = OperationComboBox.SelectedItem as string ?? NoOperation;
+            Action<CancellationToken>? operate = null;
+            try
+            {
+                if (operation != NoOperation)
+                {
+                    if (!int.TryParse(RepeatTextBox.Text, out int repeat) || repeat < 0)
+                    {
+                        throw new InvalidOperationException("くり返す回数には 0 以上の数字を入れてください。0 なら見つかるまで続けます。");
+                    }
+
+                    // 未接続ならここでつなぐ。
+                    SwitchController controller = _ensureController();
+                    operate = token => Operate(target.Name, operation, controller, repeat, token);
+                }
+
+                _mainWindow.EnsureCapturing();
+                if (!_mainWindow.IsCapturing)
+                {
+                    throw new InvalidOperationException("映像がありません。ゲーム操作画面の「Capture board」でキャプチャボードに接続してください。");
+                }
+            }
+            catch (Exception exception)
+            {
+                MessageText.Text = exception.Message;
+                return;
+            }
+
+            ApplyToSettings();
+            Keyboard.ClearFocus();
+            using var cancellation = new CancellationTokenSource();
+            _cancellation = cancellation;
+            IsOperating = operate is not null;
+            _progress = string.Empty;
+            _soundTimer.Stop();
+            SetRunning(true);
+            string message;
+            ShinyFound? found = null;
+            try
+            {
+                (found, message) = await Task.Run(() => Search(target, operation, operate, cancellation.Token));
+            }
+            catch (OperationCanceledException)
+            {
+                message = "停止しました。";
+            }
+            catch (Exception exception)
+            {
+                message = $"止まりました: {exception.Message}";
+                DiscordWebhookNotifier.Instance.NotifyFieldSearch(false, message, null);
+            }
+            finally
+            {
+                _cancellation = null;
+                IsOperating = false;
+            }
+
+            AppLog.Write($"[色違い探し] {message}");
+            SetRunning(false);
+            MessageText.Text = message;
+            StatusText.Text = "停止中";
+            if (found is not null)
+            {
+                ShowFound(found, message);
+            }
+        }
+
+        /// <summary>見張りと操作を同時に動かす。先に終わった方に合わせて、もう片方も止める。</summary>
+        private (ShinyFound? Found, string Message) Search(FieldTarget target, string operation, Action<CancellationToken>? operate, CancellationToken cancellationToken)
+        {
+            using var watch = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            using var play = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            var watcher = new FieldWatcher(target, _mainWindow.TryCopyLatestFrame, ImageFolder);
+            watcher.StatusChanged += ShowStatus;
+            using var ready = new ManualResetEventSlim();
+            watcher.Ready += ready.Set;
+            // 見張りがエラーで終わった時も、見えていないまま操作を続けない。
+            Task<ShinyFound> watching = Task.Run(() =>
+            {
+                try
+                {
+                    return watcher.Run(play.Cancel, watch.Token);
+                }
+                finally
+                {
+                    play.Cancel();
+                }
+            });
+
+            Exception? operationError = null;
+            bool finished = false;
+            if (operate is not null)
+            {
+                try
+                {
+                    // 見張れるようになってから操作を始める（準備の間に通り過ぎないように）。
+                    ready.Wait(play.Token);
+                    operate(play.Token);
+                    finished = true;
+                }
+                catch (OperationCanceledException)
+                {
+                    // 色違い候補が見えたか、止められた。
+                }
+                catch (Exception exception)
+                {
+                    operationError = exception;
+                }
+
+                if (finished || operationError is not null)
+                {
+                    watch.Cancel();
+                }
+            }
+
+            try
+            {
+                ShinyFound found = watching.GetAwaiter().GetResult();
+                return (found, $"色違いらしい{found.Name}が見えました！{(operate is null ? "" : "操作を止めました。")}画面を確かめてください。");
+            }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                if (operationError is not null)
+                {
+                    throw new InvalidOperationException($"「{operation}」の操作で止まりました。{operationError.Message}", operationError);
+                }
+
+                string done = $"「{operation}」のくり返しが終わりました（{_progress}）。色違いらしい{target.Name}は見えませんでした。";
+                DiscordWebhookNotifier.Instance.NotifyFieldSearch(false, done, null);
+                return (null, done);
+            }
+        }
+
+        private void Operate(string target, string operation, SwitchController controller, int repeat, CancellationToken cancellationToken)
+        {
+            using TemplateVisionAnalyzer analyzer = TemplateVisionAnalyzer.TryLoadDefault(out string? error)
+                ?? throw new InvalidOperationException($"画面判定テンプレートを読み込めませんでした（{error}）。");
+            void Log(string message) => AppLog.Write($"[色違い探し] {message}");
+            void StartRound(int count)
+            {
+                _progress = repeat == 0 ? $"{count} 回目" : $"{count} / {repeat} 回目";
+                Log(_progress);
+            }
+
+            NavigationRunner.RunWithAutomaticMode(controller, () =>
+            {
+                if (operation == IslandOperation)
+                {
+                    new IslandPatrol(controller, _mainWindow.TryCopyLatestFrame, analyzer, _mainWindow.Settings, _mainWindow.ControllerProfile, target, Log)
+                        .Run(repeat, StartRound, cancellationToken);
+                    return;
+                }
+
+                MovementRoute route = _mainWindow.Settings.Navigation.FindRoute(operation)
+                    ?? throw new InvalidOperationException($"ルート「{operation}」がありません。");
+                var runner = new NavigationRunner(controller, _mainWindow.TryCopyLatestFrame, analyzer, _mainWindow.Settings.Navigation, _mainWindow.ControllerProfile, Log);
+                for (int count = 1; repeat == 0 || count <= repeat; count++)
+                {
+                    StartRound(count);
+                    runner.PlayRoute(route, cancellationToken);
+                }
+            });
+        }
+
+        private void ShowStatus(FieldWatchStatus status) => Dispatcher.BeginInvoke(() =>
+        {
+            if (_cancellation is null)
+            {
+                return;
+            }
+
+            string state = status.OnField ? $"今 {status.Visible} 匹見えています" : "フィールドの画面ではないので待っています";
+            StatusText.Text = $"見張り中：{(_progress.Length > 0 ? _progress + "、" : "")}{state}（{status.Checked} 枚確認、1 枚 {status.Milliseconds:F0} ミリ秒）";
+        });
+
+        private void ShowFound(ShinyFound found, string message)
+        {
+            if (found.ImagePath is { } path)
+            {
+                try
+                {
+                    var image = new BitmapImage();
+                    image.BeginInit();
+                    image.CacheOption = BitmapCacheOption.OnLoad;
+                    image.UriSource = new Uri(path);
+                    image.EndInit();
+                    FoundImage.Source = image;
+                    FoundImage.Visibility = Visibility.Visible;
+                }
+                catch (Exception exception) when (exception is IOException or NotSupportedException)
+                {
+                    AppLog.Write($"[色違い探し] 画像を表示できませんでした: {exception.Message}");
+                }
+            }
+
+            DiscordWebhookNotifier.Instance.NotifyFieldSearch(true, message, found.ImagePath);
+            if (SoundCheckBox.IsChecked == true)
+            {
+                _soundsLeft = 20;
+                SystemSounds.Exclamation.Play();
+                _soundTimer.Start();
+            }
+
+            Window.GetWindow(this)?.Activate();
+        }
+
+        private void SetRunning(bool running)
+        {
+            StartButton.IsEnabled = !running;
+            StopButton.IsEnabled = running;
+            TargetComboBox.IsEnabled = OperationComboBox.IsEnabled = RepeatTextBox.IsEnabled = !running;
+            RunningChanged?.Invoke();
+            if (running)
+            {
+                MessageText.Text = string.Empty;
+                StatusText.Text = "準備しています…";
+                FoundImage.Visibility = Visibility.Collapsed;
+            }
+        }
+
+        private void StopButton_Click(object sender, RoutedEventArgs e) => Stop();
+
+        public void Stop()
+        {
+            _soundTimer.Stop();
+            _cancellation?.Cancel();
+        }
+
+        private void NotifyButton_Click(object sender, RoutedEventArgs e) =>
+            new NotificationSettingsWindow { Owner = Window.GetWindow(this) }.ShowDialog();
+    }
+}

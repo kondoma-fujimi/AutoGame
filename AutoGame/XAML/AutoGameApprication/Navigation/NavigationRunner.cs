@@ -142,6 +142,27 @@ namespace AutoGameApprication.Navigation
         }
 
         /// <summary>
+        /// すぐ近くにある場所（name の札）へ飛ぶ。札が出た時だけ決定するので、離れた所では飛ばずに止まる。
+        /// </summary>
+        public void FlyToNearby(string name, CancellationToken cancellationToken)
+        {
+            for (int attempt = 1; attempt <= 3; attempt++)
+            {
+                // 開いた直後は、主人公の位置が画面の真ん中に来る。
+                OpenMap(cancellationToken);
+                if (CreateNavigator().TryNearbyLabel(name, Math.Max(50, Map.NearbyNudgeMilliseconds), cancellationToken, diagonal: true))
+                {
+                    ConfirmFly(name, cancellationToken);
+                    return;
+                }
+
+                Press(SwitchButton.B, 100, 1500, cancellationToken);
+            }
+
+            throw new NavigationException($"近くに「{name}」の札が見つかりません。主人公を「{name}」に立たせてから始めてください。");
+        }
+
+        /// <summary>
         /// マップを開き、全体図でプレイヤーのアイコンを探して、地図画像での現在地とエリアを返す。
         /// マップは開いたまま（縮尺は元に戻す）。分からなければ null。
         /// </summary>
@@ -372,10 +393,40 @@ namespace AutoGameApprication.Navigation
                 return;
             }
 
-            Press(mapButton, 100, 300, cancellationToken);
-            WaitUntil(screen => screen == GameScreen.Map, TimeSpan.FromMilliseconds(Map.OpenMapTimeoutMilliseconds), cancellationToken,
-                $"{mapButton.ToDisplayName()} を押してもマップ画面になりません。フィールドにいるか確認してください。");
+            for (bool retried = false; ; retried = true)
+            {
+                Press(mapButton, 100, 300, cancellationToken);
+                try
+                {
+                    WaitUntil(screen => screen == GameScreen.Map, TimeSpan.FromMilliseconds(Map.OpenMapTimeoutMilliseconds), cancellationToken,
+                        $"{mapButton.ToDisplayName()} を押してもマップ画面になりません。フィールドにいるか確認してください。");
+                    break;
+                }
+                catch (NavigationException) when (!retried && IsAskingToReturnToLedge(cancellationToken))
+                {
+                    _log("段差を降りた後の「落ちる前の地点まで戻りますか？」が出たので、戻ってからマップを開きます。");
+                    // 文を送って「はい」を選ぶ（はじめから「はい」に合っている）。
+                    Press(SwitchButton.A, 100, 1000, cancellationToken);
+                    Press(SwitchButton.A, 100, 5000, cancellationToken);
+                }
+            }
+
             Sleep(400, cancellationToken);
+        }
+
+        /// <summary>段差を降りた後は、Y がマップではなく「上までもどる」になり、この確認が出る。</summary>
+        private bool IsAskingToReturnToLedge(CancellationToken cancellationToken)
+        {
+            if (!WindowsOcrLabelReader.Shared.IsAvailable)
+            {
+                return false;
+            }
+
+            using Mat frame = WaitFrame(cancellationToken);
+            using var screen = new Mat();
+            Cv2.Resize(frame, screen, new Size(1280, 720), 0, 0, InterpolationFlags.Area);
+            string text = string.Concat(WindowsOcrLabelReader.Shared.Read(screen, new Rect(350, 530, 600, 120)).Select(label => label.Text)).Replace(" ", string.Empty);
+            return text.Contains("落ちる前", StringComparison.Ordinal) || text.Contains("戻りますか", StringComparison.Ordinal);
         }
 
         // ------------------------------------------------------------------
