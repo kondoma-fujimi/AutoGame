@@ -87,20 +87,34 @@ namespace AutoGameApprication.FieldSearch
                     // 1 回目は歩いて直す。続けてうまくいかなければ飛び直す。
                     _mustFly = failures >= 2;
                     _steps.ReturnToField(cancellationToken);
+                    // 水の中に残っていると飛べないので、先に岸に上がる。
+                    _inWater = true;
                 }
             }
         }
 
+        /// <summary>手持ちを上から names の順にそろえる。空なら今の手持ちのまま。</summary>
+        public void PrepareParty(IReadOnlyList<string> names, CancellationToken cancellationToken) => _steps.ArrangeParty(names, cancellationToken);
+
         public void Dispose() => _locator.Dispose();
+
+        /// <summary>水の中に残っているかもしれない。</summary>
+        private bool _inWater;
 
         private void Round(int count, CancellationToken cancellationToken)
         {
             _steps.HandleBattle(cancellationToken);
+            if (_inWater)
+            {
+                _steps.ClimbOutOfWater(cancellationToken);
+                _inWater = false;
+            }
+
             if (_mustFly || Locate(cancellationToken) is not { } here ||
                 Math.Min(here.DistanceTo(PicnicSpot.X, PicnicSpot.Y), here.DistanceTo(Shore.X, Shore.Y)) > WalkingRange)
             {
                 _log("小島へ飛んでから歩きます。");
-                _navigation.FlyToNearby(Island, cancellationToken);
+                FlyToIsland(cancellationToken);
                 _mustFly = false;
                 foreach ((double x, double y) in WayDown)
                 {
@@ -117,6 +131,20 @@ namespace AutoGameApprication.FieldSearch
             {
                 TurnTo(north, cancellationToken);
                 Sleep(LookMilliseconds, cancellationToken);
+            }
+        }
+
+        /// <summary>近くにいれば札で確かめて飛び、離れていれば（町など）プロジェクトの地図の座標で向かう。</summary>
+        private void FlyToIsland(CancellationToken cancellationToken)
+        {
+            try
+            {
+                _navigation.FlyToNearby(Island, cancellationToken);
+            }
+            catch (NavigationException)
+            {
+                _log("近くに小島の札がないので、地図の座標で向かいます。");
+                _navigation.FlyTo(new MapDestination { Name = Island }, cancellationToken);
             }
         }
 

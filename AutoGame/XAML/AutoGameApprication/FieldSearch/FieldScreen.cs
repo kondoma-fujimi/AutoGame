@@ -16,14 +16,10 @@ namespace AutoGameApprication.FieldSearch
         /// </summary>
         public static bool Prepare(Mat frame)
         {
-            // ミニマップの真ん中にある、自分の場所の黄色い丸
-            int x = MapX * frame.Width / 1280, y = MapY * frame.Height / 720;
-            using Mat center = new Mat(frame, new Rect(x - 2, y - 2, 5, 5) & new Rect(0, 0, frame.Width, frame.Height));
-            Scalar color = Cv2.Mean(center);
-            double blue = color.Val0, green = color.Val1, red = color.Val2;
-            if (red > 200 && green > 150 && blue < 120)
+            (double blue, double green, double red) = ColorAt(frame, 0);
+            if (IsMarker(blue, green, red))
             {
-                return true;
+                return !IsWideYellow(frame);
             }
 
             // Switch は約 5 分操作が無いと、画面全体を約 0.3 倍に暗くする（焼き付き防止）。その時は丸も同じ割合で暗い。
@@ -34,6 +30,33 @@ namespace AutoGameApprication.FieldSearch
 
             frame.ConvertTo(frame, -1, MarkerRed / red);
             return true;
+        }
+
+        /// <summary>
+        /// 明るいままのフィールドの画面か。ボタンを押し続けている間は画面が暗くならないので、暗い場面をフィールドとまちがえないこちらを使う。
+        /// </summary>
+        public static bool IsBrightField(Mat frame)
+        {
+            (double blue, double green, double red) = ColorAt(frame, 0);
+            return IsMarker(blue, green, red) && !IsWideYellow(frame);
+        }
+
+        private static bool IsMarker(double blue, double green, double red) => red > 200 && green > 150 && blue < 120;
+
+        /// <summary>戦闘の「バッグ」を選んでいる時の黄色い行が、ちょうど丸の所に重なる。丸は小さいので、左右も黄色ければ丸ではない。</summary>
+        private static bool IsWideYellow(Mat frame) => new[] { -20, 20 }.All(offset =>
+        {
+            (double blue, double green, double red) = ColorAt(frame, offset);
+            return IsMarker(blue, green, red);
+        });
+
+        /// <summary>ミニマップの真ん中（自分の場所の黄色い丸がある）から、横に offset ずれた所の色。</summary>
+        private static (double Blue, double Green, double Red) ColorAt(Mat frame, int offset)
+        {
+            int x = (MapX + offset) * frame.Width / 1280, y = MapY * frame.Height / 720;
+            using Mat center = new Mat(frame, new Rect(x - 2, y - 2, 5, 5) & new Rect(0, 0, frame.Width, frame.Height));
+            Scalar color = Cv2.Mean(center);
+            return (color.Val0, color.Val1, color.Val2);
         }
 
         /// <summary>枠の中で、指定した色の部分の割合。ほとんど隠れている時は、色では判断しないので 0。</summary>
