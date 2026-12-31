@@ -2166,6 +2166,11 @@ namespace AutoGameApprication.EggHatching
                 return false;
             }
 
+            if (StopOnBattle)
+            {
+                throw new HatchStopException("野生のポケモンにぶつかって戦闘になったので、逃げずに止めました。相手が色違いでないか、画面を確かめてください。");
+            }
+
             EscapeBattle(cancellationToken);
             return true;
         }
@@ -2173,7 +2178,9 @@ namespace AutoGameApprication.EggHatching
         private bool IsInBattle(CancellationToken cancellationToken)
         {
             using Mat frame = CaptureBase(cancellationToken);
-            return ReadText(frame, RunCommandArea).Contains("げる", StringComparison.Ordinal);
+            // 小さい文字の濁点は読み落としやすく、「にける」と読むことが多い。
+            string text = ReadText(frame, RunCommandArea).Replace(" ", string.Empty);
+            return text.Contains("にげる", StringComparison.Ordinal) || text.Contains("にける", StringComparison.Ordinal);
         }
 
         /// <summary>↓で「にげる」（行が黄色になる）に合わせて A で逃げる。逃げられなければ何度かやり直す。</summary>

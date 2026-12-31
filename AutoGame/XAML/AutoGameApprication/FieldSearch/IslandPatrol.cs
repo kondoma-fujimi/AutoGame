@@ -41,7 +41,10 @@ namespace AutoGameApprication.FieldSearch
             _controller = controller;
             _log = log;
             _navigation = new NavigationRunner(controller, copyLatestFrame, analyzer, settings.Navigation, profile, log);
-            _steps = new HatchStepRunner(controller, copyLatestFrame, analyzer, WindowsOcrLabelReader.Shared, settings, profile, log);
+            _steps = new HatchStepRunner(controller, copyLatestFrame, analyzer, WindowsOcrLabelReader.Shared, settings, profile, log)
+            {
+                StopOnBattle = true
+            };
         }
 
         private readonly record struct Move(byte LeftY, byte RightX, int Milliseconds);
@@ -71,7 +74,7 @@ namespace AutoGameApprication.FieldSearch
                     Round(count, cancellationToken);
                     failures = 0;
                 }
-                catch (Exception exception) when (exception is NavigationException or HatchStepException)
+                catch (Exception exception) when (exception is NavigationException or HatchStepException and not HatchStopException)
                 {
                     if (++failures >= FailureLimit)
                     {
@@ -86,16 +89,12 @@ namespace AutoGameApprication.FieldSearch
 
         private void Round(int count, CancellationToken cancellationToken)
         {
-            _steps.EscapeBattleIfNeeded(cancellationToken);
+            _steps.HandleBattle(cancellationToken);
             _navigation.FlyToNearby(Island, cancellationToken);
             // 飛ぶだけでは前のポケモンが残ることがある。
             _steps.RefreshFieldPokemon(cancellationToken);
             Play(Walk, cancellationToken);
-            if (_steps.EscapeBattleIfNeeded(cancellationToken))
-            {
-                return;
-            }
-
+            _steps.HandleBattle(cancellationToken);
             Play(Looks[count % Looks.Length], cancellationToken);
         }
 

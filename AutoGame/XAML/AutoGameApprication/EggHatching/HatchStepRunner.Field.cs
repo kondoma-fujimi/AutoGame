@@ -10,8 +10,13 @@ namespace AutoGameApprication.EggHatching
             QuitPicnicIfOpen(cancellationToken);
         }
 
-        /// <summary>戦闘中なら逃げて true を返す。</summary>
-        public bool EscapeBattleIfNeeded(CancellationToken cancellationToken) => EscapeIfInBattle(cancellationToken);
+        /// <summary>
+        /// 戦闘になったら、逃げずに HatchStopException で止める。相手が色違いかは見分けられず、逃げるといなくなるため。
+        /// </summary>
+        public bool StopOnBattle { get; init; }
+
+        /// <summary>戦闘中なら逃げる（StopOnBattle なら止める）。</summary>
+        public void HandleBattle(CancellationToken cancellationToken) => EscapeIfInBattle(cancellationToken);
 
         /// <summary>途中で止まった時に、開いている画面を閉じてフィールドへ戻す。</summary>
         public void ReturnToField(CancellationToken cancellationToken)
