@@ -1496,14 +1496,14 @@ namespace AutoGameApprication.Navigation
         /// 目的地の札が出たらそのまま（カーソルは目的地の上）true。出なければ倒した分を戻して false。
         /// 町のすぐ外など、プレイヤーのアイコンが町のアイコンに重なる所では、地図と重ねる方法でカーソルの位置を見失いやすいため。
         /// </summary>
-        public bool TryNearbyLabel(string destinationName, int nudgeMilliseconds, CancellationToken cancellationToken)
+        public bool TryNearbyLabel(string destinationName, int nudgeMilliseconds, CancellationToken cancellationToken, bool diagonal = false)
         {
             if (_labels is null)
             {
                 return false;
             }
 
-            var nudges = new (byte X, byte Y, byte BackX, byte BackY, string Name)[]
+            var nudges = new List<(byte X, byte Y, byte BackX, byte BackY, string Name)>
             {
                 (0x80, 0x80, 0x80, 0x80, "今の位置"),
                 (0xFF, 0x80, 0x00, 0x80, "右"),
@@ -1511,6 +1511,17 @@ namespace AutoGameApprication.Navigation
                 (0x80, 0x00, 0x80, 0xFF, "上"),
                 (0x80, 0xFF, 0x80, 0x00, "下")
             };
+            if (diagonal)
+            {
+                nudges.AddRange(new (byte X, byte Y, byte BackX, byte BackY, string Name)[]
+                {
+                    (0xFF, 0x00, 0x00, 0xFF, "右上"),
+                    (0x00, 0x00, 0xFF, 0xFF, "左上"),
+                    (0xFF, 0xFF, 0x00, 0x00, "右下"),
+                    (0x00, 0xFF, 0xFF, 0x00, "左下")
+                });
+            }
+
             Frame current = Frame.Capture(_io, cancellationToken);
             try
             {

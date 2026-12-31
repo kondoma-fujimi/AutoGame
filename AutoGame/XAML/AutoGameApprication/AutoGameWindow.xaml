@@ -1,6 +1,7 @@
 ﻿<Window x:Class="AutoGameApprication.AutoGameWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:field="clr-namespace:AutoGameApprication.FieldSearch"
         Title="AutoGame" Width="600" Height="606"
         ResizeMode="CanResize" WindowStartupLocation="CenterOwner"
         Style="{StaticResource DexWindowStyle}" Tag="AUTO HATCH">
@@ -31,8 +32,9 @@
             </Setter>
         </Style>
     </Window.Resources>
-    <!-- 右の列（幅 540 くらい）に収まるように、1 匹を 2 行（ポケモン／ボックス）で並べる -->
     <Grid Margin="6,2">
+    <!-- 卵孵化。右の列（幅 540 くらい）に収まるように、1 匹を 2 行（ポケモン／ボックス）で並べる -->
+    <Grid x:Name="HatchPanel">
         <Grid.RowDefinitions>
             <RowDefinition Height="24" />
             <RowDefinition Height="*" MaxHeight="92" />
@@ -47,7 +49,6 @@
             <RowDefinition Height="32" />
         </Grid.RowDefinitions>
 
-        <RadioButton Content="孵化" VerticalAlignment="Center" IsChecked="True" Foreground="{StaticResource DexScreenTextBrush}" />
         <TextBlock x:Name="GameTitleText" VerticalAlignment="Center" HorizontalAlignment="Right"
                    Foreground="{StaticResource DexScreenSubTextBrush}" />
 
@@ -242,5 +243,14 @@
             <TextBlock x:Name="StatusText" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Text="停止中"
                        ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
         </DockPanel>
+    </Grid>
+    <field:FieldSearchPanel x:Name="FieldPanel" Margin="0,24,0,0" Visibility="Collapsed" />
+    <!-- どちらを動かすか。同じ場所に、選んだ方だけを出す -->
+    <StackPanel Orientation="Horizontal" Height="24" HorizontalAlignment="Left" VerticalAlignment="Top">
+        <RadioButton x:Name="HatchModeButton" Content="卵孵化" GroupName="AutoMode" IsChecked="True" Margin="0,0,16,0" VerticalAlignment="Center"
+                     Foreground="{StaticResource DexScreenTextBrush}" Click="ModeButton_Click" />
+        <RadioButton x:Name="FieldModeButton" Content="フィールドの色違い探し" GroupName="AutoMode" VerticalAlignment="Center"
+                     Foreground="{StaticResource DexScreenTextBrush}" Click="ModeButton_Click" />
+    </StackPanel>
     </Grid>
 </Window>
