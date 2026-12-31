@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using AutoGameApprication.Automation;
 using AutoGameApprication.Automation.Vision;
 using AutoGameApprication.Controller;
@@ -2073,18 +2073,24 @@ namespace AutoGameApprication.EggHatching
                         progressClock.Restart();
                     }
 
-                    if (text.Contains("うまれた", StringComparison.Ordinal) || text.Contains("生まれた", StringComparison.Ordinal))
+                    if (text.Contains("おや", StringComparison.Ordinal) && !IsHatchedText(text))
+                    {
+                        _log($"孵化が始まりました: {text}");
+                        _controller.ReleaseAutomaticInputs();
+                        Press(SwitchButton.A, 800, "「おや？」を送る", cancellationToken, confirm: false);
+                        // 孵化の演出の間はスティックを放したまま待つ（倒し続けると画面がぐるぐる回って見える）。
+                        text = WaitHatchAnimation(cancellationToken);
+                        progressClock.Restart();
+                        dialogClock.Restart();
+                    }
+
+                    if (IsHatchedText(text))
                     {
                         hatched++;
                         _log($"孵化しました（{hatched}/{expected}）: {text}");
                         _controller.ReleaseAutomaticInputs();
                         AdvanceDialog(cancellationToken);
-                    }
-                    else if (text.Contains("おや", StringComparison.Ordinal))
-                    {
-                        _log($"孵化が始まりました: {text}");
-                        _controller.ReleaseAutomaticInputs();
-                        Press(SwitchButton.A, 800, "「おや？」を送る", cancellationToken, confirm: false);
+                        dialogClock.Restart();
                     }
                 }
             }
@@ -2231,6 +2237,33 @@ namespace AutoGameApprication.EggHatching
             }
 
             _log("会話の欄の文字が消えません。そのまま進みます。");
+        }
+
+        private static bool IsHatchedText(string text) =>
+            text.Contains("うまれた", StringComparison.Ordinal) || text.Contains("生まれた", StringComparison.Ordinal);
+
+        /// <summary>孵化の演出（「おや？」の後）にかかる時間の上限。これを過ぎたら、走るのに戻る。</summary>
+        private const int HatchAnimationTimeoutMilliseconds = 30000;
+
+        /// <summary>
+        /// 「おや？」を送った後、スティックを放したまま「うまれた」の会話が出るのを待つ。読めた文字を返す（出なければ空）。
+        /// 時間内に出なければ空を返し、呼んだ側はそのまま走るのに戻る（後の会話の確認で「うまれた」を拾える）。
+        /// </summary>
+        private string WaitHatchAnimation(CancellationToken cancellationToken)
+        {
+            var clock = Stopwatch.StartNew();
+            while (clock.ElapsedMilliseconds < HatchAnimationTimeoutMilliseconds)
+            {
+                Sleep(500, cancellationToken);
+                string text = ReadDialog(cancellationToken);
+                if (IsHatchedText(text))
+                {
+                    return text;
+                }
+            }
+
+            _log($"孵化の演出の後の「うまれた」が {HatchAnimationTimeoutMilliseconds / 1000} 秒たっても読めないので、走るのに戻ります。");
+            return string.Empty;
         }
 
         private void AdvanceDialog(CancellationToken cancellationToken)
