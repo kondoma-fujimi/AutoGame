@@ -149,7 +149,7 @@ namespace AutoGameApprication.FieldSearch
                         nearest = distance;
                         progress.Restart();
                     }
-                    else if (progress.ElapsedMilliseconds > 3000)
+                    else if (progress.ElapsedMilliseconds > 5000)
                     {
                         throw new NavigationException($"歩いても目的の場所に近づきません（残り {distance:F1}）。");
                     }
