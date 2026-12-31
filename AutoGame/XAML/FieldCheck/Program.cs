@@ -4,7 +4,7 @@ using AutoGameApprication.FieldSearch;
 using OpenCvSharp;
 
 // 使い方は README.md を参照。
-if (args.Length < 3 || args[0] is not ("scan" or "watch"))
+if (args.Length < 3 || args[0] is not ("scan" or "watch" or "locate"))
 {
     Console.WriteLine("""
         使い方:
@@ -12,11 +12,13 @@ if (args.Length < 3 || args[0] is not ("scan" or "watch"))
               画像を 1 枚ずつ調べ、見つけた数・色違いらしい数・止まるはずの場所を表示します。
           watch <ポケモンの設定.json> <画像フォルダー> [出力フォルダー] [何枚おきに見るか]
               画像を映像の代わりにして、アプリと同じ見張りを動かします。
+          locate <地図.png> <画像フォルダー> [出力フォルダー] [何枚おきに見るか]
+              ミニマップから読んだ場所と向きを positions.csv に書きます。
         """);
     return 1;
 }
 
-FieldTarget target = FieldTarget.Load(args[1]);
+FieldTarget target = args[0] == "locate" ? new FieldTarget() : FieldTarget.Load(args[1]);
 List<string> rest = args.Skip(3).Where(value => value != "--cpu").ToList();
 string output = rest.Count > 0 ? rest[0] : "field_check";
 int step = rest.Count > 1 ? int.Parse(rest[1], CultureInfo.InvariantCulture) : 1;
@@ -26,7 +28,28 @@ string[] files = Directory.EnumerateFiles(args[2])
     .Where((_, index) => index % step == 0)
     .ToArray();
 Directory.CreateDirectory(output);
-return args[0] == "scan" ? Scan() : Watch();
+return args[0] switch { "scan" => Scan(), "watch" => Watch(), _ => Locate() };
+
+int Locate()
+{
+    using var locator = new MinimapLocator(args[1]);
+    using var csv = new StreamWriter(Path.Combine(output, "positions.csv"));
+    csv.WriteLine("file,x,y,north");
+    int read = 0;
+    var clock = Stopwatch.StartNew();
+    foreach (string path in files)
+    {
+        using Mat frame = Cv2.ImRead(path);
+        if (!frame.Empty() && locator.Locate(frame) is { } here)
+        {
+            read++;
+            csv.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{Path.GetFileName(path)},{here.X:F2},{here.Y:F2},{here.North:F1}"));
+        }
+    }
+
+    Console.WriteLine($"{files.Length} 枚のうち、場所が読めた画像 {read} 枚（画像の読み込みも入れて 1 枚 {clock.ElapsedMilliseconds / Math.Max(1, files.Length)} ミリ秒）");
+    return 0;
+}
 
 int Scan()
 {

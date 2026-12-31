@@ -6,6 +6,7 @@ using System.Windows.Input;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using AutoGameApprication.Automation.Vision;
+using AutoGameApprication.Dataset;
 using AutoGameApprication.EggHatching;
 using AutoGameApprication.Navigation;
 
@@ -14,7 +15,8 @@ namespace AutoGameApprication.FieldSearch
     /// <summary>AUTO 画面の中の「フィールドの色違い探し」。見張って、色違い候補が見えたら操作を止めて知らせる。</summary>
     public partial class FieldSearchPanel : UserControl
     {
-        private const string IslandOperation = "湖の小島をくり返す（飛び直して、水面を見回す）";
+        private const string IslandOperation = "湖の小島をくり返す（ピクニックの場所と波打ちぎわを往復する）";
+        private const long MinFreeBytes = 10L * 1024 * 1024 * 1024;
         private const string NoOperation = "操作しない（見張るだけ）";
 
         private readonly DispatcherTimer _soundTimer = new() { Interval = TimeSpan.FromSeconds(1.5) };
@@ -57,6 +59,7 @@ namespace AutoGameApprication.FieldSearch
         {
             RepeatTextBox.Text = Math.Max(0, Settings.Repeat).ToString();
             SoundCheckBox.IsChecked = Settings.Sound;
+            KeepImagesCheckBox.IsChecked = Settings.KeepImages;
             LoadChoices(Settings.Target, Settings.Operation);
         }
 
@@ -65,6 +68,7 @@ namespace AutoGameApprication.FieldSearch
             Settings.Target = (TargetComboBox.SelectedItem as FieldTarget)?.Name ?? Settings.Target;
             Settings.Operation = OperationComboBox.SelectedItem as string ?? string.Empty;
             Settings.Sound = SoundCheckBox.IsChecked == true;
+            Settings.KeepImages = KeepImagesCheckBox.IsChecked == true;
             if (int.TryParse(RepeatTextBox.Text, out int repeat) && repeat >= 0)
             {
                 Settings.Repeat = repeat;
@@ -142,6 +146,7 @@ namespace AutoGameApprication.FieldSearch
             SetRunning(true);
             string message;
             ShinyFound? found = null;
+            using GameplayRecorder? recorder = operate is not null && Settings.KeepImages ? StartRecording() : null;
             try
             {
                 (found, message) = await Task.Run(() => Search(target, operation, operate, cancellation.Token));
@@ -168,6 +173,31 @@ namespace AutoGameApprication.FieldSearch
             if (found is not null)
             {
                 ShowFound(found, message);
+            }
+        }
+
+        /// <summary>画面と操作を残し始める。残せなくても、色違い探しは続ける。</summary>
+        private GameplayRecorder? StartRecording()
+        {
+            try
+            {
+                string folder = Path.GetFullPath(_mainWindow.OutputDirectory);
+                if (Path.GetPathRoot(folder) is { Length: > 0 } root && !root.StartsWith(@"\\", StringComparison.Ordinal) &&
+                    new DriveInfo(root).AvailableFreeSpace < MinFreeBytes)
+                {
+                    AppLog.Write("[色違い探し] ディスクの空きが 10GB より少ないので、学習用の画像は残しません。");
+                    return null;
+                }
+
+                var options = new GameplayRecordingOptions { FramesPerSecond = 1, Width = 1280, Height = 720 };
+                var recorder = new GameplayRecorder(folder, GameplayLabels.Default, options, _mainWindow.TryCopyLatestFrame, _mainWindow.Settings);
+                recorder.Start();
+                return recorder;
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                AppLog.Write($"[色違い探し] 学習用の画像を残せません: {exception.Message}");
+                return null;
             }
         }
 
@@ -252,8 +282,8 @@ namespace AutoGameApprication.FieldSearch
             {
                 if (operation == IslandOperation)
                 {
-                    new IslandPatrol(controller, _mainWindow.TryCopyLatestFrame, analyzer, _mainWindow.Settings, _mainWindow.ControllerProfile, target, Log)
-                        .Run(repeat, StartRound, cancellationToken);
+                    using var patrol = new IslandPatrol(controller, _mainWindow.TryCopyLatestFrame, analyzer, _mainWindow.Settings, _mainWindow.ControllerProfile, target, Log);
+                    patrol.Run(repeat, StartRound, cancellationToken);
                     return;
                 }
 
@@ -314,7 +344,7 @@ namespace AutoGameApprication.FieldSearch
         {
             StartButton.IsEnabled = !running;
             StopButton.IsEnabled = running;
-            TargetComboBox.IsEnabled = OperationComboBox.IsEnabled = RepeatTextBox.IsEnabled = !running;
+            TargetComboBox.IsEnabled = OperationComboBox.IsEnabled = RepeatTextBox.IsEnabled = KeepImagesCheckBox.IsEnabled = !running;
             RunningChanged?.Invoke();
             if (running)
             {

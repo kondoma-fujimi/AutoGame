@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using AutoGameApprication.FieldSearch;
 using AutoGameApprication.Automation.Vision;
 using AutoGameApprication.Controller;
 using AutoGameApprication.PokemonData;
@@ -20,8 +22,55 @@ namespace AutoGameApprication.EggHatching
         /// <summary>ピクニックを開いてすぐ終わる。まわりのポケモンが入れ替わる。</summary>
         public void RefreshFieldPokemon(CancellationToken cancellationToken)
         {
-            StartPicnic(cancellationToken);
-            QuitPicnicIfOpen(cancellationToken);
+            try
+            {
+                StartPicnic(cancellationToken);
+            }
+            catch (HatchStepException) when (ReadDialog(cancellationToken).Contains("ライド", StringComparison.Ordinal))
+            {
+                // 水に入るとライドポケモンに乗る。「ライドしているときに ピクニックは できない！」と出るので、降りてからやり直す。
+                Press(SwitchButton.B, 1200, "会話を閉じる", cancellationToken);
+                Press(SwitchButton.Plus, 2500, "ライドポケモンから降りる", cancellationToken);
+                StartPicnic(cancellationToken);
+            }
+
+            QuitPicnicQuickly(cancellationToken);
+        }
+
+        /// <summary>
+        /// 始めたばかりのピクニックを終わる。何百回もくり返すので、決まった時間を待たずに、画面が変わりしだい進む。
+        /// 始まった直後は画面の判定がゆれるので、開いているかは見直さない。
+        /// </summary>
+        private void QuitPicnicQuickly(CancellationToken cancellationToken)
+        {
+            // 始まって数秒はボタンが効かないので、確認が出るまで短い間隔で押す。
+            var start = Stopwatch.StartNew();
+            do
+            {
+                if (start.ElapsedMilliseconds > 8000)
+                {
+                    // しゃがんでいる時など。立ってから終わる。
+                    QuitPicnic(cancellationToken);
+                    return;
+                }
+
+                Press(S.PicnicQuitButton, 600, "ピクニックを終わる", cancellationToken);
+            }
+            while (!ReadDialog(cancellationToken).Contains("やめよう", StringComparison.Ordinal));
+
+            Press(SwitchButton.A, 300, "「やめようか？」に はい", cancellationToken);
+            int onField = 0;
+            for (var clock = Stopwatch.StartNew(); onField < 2; Sleep(100, cancellationToken))
+            {
+                using Mat frame = CaptureBase(cancellationToken);
+                onField = FieldScreen.Prepare(frame) ? onField + 1 : 0;
+                if (clock.ElapsedMilliseconds > 10000)
+                {
+                    throw new HatchStepException("ピクニックを終わった後、フィールドの画面に戻りません。");
+                }
+            }
+
+            _log("ピクニックを終わりました。");
         }
 
         /// <summary>戦闘中なら逃げて true を返す。逃げてはいけない相手なら HatchStopException で止める。</summary>

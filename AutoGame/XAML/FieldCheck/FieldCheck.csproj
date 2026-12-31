@@ -16,6 +16,7 @@
     <Compile Include="..\AutoGameApprication\FieldSearch\FieldDetector.cs" Link="Shared\FieldDetector.cs" />
     <Compile Include="..\AutoGameApprication\FieldSearch\FieldScreen.cs" Link="Shared\FieldScreen.cs" />
     <Compile Include="..\AutoGameApprication\FieldSearch\ShinyConfirmer.cs" Link="Shared\ShinyConfirmer.cs" />
+    <Compile Include="..\AutoGameApprication\FieldSearch\MinimapLocator.cs" Link="Shared\MinimapLocator.cs" />
     <Compile Include="..\AutoGameApprication\FieldSearch\FieldWatcher.cs" Link="Shared\FieldWatcher.cs" />
     <Compile Include="..\AutoGameApprication\AppLog.cs" Link="Shared\AppLog.cs" />
   </ItemGroup>
