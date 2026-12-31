@@ -127,6 +127,37 @@ namespace AutoGameApprication
             }
         }
 
+        /// <summary>
+        /// 右スティックを右 50ms・左 50ms 倒す（スリープ防止用）。ボタンやスティックを押している最中なら何もせずに false を返す。
+        /// 送り終わるまで _sendLock を持つので、Manual や自動操作の入力は、終わってから続く（0.2 秒ほど）。
+        /// </summary>
+        public bool TryNudgeRightStick()
+        {
+            lock (_sendLock)
+            {
+                if (_lastLoggedReport is { } last && !IsNeutral(last))
+                {
+                    return false;
+                }
+
+                try
+                {
+                    SendReport(BuildReport(0, HatNone, 0x80, 0x80, 0xFF, 0x80));
+                    Thread.Sleep(50);
+                    SendReport(BuildReport(0, HatNone, 0x80, 0x80, 0x80, 0x80));
+                    Thread.Sleep(100);
+                    SendReport(BuildReport(0, HatNone, 0x80, 0x80, 0x00, 0x80));
+                    Thread.Sleep(50);
+                }
+                finally
+                {
+                    SendReport(BuildReport(0, HatNone, 0x80, 0x80, 0x80, 0x80));
+                }
+
+                return true;
+            }
+        }
+
         public void ReleaseAutomaticInputs()
         {
             SendAutomaticReport(0);
@@ -200,6 +231,10 @@ namespace AutoGameApprication
 
             return BuildReport(buttons, hat, leftX, leftY, rightX, rightY);
         }
+
+        /// <summary>何も押していない（スティックも中央の）レポートか。</summary>
+        public static bool IsNeutral(byte[] report) =>
+            report.AsSpan().SequenceEqual(BuildReport(0, HatNone, 0x80, 0x80, 0x80, 0x80));
 
         private static byte[] BuildReport(ushort buttons, byte hat, byte leftX, byte leftY, byte rightX, byte rightY)
         {

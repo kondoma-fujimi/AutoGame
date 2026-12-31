@@ -23,6 +23,9 @@ namespace AutoGameApprication
         // （USBの抜き差しなどで番号が変わっても同じキャプチャボードを開けるようにするため）。
         public string CaptureDeviceName { get; set; } = string.Empty;
 
+        /// <summary>スリープ防止。操作が 10 分なければ右スティックを少し倒して、Switch がスリープしないようにする。</summary>
+        public bool KeepAwake { get; set; } = true;
+
         /// <summary>孵化メニュー（AUTO）で入力した内容。</summary>
         public EggHatchSettings EggHatch { get; set; } = new();
 
