@@ -16,7 +16,7 @@
             <Setter Property="Margin" Value="2,3" />
         </Style>
         <!-- Pad・Capture board・ScreenShot・Rec：カプセル形＋左に小さいランプ。
-             ランプは、押している間は水色、Tag が On の間（Pad と Capture board がつながっている間）は黄色に点灯する。 -->
+             ランプは、押している間は水色、Tag が On の間（Pad と Capture board がつながっている間）は緑寄りの青緑に点灯する。 -->
         <Style x:Key="RoundToolbarButtonStyle"
                TargetType="Button"
                BasedOn="{StaticResource ToolbarButtonStyle}">
@@ -63,8 +63,7 @@
                                 <Setter TargetName="Lamp" Property="Fill" Value="{StaticResource DexLampCyanBrush}" />
                             </Trigger>
                             <Trigger Property="Tag" Value="On">
-                                <Setter TargetName="Lamp" Property="Fill" Value="{StaticResource DexLampYellowBrush}" />
-                                <Setter TargetName="Lamp" Property="Stroke" Value="{StaticResource DexLampYellowStrokeBrush}" />
+                                <Setter TargetName="Lamp" Property="Fill" Value="{StaticResource DexLampConnectedBrush}" />
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter Property="Opacity" Value="0.4" />
@@ -152,13 +151,13 @@
                 <Button x:Name="PadButton"
                         Grid.Column="1"
                         Content="Pad"
-                        ToolTip="コントローラーにつなぎます。つながっている間はランプが黄色に光ります。もう一度押すと切ります"
+                        ToolTip="コントローラーにつなぎます。つながっている間はランプが青緑に光ります。もう一度押すと切ります"
                         Click="ManualButton_Click"
                         Style="{StaticResource RoundToolbarButtonStyle}" />
                 <Button x:Name="CaptureBoardButton"
                         Grid.Column="2"
                         AutomationProperties.Name="Capture board"
-                        ToolTip="キャプチャボードにつないでゲームの映像を出します。つながっている間はランプが黄色に光ります。もう一度押すと切ります"
+                        ToolTip="キャプチャボードにつないでゲームの映像を出します。つながっている間はランプが青緑に光ります。もう一度押すと切ります"
                         Click="ConnectButton_Click"
                         Style="{StaticResource RoundToolbarButtonStyle}">
                     <TextBlock FontSize="11"
