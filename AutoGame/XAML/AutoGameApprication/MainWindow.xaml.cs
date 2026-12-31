@@ -19,6 +19,7 @@ namespace AutoGameApprication
         private readonly ControlWindow _controlWindow;
         private readonly DispatcherTimer _captureTimer;
         private VideoCapture? _capture;
+        private long _lastFrameTick;
         private readonly object _frameLock = new();
         private Mat? _currentFrame;
         private long _frameNumber;
@@ -37,6 +38,12 @@ namespace AutoGameApprication
         public LayoutSlot Slot => LayoutSlot.Game;
 
         public bool IsCapturing => _capture?.IsOpened() == true;
+
+        /// <summary>
+        /// キャプチャボードから映像が届いているか。機器が抜けても IsCapturing は true のままのことがあるので、
+        /// 最後に映像が届いた時刻も見る。
+        /// </summary>
+        public bool IsReceivingVideo => IsCapturing && Environment.TickCount64 - _lastFrameTick < 3000;
 
         // 自動化スレッドなど、UIスレッド以外からキャプチャ中かどうかを確認するためのフラグ。
         public bool IsCapturingForBackground => _isCapturing;
@@ -134,6 +141,7 @@ namespace AutoGameApprication
             capture.Set(VideoCaptureProperties.FrameHeight, 1080);
             _capture = capture;
             _isCapturing = true;
+            _lastFrameTick = Environment.TickCount64;
             _captureTimer.Start();
             _reportedTitleIds.Clear();
             AppLog.Write($"キャプチャデバイス「{deviceLabel}」に接続しました。");
@@ -285,6 +293,7 @@ namespace AutoGameApprication
                 return;
             }
 
+            _lastFrameTick = Environment.TickCount64;
             lock (_frameLock)
             {
                 _currentFrame?.Dispose();

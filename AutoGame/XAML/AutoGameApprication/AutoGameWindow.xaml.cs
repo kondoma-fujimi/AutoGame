@@ -434,7 +434,7 @@ namespace AutoGameApprication
                 _mainWindow.EnsureCapturing();
                 if (!_mainWindow.IsCapturing)
                 {
-                    throw new InvalidOperationException("映像がありません。ゲーム操作画面の「Screen」でキャプチャボードに接続してください。");
+                    throw new InvalidOperationException("映像がありません。ゲーム操作画面の「Capture board」でキャプチャボードに接続してください。");
                 }
 
                 Keyboard.ClearFocus();

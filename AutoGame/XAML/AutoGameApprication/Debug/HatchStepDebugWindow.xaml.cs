@@ -130,7 +130,7 @@ namespace AutoGameApprication
 
             if (!_mainWindow.IsCapturing)
             {
-                MessageBox.Show(this, "映像がありません。ゲーム操作画面の「Screen」でキャプチャボードに接続してください。", "孵化ステップ実行",
+                MessageBox.Show(this, "映像がありません。ゲーム操作画面の「Capture board」でキャプチャボードに接続してください。", "孵化ステップ実行",
                     MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }

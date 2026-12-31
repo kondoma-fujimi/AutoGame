@@ -19,7 +19,7 @@ AutoGameApprication/
 ├─ NewProjectWindow.xaml(.cs)      新規プロジェクト（名前・ゲームタイトル）
 ├─ ComPortSelectionWindow.xaml(.cs) COM ポートの選択
 ├─ MainWindow.xaml(.cs)            ゲーム画面（キャプチャ映像の表示）
-├─ ControlWindow.xaml(.cs)         操作パネル（Screen・Pad・AUTO・移動・メニュー）
+├─ ControlWindow.xaml(.cs)         操作パネル（Capture board・Pad・AUTO・移動・メニュー）
 ├─ AutoGameWindow.xaml(.cs)        AUTO（自動孵化）の設定と開始・終了
 │
 ├─ Automation/                     自動孵化の実行基盤（4 スレッド構成）

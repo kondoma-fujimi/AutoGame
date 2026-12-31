@@ -91,7 +91,7 @@ namespace AutoGameApprication
 
             if (!_mainWindow.IsCapturing)
             {
-                AddLog("映像がありません。ゲーム操作画面の「Screen」でキャプチャボードに接続してください。");
+                AddLog("映像がありません。ゲーム操作画面の「Capture board」でキャプチャボードに接続してください。");
                 return false;
             }
 

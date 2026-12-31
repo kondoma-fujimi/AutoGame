@@ -8,6 +8,7 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Threading;
 using Window = System.Windows.Window;
 
 namespace AutoGameApprication
@@ -22,6 +23,7 @@ namespace AutoGameApprication
         private SwitchController? _switchController;
         private AutoGameWindow? _autoGameWindow;
         private readonly Controller.KeepAwakeService _keepAwake;
+        private readonly DispatcherTimer _lampTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };
         private bool _updatingComPorts;
         private bool _updatingCaptureDevices;
 
@@ -37,8 +39,12 @@ namespace AutoGameApprication
             RefreshComPorts(_mainWindow.Settings.ComPortName);
             RefreshCaptureDevices();
             VideoRecorder.Failed += OnRecordingFailed;
+            // 自動でつないだ時や、機器が抜けて切れた時も合うように、実際の状態を見てランプを光らせる。
+            _lampTimer.Tick += (_, _) => RefreshLamps();
+            _lampTimer.Start();
             Closed += (_, _) =>
             {
+                _lampTimer.Stop();
                 VideoRecorder.Failed -= OnRecordingFailed;
                 _keepAwake.Dispose();
                 CloseDebugWindows();
@@ -49,6 +55,13 @@ namespace AutoGameApprication
                 SaveProjectOnClose();
             };
             AppLog.Write($"設定を読み込みました: {_mainWindow.Settings.GameTitle}");
+        }
+
+        /// <summary>つながっている間だけ、「Pad」と「Capture board」のランプを黄色にする。</summary>
+        private void RefreshLamps()
+        {
+            PadButton.Tag = _switchController is null ? null : "On";
+            CaptureBoardButton.Tag = _mainWindow.IsReceivingVideo ? "On" : null;
         }
 
         private void ArrangeWindowsMenuItem_Click(object sender, RoutedEventArgs e) => WindowArranger.ArrangeAll();
@@ -347,7 +360,7 @@ namespace AutoGameApprication
             AppLog.Write($"キャプチャデバイスを変更しました: {device.DisplayName}");
             if (_mainWindow.IsCapturing)
             {
-                StatusText.Text = "キャプチャデバイスは次回の接続から切り替わります（一度「Screen」を押して切断してください）";
+                StatusText.Text = "キャプチャデバイスは次回の接続から切り替わります（一度「Capture board」を押して切断してください）";
             }
         }
 

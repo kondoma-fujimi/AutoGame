@@ -613,7 +613,7 @@ namespace AutoGameApprication.Navigation
 
             if (!_mainWindow.IsCapturing)
             {
-                ShowMessage("映像がありません。ゲーム操作画面の「Screen」でキャプチャボードに接続してください。");
+                ShowMessage("映像がありません。ゲーム操作画面の「Capture board」でキャプチャボードに接続してください。");
                 return;
             }
 
@@ -759,7 +759,7 @@ namespace AutoGameApprication.Navigation
             if (!_mainWindow.IsCapturing || !_mainWindow.TryCopyLatestFrame(ref frameNumber, out frame) || frame is null)
             {
                 frame = null;
-                ShowMessage("映像がありません。ゲーム操作画面の「Screen」でキャプチャボードに接続してください。");
+                ShowMessage("映像がありません。ゲーム操作画面の「Capture board」でキャプチャボードに接続してください。");
                 return false;
             }
 

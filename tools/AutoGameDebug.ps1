@@ -297,8 +297,8 @@ function Get-OutputDirectory {
 $Tests = @(
     @{ Screen = 'control'; Name = 'COMポートの再取得'; Control = '再取得'; Index = 1; Expect = 'COMポート候補を再取得|COMポートが見つかりません' }
     @{ Screen = 'control'; Name = '映像デバイスの再取得'; Control = '再取得'; Index = 2; Expect = '映像デバイス候補を再取得|映像デバイスが見つかりません' }
-    @{ Screen = 'control'; Name = 'キャプチャボードに接続'; Control = 'Screen'; Expect = 'に接続しました'; Video = $true; Connect = $true }
-    @{ Screen = 'control'; Name = 'Shot（映像を1枚保存）'; Control = 'Shot'; Expect = '保存しました'; Video = $true }
+    @{ Screen = 'control'; Name = 'キャプチャボードに接続'; Control = 'Capture board'; Expect = 'に接続しました'; Video = $true; Connect = $true }
+    @{ Screen = 'control'; Name = 'ScreenShot（映像を1枚保存）'; Control = 'ScreenShot'; Expect = '保存しました'; Video = $true }
     @{ Screen = 'auto'; Name = 'ポケモンを画像から選ぶ画面を開く'; Control = '画像'; Index = 1; Expect = '画像からポケモンを選ぶ' }
     @{ Screen = 'auto'; Name = 'ボックス名の編集を開く'; Control = '編集'; Index = 1; Expect = 'ボックス名の編集' }
     @{ Screen = 'nav'; Name = '地図画像から選ぶ画面を開く'; Control = '地図画像から選ぶ…'; Expect = '地図画像から目的地を選ぶ'; Wait = 30 }
@@ -542,7 +542,7 @@ switch ($Action) {
         }
         finally {
             if ($connected -and -not $wasConnected) {
-                Invoke-Element (Find-Control (Open-Screen $appId 'control') 'Screen')
+                Invoke-Element (Find-Control (Open-Screen $appId 'control') 'Capture board')
                 '映像の接続を元どおり切りました。'
             }
             $report = @('# 各画面の機能の確認', '', "- 実行: $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')", "- 結果: OK $(@($rows | Where-Object 結果 -eq 'OK').Count) / $($rows.Count)", '- ゲーム機への送信、プロジェクトへの保存、削除をする機能は試していません。', '', '| # | 画面 | 機能 | 結果 | 出たもの | 画像 |', '|---:|---|---|---|---|---|')

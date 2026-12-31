@@ -15,13 +15,14 @@
             <Setter Property="FontSize" Value="14" />
             <Setter Property="Margin" Value="2,3" />
         </Style>
-        <!-- Screen・Shot・Rec：カプセル形＋左に小さいランプ（ランプは今は飾りで、消えている色） -->
+        <!-- Pad・Capture board・ScreenShot・Rec：カプセル形＋左に小さいランプ。
+             ランプは、押している間は水色、Tag が On の間（Pad と Capture board がつながっている間）は黄色に点灯する。 -->
         <Style x:Key="RoundToolbarButtonStyle"
                TargetType="Button"
                BasedOn="{StaticResource ToolbarButtonStyle}">
-            <Setter Property="Height" Value="32" />
+            <Setter Property="Height" Value="34" />
             <Setter Property="MinWidth" Value="76" />
-            <Setter Property="Padding" Value="12,0,14,0" />
+            <Setter Property="Padding" Value="11,0,13,0" />
             <Setter Property="Margin" Value="0" />
             <Setter Property="HorizontalAlignment" Value="Center" />
             <Setter Property="VerticalAlignment" Value="Center" />
@@ -33,10 +34,10 @@
                             <Border Background="{TemplateBinding Background}"
                                     BorderBrush="{TemplateBinding BorderBrush}"
                                     BorderThickness="{TemplateBinding BorderThickness}"
-                                    CornerRadius="16" />
+                                    CornerRadius="17" />
                             <Border x:Name="Shine"
                                     Background="White"
-                                    CornerRadius="16"
+                                    CornerRadius="17"
                                     Opacity="0" />
                             <StackPanel Margin="{TemplateBinding Padding}"
                                         Orientation="Horizontal"
@@ -60,6 +61,10 @@
                                 <Setter TargetName="Shine" Property="Background" Value="Black" />
                                 <Setter TargetName="Shine" Property="Opacity" Value="0.25" />
                                 <Setter TargetName="Lamp" Property="Fill" Value="{StaticResource DexLampCyanBrush}" />
+                            </Trigger>
+                            <Trigger Property="Tag" Value="On">
+                                <Setter TargetName="Lamp" Property="Fill" Value="{StaticResource DexLampYellowBrush}" />
+                                <Setter TargetName="Lamp" Property="Stroke" Value="{StaticResource DexLampYellowStrokeBrush}" />
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter Property="Opacity" Value="0.4" />
@@ -130,11 +135,11 @@
         <Border Grid.Row="2">
             <Grid>
                 <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="0.95*" />
+                    <ColumnDefinition Width="0.85*" />
                     <ColumnDefinition Width="1.05*" />
-                    <ColumnDefinition Width="1.05*" />
-                    <ColumnDefinition Width="1.1*" />
-                    <ColumnDefinition Width="0.9*" />
-                    <ColumnDefinition Width="0.9*" />
+                    <ColumnDefinition Width="1.3*" />
+                    <ColumnDefinition Width="0.85*" />
                 </Grid.ColumnDefinitions>
 
                 <Button Grid.Column="0"
@@ -144,18 +149,25 @@
                         Background="{StaticResource DexButtonMainBrush}"
                         BorderBrush="{StaticResource DexButtonMainBorderBrush}"
                         Style="{StaticResource ToolbarButtonStyle}" />
-                <Button Grid.Column="1"
+                <Button x:Name="PadButton"
+                        Grid.Column="1"
                         Content="Pad"
-                        ToolTip="コントローラーにつなぎます。もう一度押すと切ります"
+                        ToolTip="コントローラーにつなぎます。つながっている間はランプが黄色に光ります。もう一度押すと切ります"
                         Click="ManualButton_Click"
-                        Style="{StaticResource ToolbarButtonStyle}" />
-                <Button Grid.Column="2"
-                        Content="Screen"
-                        ToolTip="キャプチャボードにつないでゲームの映像を出します。もう一度押すと切ります"
-                        Click="ConnectButton_Click"
                         Style="{StaticResource RoundToolbarButtonStyle}" />
+                <Button x:Name="CaptureBoardButton"
+                        Grid.Column="2"
+                        AutomationProperties.Name="Capture board"
+                        ToolTip="キャプチャボードにつないでゲームの映像を出します。つながっている間はランプが黄色に光ります。もう一度押すと切ります"
+                        Click="ConnectButton_Click"
+                        Style="{StaticResource RoundToolbarButtonStyle}">
+                    <TextBlock FontSize="11"
+                               LineHeight="13"
+                               LineStackingStrategy="BlockLineHeight"
+                               TextAlignment="Center"><Run Text="Capture" /><LineBreak /><Run Text="board" /></TextBlock>
+                </Button>
                 <Button Grid.Column="3"
-                        Content="Shot"
+                        Content="ScreenShot"
                         ToolTip="ゲーム画面のスクリーンショットを保存します"
                         Click="CaptureButton_Click"
                         Style="{StaticResource RoundToolbarButtonStyle}" />

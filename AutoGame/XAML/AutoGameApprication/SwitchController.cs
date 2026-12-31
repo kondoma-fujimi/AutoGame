@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.IO;
 using System.IO.Ports;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -122,8 +123,15 @@ namespace AutoGameApprication
         {
             lock (_sendLock)
             {
-                SendReport(BuildReport(0, HatNone, 0x80, 0x80, 0x80, 0x80));
-                _automaticMode = false;
+                try
+                {
+                    SendReport(BuildReport(0, HatNone, 0x80, 0x80, 0x80, 0x80));
+                }
+                finally
+                {
+                    // 機器が抜けて送れない時も戻す。次の 20ms の送信で切断に気づき、Disconnected を知らせる。
+                    _automaticMode = false;
+                }
             }
         }
 
@@ -291,11 +299,15 @@ namespace AutoGameApprication
         {
             _timer.Stop();
             RaiseAnyReportSent(null, false);
-            if (_serialPort.IsOpen)
+            try
             {
-                _serialPort.Close();
+                _serialPort.Dispose();
             }
-            _serialPort.Dispose();
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException)
+            {
+                // 機器が抜けていると、閉じる時にも失敗することがある。アプリは止めない。
+                AppLog.Write($"{_portName}を閉じる時にエラーになりました: {exception.Message}");
+            }
         }
 
         [DllImport("user32.dll")]

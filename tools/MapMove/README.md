@@ -4,7 +4,7 @@
 
 ## 使う前に
 
-1. アプリで、「Screen」で映像に、「Pad」でコントローラーにつなぎます。
+1. アプリで、「Capture board」で映像に、「Pad」でコントローラーにつなぎます。
 2. ゲームで地図（そらをとぶ）を開きます。
 3. `.\AutoGameDebug.ps1 open map` で「地図作成（手動）」の画面を開きます。
 4. `.\KeepSwitchAwake\KeepSwitchAwake.ps1 pause` でスリープ防止を止めます。終わったら `resume` で再開します。
