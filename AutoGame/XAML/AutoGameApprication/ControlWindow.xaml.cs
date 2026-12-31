@@ -55,7 +55,7 @@ namespace AutoGameApprication
             AppLog.Write($"設定を読み込みました: {_mainWindow.Settings.GameTitle}");
         }
 
-        /// <summary>つながっている間だけ、「Pad」と「Capture board」のランプを黄色にする。</summary>
+        /// <summary>つながっている間だけ、「Pad」と「Capture board」のランプを青緑に光らせる。</summary>
         private void RefreshLamps()
         {
             PadButton.Tag = _switchController is null ? null : "On";
