@@ -55,7 +55,7 @@
                        MaxWidth="420"
                        TextTrimming="CharacterEllipsis"
                        ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
-            <TextBlock Text="コントローラーには何も送りません（Manual操作と同時に使えます）"
+            <TextBlock Text="コントローラーには何も送りません（手動の操作と同時に使えます）"
                        Foreground="{StaticResource DexScreenSubTextBrush}"
                        HorizontalAlignment="Right"
                        VerticalAlignment="Center" />

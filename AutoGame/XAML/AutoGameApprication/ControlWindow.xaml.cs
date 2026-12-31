@@ -76,13 +76,13 @@ namespace AutoGameApprication
 
                 ToggleManualControl();
                 StatusText.Text = _switchController is null
-                    ? "Manual操作を終了しました"
+                    ? "コントローラーの接続を終了しました"
                     : $"{_mainWindow.Settings.ComPortName}を開いて送信中（下のボタンとキーボードで操作できます）";
             }
             catch (Exception exception)
             {
-                AppLog.Write($"Manual操作エラー: {exception.Message}");
-                StatusText.Text = $"Manual接続エラー: {exception.Message}";
+                AppLog.Write($"コントローラー接続エラー: {exception.Message}");
+                StatusText.Text = $"コントローラー接続エラー: {exception.Message}";
                 ShowOperationError(exception);
             }
         }
@@ -145,7 +145,7 @@ namespace AutoGameApprication
             }
         }
 
-        /// <summary>「録画」ボタンの録画が途中で失敗したら、止めるまで待たずに知らせる。</summary>
+        /// <summary>「Rec」ボタンの録画が途中で失敗したら、止めるまで待たずに知らせる。</summary>
         private void OnRecordingFailed(VideoRecorder recorder, string reason) => Dispatcher.BeginInvoke(() =>
         {
             if (_mainWindow.ClearFailedRecording(recorder))
@@ -320,7 +320,7 @@ namespace AutoGameApprication
             if (_switchController is not null)
             {
                 StopManualControl();
-                StatusText.Text = "COMポート変更のためManual操作を終了しました";
+                StatusText.Text = "COMポート変更のためコントローラーの接続を終了しました";
             }
 
             _mainWindow.Settings.ComPortName = portName;
@@ -347,7 +347,7 @@ namespace AutoGameApprication
             AppLog.Write($"キャプチャデバイスを変更しました: {device.DisplayName}");
             if (_mainWindow.IsCapturing)
             {
-                StatusText.Text = "キャプチャデバイスは次回の接続から切り替わります（一度「接続」を押して切断してください）";
+                StatusText.Text = "キャプチャデバイスは次回の接続から切り替わります（一度「Screen」を押して切断してください）";
             }
         }
 
@@ -378,7 +378,7 @@ namespace AutoGameApprication
             StatusText.Text = !_mainWindow.Settings.KeepAwake
                 ? "スリープ防止をオフにしました"
                 : _switchController is null
-                    ? "スリープ防止をオンにしました（「Manual」でつなぐと動きます）"
+                    ? "スリープ防止をオンにしました（「Pad」でつなぐと動きます）"
                     : "スリープ防止をオンにしました";
         }
 
@@ -544,13 +544,13 @@ namespace AutoGameApprication
                 if (ReferenceEquals(_switchController, controller))
                 {
                     _switchController = null;
-                    StatusText.Text = "Manualコントローラーが切断されました";
-                    AppLog.Write("Manualコントローラーが切断されました。");
+                    StatusText.Text = "コントローラーが切断されました";
+                    AppLog.Write("コントローラーが切断されました。");
                 }
             };
             controller.Start();
             _switchController = controller;
-            AppLog.Write($"{portName}を開き、115200bps / 8N1でManualデータ送信を開始しました。");
+            AppLog.Write($"{portName}を開き、115200bps / 8N1でコントローラーへのデータ送信を開始しました。");
             return controller;
         }
 
@@ -559,7 +559,7 @@ namespace AutoGameApprication
             _switchController?.Dispose();
             if (_switchController is not null)
             {
-                AppLog.Write("Manual操作を終了しました。");
+                AppLog.Write("コントローラーの接続を終了しました。");
             }
             _switchController = null;
         }

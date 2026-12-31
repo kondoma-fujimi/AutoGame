@@ -220,7 +220,7 @@ namespace AutoGameApprication
             long frameNumber = -1;
             if (!_mainWindow.TryCopyLatestFrame(ref frameNumber, out Mat? frame) || frame is null)
             {
-                error = "映像がありません。ゲーム操作画面の「接続」でキャプチャボードに接続してください";
+                error = "映像がありません。ゲーム操作画面の「Screen」でキャプチャボードに接続してください";
                 return null;
             }
 

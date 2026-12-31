@@ -17,7 +17,7 @@
   .\AutoGameDebug.ps1 shot all                                画面の画像を保存する
   .\AutoGameDebug.ps1 test all                                安全な機能を順に実行し、結果を md にまとめる
   .\AutoGameDebug.ps1 test all -Video                         キャプチャボードにもつないで、映像が要る機能も試す
-  .\AutoGameDebug.ps1 press -Button B -Force                  Switch のボタンを 1 回押す（Manual 接続中だけ）
+  .\AutoGameDebug.ps1 press -Button B -Force                  Switch のボタンを 1 回押す（「Pad」で接続中だけ）
 #>
 [CmdletBinding()]
 param(
@@ -297,8 +297,8 @@ function Get-OutputDirectory {
 $Tests = @(
     @{ Screen = 'control'; Name = 'COMポートの再取得'; Control = '再取得'; Index = 1; Expect = 'COMポート候補を再取得|COMポートが見つかりません' }
     @{ Screen = 'control'; Name = '映像デバイスの再取得'; Control = '再取得'; Index = 2; Expect = '映像デバイス候補を再取得|映像デバイスが見つかりません' }
-    @{ Screen = 'control'; Name = 'キャプチャボードに接続'; Control = '接続'; Expect = 'に接続しました'; Video = $true; Connect = $true }
-    @{ Screen = 'control'; Name = 'Capture（映像を1枚保存）'; Control = 'Capture'; Expect = '保存しました'; Video = $true }
+    @{ Screen = 'control'; Name = 'キャプチャボードに接続'; Control = 'Screen'; Expect = 'に接続しました'; Video = $true; Connect = $true }
+    @{ Screen = 'control'; Name = 'Shot（映像を1枚保存）'; Control = 'Shot'; Expect = '保存しました'; Video = $true }
     @{ Screen = 'auto'; Name = 'ポケモンを画像から選ぶ画面を開く'; Control = '画像'; Index = 1; Expect = '画像からポケモンを選ぶ' }
     @{ Screen = 'auto'; Name = 'ボックス名の編集を開く'; Control = '編集'; Index = 1; Expect = 'ボックス名の編集' }
     @{ Screen = 'nav'; Name = '地図画像から選ぶ画面を開く'; Control = '地図画像から選ぶ…'; Expect = '地図画像から目的地を選ぶ'; Wait = 30 }
@@ -504,7 +504,7 @@ switch ($Action) {
         Start-Sleep -Milliseconds 700
         $signals = @(Get-AddedLines $before (Get-LogLines $logWindow) | Where-Object { $_ -match 'コントローラー信号' })
         $signals
-        if (@($signals -match ": $($map[1])").Count) { "$Button を送りました。" } else { throw "$Button の信号がログに出ていません。Manual でコントローラーにつながっているか確かめてください。" }
+        if (@($signals -match ": $($map[1])").Count) { "$Button を送りました。" } else { throw "$Button の信号がログに出ていません。「Pad」でコントローラーにつながっているか確かめてください。" }
     }
     'set' {
         if (-not $Control) { throw '-Control に部品の名前か ID を指定してください（controls で一覧が出ます）。' }
@@ -542,7 +542,7 @@ switch ($Action) {
         }
         finally {
             if ($connected -and -not $wasConnected) {
-                Invoke-Element (Find-Control (Open-Screen $appId 'control') '接続')
+                Invoke-Element (Find-Control (Open-Screen $appId 'control') 'Screen')
                 '映像の接続を元どおり切りました。'
             }
             $report = @('# 各画面の機能の確認', '', "- 実行: $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')", "- 結果: OK $(@($rows | Where-Object 結果 -eq 'OK').Count) / $($rows.Count)", '- ゲーム機への送信、プロジェクトへの保存、削除をする機能は試していません。', '', '| # | 画面 | 機能 | 結果 | 出たもの | 画像 |', '|---:|---|---|---|---|---|')

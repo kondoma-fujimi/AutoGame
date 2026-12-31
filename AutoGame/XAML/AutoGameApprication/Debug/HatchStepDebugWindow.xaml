@@ -131,7 +131,7 @@
                                      IsChecked="True"
                                      Margin="4,0,12,0"
                                      VerticalAlignment="Center"
-                                     ToolTip="判定結果に合わせて状態だけ進めます。Manualで操作しながら状態遷移を確認できます。"
+                                     ToolTip="判定結果に合わせて状態だけ進めます。手動で操作しながら状態遷移を確認できます。"
                                      Checked="ModeRadio_Checked" />
                         <RadioButton x:Name="StepRadio"
                                      Content="ステップ実行（1操作ずつ確認）"

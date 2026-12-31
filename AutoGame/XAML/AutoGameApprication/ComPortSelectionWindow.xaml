@@ -19,7 +19,7 @@
         <Border Grid.Row="0" Style="{StaticResource DexNoticeStyle}">
             <StackPanel Orientation="Horizontal">
                 <Ellipse Width="10" Height="10" Margin="0,0,8,0" Fill="{StaticResource DexLampYellowBrush}" />
-                <TextBlock Text="Manualコントローラー用のCOMポートを選択してください"
+                <TextBlock Text="コントローラー用のCOMポートを選択してください"
                            VerticalAlignment="Center"
                            FontSize="13" />
             </StackPanel>

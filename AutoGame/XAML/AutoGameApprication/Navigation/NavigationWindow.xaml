@@ -97,7 +97,7 @@
                     </Grid>
                     <WrapPanel Grid.Row="2" Margin="0,4,0,0">
                         <Button x:Name="RecordButton" Content="● 記録開始" Padding="8,2" Margin="0,2,4,2" Click="RecordButton_Click"
-                                ToolTip="Manual で接続して、キーボードで操作した内容を記録します（同じ名前なら上書き）" />
+                                ToolTip="「Pad」で接続して、キーボードで操作した内容を記録します（同じ名前なら上書き）" />
                         <Button x:Name="CheckpointButton" Content="チェックポイント" Padding="8,2" Margin="0,2,4,2" IsEnabled="False"
                                 Click="CheckpointButton_Click"
                                 ToolTip="今の画面を記録します。再生時はこの画面になるまで待ち、ならなければ止めます" />

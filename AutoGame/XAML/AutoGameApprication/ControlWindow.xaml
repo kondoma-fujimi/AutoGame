@@ -15,7 +15,7 @@
             <Setter Property="FontSize" Value="14" />
             <Setter Property="Margin" Value="2,3" />
         </Style>
-        <!-- 接続・Capture・録画：カプセル形＋左に小さいランプ（ランプは今は飾りで、消えている色） -->
+        <!-- Screen・Shot・Rec：カプセル形＋左に小さいランプ（ランプは今は飾りで、消えている色） -->
         <Style x:Key="RoundToolbarButtonStyle"
                TargetType="Button"
                BasedOn="{StaticResource ToolbarButtonStyle}">
@@ -132,31 +132,36 @@
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="1.05*" />
                     <ColumnDefinition Width="1.05*" />
-                    <ColumnDefinition Width="0.9*" />
                     <ColumnDefinition Width="1.1*" />
+                    <ColumnDefinition Width="0.9*" />
                     <ColumnDefinition Width="0.9*" />
                 </Grid.ColumnDefinitions>
 
                 <Button Grid.Column="0"
                         Content="Auto"
+                        ToolTip="自動操作（AUTO）の画面を開きます"
                         Click="AutoButton_Click"
                         Background="{StaticResource DexButtonMainBrush}"
                         BorderBrush="{StaticResource DexButtonMainBorderBrush}"
                         Style="{StaticResource ToolbarButtonStyle}" />
                 <Button Grid.Column="1"
-                        Content="Manual"
+                        Content="Pad"
+                        ToolTip="コントローラーにつなぎます。もう一度押すと切ります"
                         Click="ManualButton_Click"
                         Style="{StaticResource ToolbarButtonStyle}" />
                 <Button Grid.Column="2"
-                        Content="接続"
+                        Content="Screen"
+                        ToolTip="キャプチャボードにつないでゲームの映像を出します。もう一度押すと切ります"
                         Click="ConnectButton_Click"
                         Style="{StaticResource RoundToolbarButtonStyle}" />
                 <Button Grid.Column="3"
-                        Content="Capture"
+                        Content="Shot"
+                        ToolTip="ゲーム画面のスクリーンショットを保存します"
                         Click="CaptureButton_Click"
                         Style="{StaticResource RoundToolbarButtonStyle}" />
                 <Button Grid.Column="4"
-                        Content="録画"
+                        Content="Rec"
+                        ToolTip="録画を始めます。もう一度押すと止めて保存します"
                         Click="RecordingButton_Click"
                         Style="{StaticResource RoundToolbarButtonStyle}" />
             </Grid>
@@ -175,14 +180,14 @@
 
         <TextBlock x:Name="StatusText"
                    Grid.Row="4"
-                   Text="「Manual」を押すと、下のボタンとキーボードで操作できます"
+                   Text="「Pad」を押すと、下のボタンとキーボードで操作できます"
                    HorizontalAlignment="Center"
                    VerticalAlignment="Center"
                    TextTrimming="CharacterEllipsis"
                    ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
                    FontSize="13" />
 
-        <!-- Switch のコントローラーのボタン（Manual 操作の時だけ押せる） -->
+        <!-- Switch のコントローラーのボタン（「Pad」でつないでいる時だけ押せる） -->
         <controller:ControllerPad x:Name="ControllerPad"
                                   Grid.Row="5"
                                   Margin="2,4" />
@@ -199,7 +204,7 @@
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
             <TextBlock Grid.Column="0"
-                       Text="Manual COM"
+                       Text="Pad COM"
                        HorizontalAlignment="Center"
                        VerticalAlignment="Center" />
             <ComboBox x:Name="ComPortComboBox"
@@ -243,7 +248,7 @@
                       VerticalAlignment="Center"
                       VerticalContentAlignment="Center"
                       Foreground="{StaticResource DexScreenTextBrush}"
-                      ToolTip="「Manual」でつないでいる間、操作が10分なければ右スティックを少し倒して、Switchがスリープしないようにします。AUTOの途中の待ち時間も同じです。"
+                      ToolTip="「Pad」でつないでいる間、操作が10分なければ右スティックを少し倒して、Switchがスリープしないようにします。AUTOの途中の待ち時間も同じです。"
                       Checked="KeepAwakeCheckBox_Changed"
                       Unchecked="KeepAwakeCheckBox_Changed" />
         </Grid>

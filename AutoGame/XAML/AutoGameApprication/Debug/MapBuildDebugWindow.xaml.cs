@@ -73,7 +73,7 @@ namespace AutoGameApprication
             // COM を閉じて開き直すとコントローラーが新しくなるので、毎回今のものを取り直す。
             if (_controllerAccessor() is not SwitchController controller)
             {
-                AddLog("コントローラーが未接続です。ゲーム操作画面の「Manual」で接続してください。");
+                AddLog("コントローラーが未接続です。ゲーム操作画面の「Pad」で接続してください。");
                 return false;
             }
 
@@ -91,7 +91,7 @@ namespace AutoGameApprication
 
             if (!_mainWindow.IsCapturing)
             {
-                AddLog("映像がありません。ゲーム操作画面の「接続」でキャプチャボードに接続してください。");
+                AddLog("映像がありません。ゲーム操作画面の「Screen」でキャプチャボードに接続してください。");
                 return false;
             }
 

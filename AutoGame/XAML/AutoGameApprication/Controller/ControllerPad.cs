@@ -134,7 +134,7 @@ namespace AutoGameApprication.Controller
 
             _canvas.IsHitTestVisible = operate;
             _canvas.Opacity = connected ? 1 : 0.45;
-            ToolTip = !connected ? "「Manual」を押してつなぐと、ここのボタンとキーボードで操作できます"
+            ToolTip = !connected ? "「Pad」を押してつなぐと、ここのボタンとキーボードで操作できます"
                 : operate ? null
                 : "自動操作中です。押しているボタンが光ります";
 
