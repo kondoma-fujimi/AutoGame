@@ -7,17 +7,33 @@ namespace AutoGameApprication.FieldSearch
     {
         private const int MapX = 1160, MapY = 600, MapRadius = 100;
 
+        /// <summary>ミニマップの真ん中にある黄色い丸の、ふだんの赤の明るさ。</summary>
+        private const double MarkerRed = 229;
+
         /// <summary>
-        /// 右下のミニマップが出ていて、自由に歩ける画面か。
-        /// メニュー・戦闘・ピクニック・画面の切り替わりでは出ないので、そこでの見まちがいを除ける。
+        /// 右下のミニマップが出ていて、自由に歩ける画面か。見られる画面なら、暗くなっている分の明るさを戻す（frame を書き換える）。
+        /// メニュー・戦闘・ピクニック・画面の切り替わりではミニマップが出ないので、そこでの見まちがいを除ける。
         /// </summary>
-        public static bool HasMiniMap(Mat frame)
+        public static bool Prepare(Mat frame)
         {
             // ミニマップの真ん中にある、自分の場所の黄色い丸
             int x = MapX * frame.Width / 1280, y = MapY * frame.Height / 720;
             using Mat center = new Mat(frame, new Rect(x - 2, y - 2, 5, 5) & new Rect(0, 0, frame.Width, frame.Height));
             Scalar color = Cv2.Mean(center);
-            return color.Val2 > 200 && color.Val1 > 150 && color.Val0 < 120;
+            double blue = color.Val0, green = color.Val1, red = color.Val2;
+            if (red > 200 && green > 150 && blue < 120)
+            {
+                return true;
+            }
+
+            // Switch は約 5 分操作が無いと、画面全体を約 0.3 倍に暗くする（焼き付き防止）。その時は丸も同じ割合で暗い。
+            if (red is < 60 or > 80 || green < red * 0.7 || green > red * 0.95 || blue > red * 0.4)
+            {
+                return false;
+            }
+
+            frame.ConvertTo(frame, -1, MarkerRed / red);
+            return true;
         }
 
         /// <summary>枠の中で、指定した色の部分の割合。ほとんど隠れている時は、色では判断しないので 0。</summary>

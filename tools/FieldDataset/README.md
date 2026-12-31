@@ -70,3 +70,13 @@ D:/AutoGameAI/venv/Scripts/python.exe ExportDetector.py 出力フォルダ/check
 ```
 
 `dondozo.onnx` と `dondozo.json` ができる。両方をドキュメントの `AutoGame/FieldModels` に置く。`--data` を付けると、変換の前と後で結果が同じかも表示する。ポケモンを足す時は、`ExportDetector.py` の `COLORS` に色違いの体の色を足す。
+
+## 8. 1時間に何匹見られるかを数える
+
+FieldCheck の `scan` を記録した画像の全部にかけ、できた `detections.csv` を渡す。
+
+```
+python CountSeen.py 記録フォルダ detections.csv
+```
+
+1 場面で同時に見えた最大の数を足すので、少なめの数になる。12/31 未明の記録（湖の小島、飛び直しながら約 2 時間）では 1 時間に約 56 匹だった。

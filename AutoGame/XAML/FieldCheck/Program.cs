@@ -39,7 +39,7 @@ int Scan()
     foreach (string path in files)
     {
         using Mat frame = Cv2.ImRead(path);
-        if (frame.Empty() || !FieldScreen.HasMiniMap(frame))
+        if (frame.Empty() || !FieldScreen.Prepare(frame))
         {
             confirmer.Clear();
             continue;
