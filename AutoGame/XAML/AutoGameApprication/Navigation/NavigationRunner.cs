@@ -393,10 +393,40 @@ namespace AutoGameApprication.Navigation
                 return;
             }
 
-            Press(mapButton, 100, 300, cancellationToken);
-            WaitUntil(screen => screen == GameScreen.Map, TimeSpan.FromMilliseconds(Map.OpenMapTimeoutMilliseconds), cancellationToken,
-                $"{mapButton.ToDisplayName()} を押してもマップ画面になりません。フィールドにいるか確認してください。");
+            for (bool retried = false; ; retried = true)
+            {
+                Press(mapButton, 100, 300, cancellationToken);
+                try
+                {
+                    WaitUntil(screen => screen == GameScreen.Map, TimeSpan.FromMilliseconds(Map.OpenMapTimeoutMilliseconds), cancellationToken,
+                        $"{mapButton.ToDisplayName()} を押してもマップ画面になりません。フィールドにいるか確認してください。");
+                    break;
+                }
+                catch (NavigationException) when (!retried && IsAskingToReturnToLedge(cancellationToken))
+                {
+                    _log("段差を降りた後の「落ちる前の地点まで戻りますか？」が出たので、戻ってからマップを開きます。");
+                    // 文を送って「はい」を選ぶ（はじめから「はい」に合っている）。
+                    Press(SwitchButton.A, 100, 1000, cancellationToken);
+                    Press(SwitchButton.A, 100, 5000, cancellationToken);
+                }
+            }
+
             Sleep(400, cancellationToken);
+        }
+
+        /// <summary>段差を降りた後は、Y がマップではなく「上までもどる」になり、この確認が出る。</summary>
+        private bool IsAskingToReturnToLedge(CancellationToken cancellationToken)
+        {
+            if (!WindowsOcrLabelReader.Shared.IsAvailable)
+            {
+                return false;
+            }
+
+            using Mat frame = WaitFrame(cancellationToken);
+            using var screen = new Mat();
+            Cv2.Resize(frame, screen, new Size(1280, 720), 0, 0, InterpolationFlags.Area);
+            string text = string.Concat(WindowsOcrLabelReader.Shared.Read(screen, new Rect(350, 530, 600, 120)).Select(label => label.Text)).Replace(" ", string.Empty);
+            return text.Contains("落ちる前", StringComparison.Ordinal) || text.Contains("戻りますか", StringComparison.Ordinal);
         }
 
         // ------------------------------------------------------------------
