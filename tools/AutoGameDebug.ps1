@@ -210,6 +210,8 @@ function Get-DefaultExe {
 # 起動していなければ起動し、プロジェクトを開いてゲーム操作画面まで進める。
 function Start-App {
     $app = Get-AppProcess
+    # 番号を指定された時は、そのアプリだけを見る。もう閉じていても、別のアプリを起動しない（くり返し呼ぶと、いくつも開いてしまう）。
+    if (-not $app -and $ProcessId) { throw "プロセス番号 $ProcessId のアプリは起動していません。" }
     if (-not $app) {
         $exe = Get-DefaultExe
         Write-Host "起動します: $exe"
