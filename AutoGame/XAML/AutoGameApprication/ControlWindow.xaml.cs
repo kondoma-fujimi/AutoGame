@@ -499,6 +499,39 @@ namespace AutoGameApprication
                 return;
             }
 
+            ConnectController();
+        }
+
+        /// <summary>接続中のコントローラーを返す。未接続なら、選んである COM ポートにつなぐ（AUTO の開始時に使う）。</summary>
+        private SwitchController EnsureControllerConnected()
+        {
+            if (_switchController is not null)
+            {
+                return _switchController;
+            }
+
+            if (ComPortComboBox.SelectedItem is null)
+            {
+                // アプリを開いた後に機器を挿した時のために、設定のポートを探し直す。
+                RefreshComPorts(_mainWindow.Settings.ComPortName);
+            }
+
+            SwitchController controller;
+            try
+            {
+                controller = ConnectController();
+            }
+            catch (Exception exception)
+            {
+                throw new InvalidOperationException($"コントローラーにつなげませんでした: {exception.Message}", exception);
+            }
+
+            StatusText.Text = $"AUTOの開始に合わせて{_mainWindow.Settings.ComPortName}のコントローラーにつなぎました";
+            return controller;
+        }
+
+        private SwitchController ConnectController()
+        {
             if (ComPortComboBox.SelectedItem is not string portName)
             {
                 throw new InvalidOperationException(
@@ -518,6 +551,7 @@ namespace AutoGameApprication
             controller.Start();
             _switchController = controller;
             AppLog.Write($"{portName}を開き、115200bps / 8N1でManualデータ送信を開始しました。");
+            return controller;
         }
 
         private void StopManualControl()
@@ -536,7 +570,7 @@ namespace AutoGameApprication
             {
                 _autoGameWindow = new AutoGameWindow(
                     _mainWindow,
-                    () => _switchController,
+                    EnsureControllerConnected,
                     () => IsFieldRouteRunning)
                 {
                     Owner = _mainWindow
