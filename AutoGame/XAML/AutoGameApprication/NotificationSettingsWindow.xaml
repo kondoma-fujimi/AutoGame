@@ -18,6 +18,17 @@
                          ToolTip="新しく入れる時だけ貼ってください。空のままなら保存済みの URL を使います" />
         </Grid>
         <TextBlock x:Name="SavedWebhookText" Margin="0,2,0,8" Foreground="Gray" />
+        <Grid Margin="0,4">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="自分のユーザー ID：" VerticalAlignment="Center" />
+            <TextBox x:Name="MentionUserIdTextBox" Grid.Column="1" Margin="4,0,0,0"
+                     ToolTip="17〜20 桁の数字です（ユーザー名ではありません）。空なら、メンションを付けずに送ります" />
+        </Grid>
+        <TextBlock TextWrapping="Wrap" Margin="0,2,0,8" Foreground="Gray"
+                   Text="入れると、知らせに自分へのメンションが付き、スマホに通知が届きやすくなります（空でも送れます）。調べ方: Discord の設定 → 詳細設定 →「開発者モード」をオン → 自分のアイコンを右クリック（スマホは自分のプロフィールの右上の「…」）→「ユーザーIDをコピー」。ID はこの PC のユーザーごとの設定に保存します。" />
         <TextBlock Text="知らせる時" FontWeight="Bold" Margin="0,4,0,2" />
         <CheckBox x:Name="OnShinyCheckBox" Content="色違い候補が出た時" Margin="8,2" />
         <CheckBox x:Name="OnStopCheckBox" Content="止まって確認が要る時（エラーなど）" Margin="8,2" />
