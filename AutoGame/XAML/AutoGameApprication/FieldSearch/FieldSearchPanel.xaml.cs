@@ -16,6 +16,10 @@ namespace AutoGameApprication.FieldSearch
     public partial class FieldSearchPanel : UserControl
     {
         private const string IslandOperation = "湖の小島をくり返す（ピクニックの場所と波打ちぎわを往復する）";
+        /// <summary>追いかけて水の中にいる間は、色違いの見張りを休む。</summary>
+        private volatile bool _inWater;
+
+        private const string PracticeOperation = "普通の色で捕まえる練習（湖の小島）";
         private const long MinFreeBytes = 10L * 1024 * 1024 * 1024;
         private const string NoOperation = "操作しない（見張るだけ）";
 
@@ -95,7 +99,7 @@ namespace AutoGameApprication.FieldSearch
             StartButton.IsEnabled = targets.Count > 0;
             StatusText.Text = targets.Count > 0 ? "停止中" : $"AI のファイルがありません。{FieldTarget.DefaultFolder} に置いてください。";
 
-            var operations = new List<string> { IslandOperation, NoOperation };
+            var operations = new List<string> { IslandOperation, NoOperation, PracticeOperation };
             operations.AddRange(_mainWindow.Settings.Navigation.Routes.Select(item => item.Name));
             OperationComboBox.ItemsSource = operations;
             OperationComboBox.SelectedItem = operation is not null && operations.Contains(operation) ? operation : IslandOperation;
@@ -121,7 +125,7 @@ namespace AutoGameApprication.FieldSearch
 
                     // 未接続ならここでつなぐ。
                     SwitchController controller = _ensureController();
-                    operate = token => Operate(target.Name, operation, controller, repeat, token);
+                    operate = token => Operate(target, operation, controller, repeat, token);
                 }
 
                 _mainWindow.EnsureCapturing();
@@ -206,7 +210,7 @@ namespace AutoGameApprication.FieldSearch
         {
             using var watch = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             using var play = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            var watcher = new FieldWatcher(target, _mainWindow.TryCopyLatestFrame, ImageFolder);
+            var watcher = new FieldWatcher(target, _mainWindow.TryCopyLatestFrame, ImageFolder) { IsPaused = () => _inWater };
             watcher.StatusChanged += ShowStatus;
             using var ready = new ManualResetEventSlim();
             watcher.Ready += ready.Set;
@@ -267,10 +271,11 @@ namespace AutoGameApprication.FieldSearch
             }
         }
 
-        private void Operate(string target, string operation, SwitchController controller, int repeat, CancellationToken cancellationToken)
+        private void Operate(FieldTarget target, string operation, SwitchController controller, int repeat, CancellationToken cancellationToken)
         {
             using TemplateVisionAnalyzer analyzer = TemplateVisionAnalyzer.TryLoadDefault(out string? error)
                 ?? throw new InvalidOperationException($"画面判定テンプレートを読み込めませんでした（{error}）。");
+            _inWater = false;
             void Log(string message) => AppLog.Write($"[色違い探し] {message}");
             void StartRound(int count)
             {
@@ -280,9 +285,10 @@ namespace AutoGameApprication.FieldSearch
 
             NavigationRunner.RunWithAutomaticMode(controller, () =>
             {
-                if (operation == IslandOperation)
+                if (operation is IslandOperation or PracticeOperation)
                 {
-                    using var patrol = new IslandPatrol(controller, _mainWindow.TryCopyLatestFrame, analyzer, _mainWindow.Settings, _mainWindow.ControllerProfile, target, Log);
+                    using FieldChaser? chaser = operation == PracticeOperation ? new FieldChaser(target, controller, _mainWindow.TryCopyLatestFrame, Log) : null;
+                    using var patrol = new IslandPatrol(controller, _mainWindow.TryCopyLatestFrame, analyzer, _mainWindow.Settings, _mainWindow.ControllerProfile, target.Name, Log) { Chaser = chaser, WaterChanged = inWater => _inWater = inWater };
                     patrol.Run(repeat, StartRound, cancellationToken);
                     return;
                 }

@@ -1,0 +1,148 @@
+using System.Diagnostics;
+using AutoGameApprication.Automation;
+using AutoGameApprication.Controller;
+using OpenCvSharp;
+
+namespace AutoGameApprication.FieldSearch
+{
+    /// <summary>
+    /// 見えているポケモンが画面の真ん中に来るように向きを直しながら近づき、ぶつかって戦闘を始める。
+    /// 水に入るとライドポケモンに乗るので、そのまま泳いで追う。
+    /// </summary>
+    public sealed class FieldChaser : IDisposable
+    {
+        /// <summary>画面の横幅に映る角度。</summary>
+        private const double ViewDegrees = 62;
+
+        /// <summary>右スティックをいっぱいに倒した時に、1 秒で回る角度。</summary>
+        private const double TurnSpeed = 95;
+
+        private const double MinScore = 0.5;
+        private static readonly TimeSpan TimeLimit = TimeSpan.FromSeconds(30);
+
+        private readonly SwitchController _controller;
+        private readonly LatestFrameCopier _copyLatestFrame;
+        private readonly FieldDetector _detector;
+        private readonly Action<string> _log;
+        private long _lastFrame;
+
+        public string TargetName => _detector.Target.Name;
+
+        public FieldChaser(FieldTarget target, SwitchController controller, LatestFrameCopier copyLatestFrame, Action<string> log)
+        {
+            _controller = controller;
+            _copyLatestFrame = copyLatestFrame;
+            _detector = new FieldDetector(target);
+            _log = log;
+        }
+
+        /// <summary>今見えているポケモンのうち、いちばん近い（大きく映っている）もの。</summary>
+        public Rect? Look(CancellationToken cancellationToken)
+        {
+            for (int i = 0; i < 2; i++)
+            {
+                if (Read(cancellationToken) is { OnField: true } view && Nearest(view.Found) is { } box)
+                {
+                    return box;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>追いかける。フィールドの画面でなくなったら（戦闘など）true、見失うか時間切れなら false。</summary>
+        public bool Chase(CancellationToken cancellationToken)
+        {
+            var clock = Stopwatch.StartNew();
+            var unseen = Stopwatch.StartNew();
+            var offField = new Stopwatch();
+            Rect? last = null;
+            try
+            {
+                while (clock.Elapsed < TimeLimit)
+                {
+                    if (Read(cancellationToken) is not { } view)
+                    {
+                        continue;
+                    }
+
+                    if (!view.OnField)
+                    {
+                        _controller.ReleaseAutomaticInputs();
+                        offField.Start();
+                        if (offField.ElapsedMilliseconds > 1500)
+                        {
+                            return true;
+                        }
+
+                        continue;
+                    }
+
+                    offField.Reset();
+                    Rect? box = last is { } previous ? Follow(view.Found, previous, view.Width) : Nearest(view.Found);
+                    if (box is { } seen)
+                    {
+                        last = seen;
+                        unseen.Restart();
+                        double angle = ((seen.X + seen.Width / 2.0) / view.Width - 0.5) * ViewDegrees;
+                        // 0.4 秒で真ん中に来る速さ。大きくずれている間は、回ることを先にする。
+                        double turn = Math.Clamp(angle / 0.4 / TurnSpeed, -1, 1);
+                        double forward = Math.Abs(angle) > 20 ? 0.4 : 1;
+                        _controller.SendAutomaticReport(0, leftY: (byte)(128 - 127 * forward), rightX: (byte)(128 + 127 * turn));
+                    }
+                    else if (unseen.ElapsedMilliseconds > 3000)
+                    {
+                        _log("追いかけていたポケモンを見失いました。");
+                        return false;
+                    }
+                    else
+                    {
+                        // 近づくと主人公に隠れて見えなくなるので、少しの間はまっすぐ進む。
+                        _controller.SendAutomaticReport(0, leftY: 0);
+                    }
+                }
+
+                _log("追いかけましたが、時間内にぶつかれませんでした。");
+                return false;
+            }
+            finally
+            {
+                _controller.ReleaseAutomaticInputs();
+            }
+        }
+
+        private static Rect? Nearest(IEnumerable<FieldDetection> found) =>
+            found.Where(item => item.Score >= MinScore).OrderByDescending(item => item.Box.Width * item.Box.Height).Select(item => (Rect?)item.Box).FirstOrDefault();
+
+        /// <summary>前に見えた場所に近いもの。ほかの 1 匹へ目移りしないように、離れたものは選ばない。</summary>
+        private static Rect? Follow(IEnumerable<FieldDetection> found, Rect last, int width) =>
+            found.Where(item => item.Score >= MinScore - 0.15)
+                .Select(item => (item.Box, Distance: Math.Abs(item.Box.X + item.Box.Width / 2 - last.X - last.Width / 2) + Math.Abs(item.Box.Y + item.Box.Height / 2 - last.Y - last.Height / 2)))
+                .Where(item => item.Distance < width / 4)
+                .OrderBy(item => item.Distance)
+                .Select(item => (Rect?)item.Box)
+                .FirstOrDefault();
+
+        private View? Read(CancellationToken cancellationToken)
+        {
+            while (true)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (_copyLatestFrame(ref _lastFrame, out Mat? frame) && frame is not null)
+                {
+                    using (frame)
+                    {
+                        bool onField = FieldScreen.Prepare(frame);
+                        return new View(onField, frame.Width, onField ? _detector.Detect(frame) : new List<FieldDetection>());
+                    }
+                }
+
+                cancellationToken.WaitHandle.WaitOne(10);
+            }
+        }
+
+        public void Dispose() => _detector.Dispose();
+
+        private sealed record View(bool OnField, int Width, List<FieldDetection> Found);
+    }
+}

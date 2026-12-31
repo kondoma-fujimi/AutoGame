@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using AutoGameApprication.FieldSearch;
+using AutoGameApprication.Automation;
 using AutoGameApprication.Automation.Vision;
 using AutoGameApprication.Controller;
 using AutoGameApprication.PokemonData;
@@ -28,13 +29,67 @@ namespace AutoGameApprication.EggHatching
             }
             catch (HatchStepException) when (ReadDialog(cancellationToken).Contains("ライド", StringComparison.Ordinal))
             {
-                // 水に入るとライドポケモンに乗る。「ライドしているときに ピクニックは できない！」と出るので、降りてからやり直す。
-                Press(SwitchButton.B, 1200, "会話を閉じる", cancellationToken);
-                Press(SwitchButton.Plus, 2500, "ライドポケモンから降りる", cancellationToken);
+                LeaveRide(cancellationToken);
                 StartPicnic(cancellationToken);
             }
 
             QuitPicnicQuickly(cancellationToken);
+        }
+
+        /// <summary>ピクニックを開こうとして、水の中から岸に上がる。もう陸にいれば、出た会話かピクニックを閉じるだけになる。</summary>
+        public void ClimbOutOfWater(CancellationToken cancellationToken)
+        {
+            OpenMainMenu(cancellationToken);
+            SelectCursorItem(GameScreen.MainMenu, S.MenuPicnicIndex, "メニュー", cancellationToken);
+            Press(SwitchButton.A, S.ButtonWaitMilliseconds, "ピクニックを選ぶ", cancellationToken);
+            for (var clock = Stopwatch.StartNew(); clock.ElapsedMilliseconds < 12000; Sleep(300, cancellationToken))
+            {
+                string dialog = ReadDialog(cancellationToken);
+                if (dialog.Contains("ライド", StringComparison.Ordinal))
+                {
+                    LeaveRide(cancellationToken);
+                    return;
+                }
+
+                if (dialog.Contains("できない", StringComparison.Ordinal))
+                {
+                    // 「せまくて ピクニックは できないようだ」など。陸にいる。
+                    Press(SwitchButton.A, 1200, "会話を閉じる", cancellationToken);
+                    return;
+                }
+
+                if (Analyze(cancellationToken).Screen == GameScreen.Picnic)
+                {
+                    QuitPicnicQuickly(cancellationToken);
+                    return;
+                }
+            }
+
+            throw new HatchStepException("水の中から岸に上がれたかが分かりません。");
+        }
+
+        /// <summary>
+        /// 水に入るとライドポケモンに乗り、「ライドしているときに ピクニックは できない！」と出る。
+        /// 水の中でこの会話を閉じると「あわてて 水の中から 上がった！」と出て、最後にいた岸に戻る。陸の上なら、＋で降りる。
+        /// </summary>
+        private void LeaveRide(CancellationToken cancellationToken)
+        {
+            Press(SwitchButton.A, 1500, "会話を閉じる", cancellationToken);
+            for (int attempt = 0; attempt < 5; attempt++)
+            {
+                // ふりがなの付いた漢字は読み落としやすいので、どれか 1 つ読めればよい。
+                string dialog = ReadDialog(cancellationToken);
+                if (new[] { "あわて", "わてて", "から", "上が", "がった" }.Any(word => dialog.Contains(word, StringComparison.Ordinal)))
+                {
+                    Press(SwitchButton.A, 4000, "岸に上がる", cancellationToken);
+                    _log("水の中から岸に上がりました。");
+                    return;
+                }
+
+                Sleep(500, cancellationToken);
+            }
+
+            Press(SwitchButton.Plus, 2500, "ライドポケモンから降りる", cancellationToken);
         }
 
         /// <summary>
@@ -86,6 +141,15 @@ namespace AutoGameApprication.EggHatching
         /// <summary>逃げてよい相手か確かめる。探しているポケモンか、名前が読めなければ止める。</summary>
         private void StopIfWanted(string wanted, CancellationToken cancellationToken)
         {
+            if (IsOpponent(wanted, cancellationToken))
+            {
+                throw new HatchStopException($"{wanted}と戦闘になったので、逃げずに止めました。色違いか、画面を確かめてください。");
+            }
+        }
+
+        /// <summary>戦闘の相手が wanted か。名前が読めなければ止める。</summary>
+        private bool IsOpponent(string wanted, CancellationToken cancellationToken)
+        {
             for (int attempt = 0; attempt < 3; attempt++)
             {
                 Press(SwitchButton.Y, 1200, "相手の名前を見る", cancellationToken, confirm: false);
@@ -98,13 +162,13 @@ namespace AutoGameApprication.EggHatching
                 Press(SwitchButton.B, 1200, "戦闘のコマンドへ戻る", cancellationToken, confirm: false);
                 if (PokemonNameMatcher.Matches(text, wanted))
                 {
-                    throw new HatchStopException($"{wanted}と戦闘になったので、逃げずに止めました。色違いか、画面を確かめてください。");
+                    return true;
                 }
 
                 if (FindOtherSpecies(text, wanted, PokemonDatabase.ForGame(_settings.GameTitleId).Select(entry => entry.Name)) is { } species)
                 {
                     _log($"戦闘の相手は{species}です。{wanted}ではないので逃げます。");
-                    return;
+                    return false;
                 }
 
                 _log($"戦闘の相手の名前が読めません（読めた文字: {PokemonNameMatcher.Display(text)}）。");

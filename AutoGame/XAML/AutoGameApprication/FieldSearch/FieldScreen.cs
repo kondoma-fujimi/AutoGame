@@ -16,12 +16,8 @@ namespace AutoGameApprication.FieldSearch
         /// </summary>
         public static bool Prepare(Mat frame)
         {
-            // ミニマップの真ん中にある、自分の場所の黄色い丸
-            int x = MapX * frame.Width / 1280, y = MapY * frame.Height / 720;
-            using Mat center = new Mat(frame, new Rect(x - 2, y - 2, 5, 5) & new Rect(0, 0, frame.Width, frame.Height));
-            Scalar color = Cv2.Mean(center);
-            double blue = color.Val0, green = color.Val1, red = color.Val2;
-            if (red > 200 && green > 150 && blue < 120)
+            (double blue, double green, double red) = MarkerColor(frame);
+            if (IsMarker(blue, green, red))
             {
                 return true;
             }
@@ -34,6 +30,26 @@ namespace AutoGameApprication.FieldSearch
 
             frame.ConvertTo(frame, -1, MarkerRed / red);
             return true;
+        }
+
+        /// <summary>
+        /// 明るいままのフィールドの画面か。ボタンを押し続けている間は画面が暗くならないので、暗い場面をフィールドとまちがえないこちらを使う。
+        /// </summary>
+        public static bool IsBrightField(Mat frame)
+        {
+            (double blue, double green, double red) = MarkerColor(frame);
+            return IsMarker(blue, green, red);
+        }
+
+        private static bool IsMarker(double blue, double green, double red) => red > 200 && green > 150 && blue < 120;
+
+        /// <summary>ミニマップの真ん中にある、自分の場所の黄色い丸の色。</summary>
+        private static (double Blue, double Green, double Red) MarkerColor(Mat frame)
+        {
+            int x = MapX * frame.Width / 1280, y = MapY * frame.Height / 720;
+            using Mat center = new Mat(frame, new Rect(x - 2, y - 2, 5, 5) & new Rect(0, 0, frame.Width, frame.Height));
+            Scalar color = Cv2.Mean(center);
+            return (color.Val0, color.Val1, color.Val2);
         }
 
         /// <summary>枠の中で、指定した色の部分の割合。ほとんど隠れている時は、色では判断しないので 0。</summary>
