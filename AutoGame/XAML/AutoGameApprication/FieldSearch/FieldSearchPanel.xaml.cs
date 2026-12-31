@@ -117,7 +117,7 @@ namespace AutoGameApprication.FieldSearch
 
                     // 未接続ならここでつなぐ。
                     SwitchController controller = _ensureController();
-                    operate = token => Operate(operation, controller, repeat, token);
+                    operate = token => Operate(target.Name, operation, controller, repeat, token);
                 }
 
                 _mainWindow.EnsureCapturing();
@@ -237,7 +237,7 @@ namespace AutoGameApprication.FieldSearch
             }
         }
 
-        private void Operate(string operation, SwitchController controller, int repeat, CancellationToken cancellationToken)
+        private void Operate(string target, string operation, SwitchController controller, int repeat, CancellationToken cancellationToken)
         {
             using TemplateVisionAnalyzer analyzer = TemplateVisionAnalyzer.TryLoadDefault(out string? error)
                 ?? throw new InvalidOperationException($"画面判定テンプレートを読み込めませんでした（{error}）。");
@@ -252,7 +252,7 @@ namespace AutoGameApprication.FieldSearch
             {
                 if (operation == IslandOperation)
                 {
-                    new IslandPatrol(controller, _mainWindow.TryCopyLatestFrame, analyzer, _mainWindow.Settings, _mainWindow.ControllerProfile, Log)
+                    new IslandPatrol(controller, _mainWindow.TryCopyLatestFrame, analyzer, _mainWindow.Settings, _mainWindow.ControllerProfile, target, Log)
                         .Run(repeat, StartRound, cancellationToken);
                     return;
                 }

@@ -35,15 +35,16 @@ namespace AutoGameApprication.FieldSearch
         private readonly HatchStepRunner _steps;
         private readonly Action<string> _log;
 
+        /// <param name="wanted">探しているポケモン。戦闘になった相手がこれなら、逃げずに止まる。</param>
         public IslandPatrol(SwitchController controller, LatestFrameCopier copyLatestFrame, TemplateVisionAnalyzer analyzer,
-            GameSettings settings, GameControllerProfile? profile, Action<string> log)
+            GameSettings settings, GameControllerProfile? profile, string wanted, Action<string> log)
         {
             _controller = controller;
             _log = log;
             _navigation = new NavigationRunner(controller, copyLatestFrame, analyzer, settings.Navigation, profile, log);
             _steps = new HatchStepRunner(controller, copyLatestFrame, analyzer, WindowsOcrLabelReader.Shared, settings, profile, log)
             {
-                StopOnBattle = true
+                WantedPokemon = wanted
             };
         }
 
@@ -94,7 +95,12 @@ namespace AutoGameApprication.FieldSearch
             // 飛ぶだけでは前のポケモンが残ることがある。
             _steps.RefreshFieldPokemon(cancellationToken);
             Play(Walk, cancellationToken);
-            _steps.HandleBattle(cancellationToken);
+            if (_steps.HandleBattle(cancellationToken))
+            {
+                // 途中で止められて場所がずれているので、見回さずに飛び直す。
+                return;
+            }
+
             Play(Looks[count % Looks.Length], cancellationToken);
         }
 

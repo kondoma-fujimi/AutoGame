@@ -2166,9 +2166,9 @@ namespace AutoGameApprication.EggHatching
                 return false;
             }
 
-            if (StopOnBattle)
+            if (WantedPokemon is { } wanted)
             {
-                throw new HatchStopException("野生のポケモンにぶつかって戦闘になったので、逃げずに止めました。相手が色違いでないか、画面を確かめてください。");
+                StopIfWanted(wanted, cancellationToken);
             }
 
             EscapeBattle(cancellationToken);
