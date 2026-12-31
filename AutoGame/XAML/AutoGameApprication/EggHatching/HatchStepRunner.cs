@@ -76,6 +76,9 @@ namespace AutoGameApprication.EggHatching
         /// <summary>会話の文字（「おや？」「うまれた」など）を読む範囲。</summary>
         public static readonly Rect DialogArea = new(150, 530, 980, 170);
 
+        /// <summary>ピクニック中の会話の場所。左下の操作の案内（しゃがむ、ピクニックをやめる など）を会話とまちがえないよう、その右だけを見る。</summary>
+        public static readonly Rect PicnicDialogArea = new(260, 530, 870, 170);
+
         private const int PressMilliseconds = 100;
 
         private readonly SwitchController _controller;
@@ -2286,10 +2289,10 @@ namespace AutoGameApprication.EggHatching
             }
         }
 
-        private string ReadDialog(CancellationToken cancellationToken)
+        private string ReadDialog(CancellationToken cancellationToken, bool picnic = false)
         {
             using Mat frame = CaptureBase(cancellationToken);
-            return ReadText(frame, DialogArea);
+            return ReadText(frame, picnic ? PicnicDialogArea : DialogArea);
         }
 
         // ------------------------------------------------------------------
@@ -2501,7 +2504,7 @@ namespace AutoGameApprication.EggHatching
                 return;
             }
 
-            // ピクニックが始まった直後などは、ボタンが効かずに確認が出ないことがあるので、確認が出るまで押し直す（10 秒くらいまで）。
+            // ピクニックが始まった直後などは、ボタンが効かずに確認が出ないことがあるので、確認が出るまで押し直す（15 秒くらいまで）。
             var clock = Stopwatch.StartNew();
             int attempt = 0;
             while (true)
@@ -2520,13 +2523,18 @@ namespace AutoGameApprication.EggHatching
                     break;
                 }
 
-                if (clock.ElapsedMilliseconds > 10000)
+                if (clock.ElapsedMilliseconds > 15000)
                 {
                     throw new HatchStepException("ピクニックを終わるボタンを押しても「やめようか？」が出ません。ピクニックを終わるボタンの設定を確認してください。");
                 }
 
                 _log($"「ピクニックを やめようか？」が出ないので、少し待ってもう一度押します（読めた文字: {(text.Length == 0 ? "なし" : text)}）。");
                 Sleep(1000, cancellationToken);
+                if (attempt >= 2)
+                {
+                    // しゃがんでいると、ピクニックを終わるボタンが効かない。
+                    Press(SwitchButton.B, 1000, "しゃがんでいたら立つ", cancellationToken, confirm: false);
+                }
             }
 
             Press(SwitchButton.A, S.PicnicQuitDoneWaitMilliseconds, "「やめようか？」に はい", cancellationToken);

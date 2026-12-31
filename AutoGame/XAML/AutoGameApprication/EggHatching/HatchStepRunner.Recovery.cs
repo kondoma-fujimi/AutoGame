@@ -135,7 +135,7 @@ namespace AutoGameApprication.EggHatching
                 }
 
                 GameScreen screen = Analyze(cancellationToken).Screen;
-                string dialog = _ocr is null ? string.Empty : ReadDialog(cancellationToken);
+                string dialog = _ocr is null ? string.Empty : ReadDialog(cancellationToken, picnic: screen == GameScreen.Picnic);
                 bool dialogOpen = LooksLikeName(dialog);
                 if (screen == GameScreen.Picnic && !dialogOpen)
                 {
