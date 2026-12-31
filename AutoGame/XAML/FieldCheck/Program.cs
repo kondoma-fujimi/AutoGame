@@ -1,0 +1,118 @@
+using System.Diagnostics;
+using System.Globalization;
+using AutoGameApprication.FieldSearch;
+using OpenCvSharp;
+
+// 使い方は README.md を参照。
+if (args.Length < 3 || args[0] is not ("scan" or "watch"))
+{
+    Console.WriteLine("""
+        使い方:
+          scan  <ポケモンの設定.json> <画像フォルダー> [出力フォルダー] [何枚おきに見るか] [--cpu]
+              画像を 1 枚ずつ調べ、見つけた数・色違いらしい数・止まるはずの場所を表示します。
+          watch <ポケモンの設定.json> <画像フォルダー> [出力フォルダー] [何枚おきに見るか]
+              画像を映像の代わりにして、アプリと同じ見張りを動かします。
+        """);
+    return 1;
+}
+
+FieldTarget target = FieldTarget.Load(args[1]);
+List<string> rest = args.Skip(3).Where(value => value != "--cpu").ToList();
+string output = rest.Count > 0 ? rest[0] : "field_check";
+int step = rest.Count > 1 ? int.Parse(rest[1], CultureInfo.InvariantCulture) : 1;
+string[] files = Directory.EnumerateFiles(args[2])
+    .Where(path => Path.GetExtension(path).ToLowerInvariant() is ".jpg" or ".png")
+    .OrderBy(path => path, StringComparer.Ordinal)
+    .Where((_, index) => index % step == 0)
+    .ToArray();
+Directory.CreateDirectory(output);
+return args[0] == "scan" ? Scan() : Watch();
+
+int Scan()
+{
+    using var detector = new FieldDetector(target, !args.Contains("--cpu"));
+    var confirmer = new ShinyConfirmer();
+    var clock = new Stopwatch();
+    int field = 0, detections = 0, shiny = 0, confirmed = 0, runs = 0;
+    using var csv = new StreamWriter(Path.Combine(output, "detections.csv"));
+    csv.WriteLine("file,x,y,width,height,score,shiny_ratio,looks_shiny");
+    foreach (string path in files)
+    {
+        using Mat frame = Cv2.ImRead(path);
+        if (frame.Empty() || !FieldScreen.HasMiniMap(frame))
+        {
+            confirmer.Clear();
+            continue;
+        }
+
+        field++;
+        // 最初の 1 回は準備の時間が入るので、数えない。
+        if (runs++ > 0)
+        {
+            clock.Start();
+        }
+
+        List<FieldDetection> found = detector.Detect(frame);
+        clock.Stop();
+        detections += found.Count;
+        foreach (FieldDetection item in found)
+        {
+            csv.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                $"{Path.GetFileName(path)},{item.Box.X},{item.Box.Y},{item.Box.Width},{item.Box.Height},{item.Score:F3},{item.ShinyRatio:F3},{item.LooksShiny}"));
+        }
+
+        bool stop = confirmer.Add(found) is not null;
+        confirmed += stop ? 1 : 0;
+        if (found.Any(item => item.LooksShiny))
+        {
+            shiny++;
+            FieldScreen.Draw(frame, found);
+            Cv2.ImWrite(Path.Combine(output, $"{(stop ? "stop" : "once")}_{Path.GetFileNameWithoutExtension(path)}.jpg"), frame);
+        }
+    }
+
+    Console.WriteLine($"{detector.Device}: {files.Length} 枚のうちフィールドの画面 {field} 枚、見つけた数 {detections}");
+    Console.WriteLine($"色違いらしい体が見えた画像 {shiny} 枚、そのうち止まる条件を満たした画像 {confirmed} 枚");
+    Console.WriteLine($"1 枚 {clock.Elapsed.TotalMilliseconds / Math.Max(1, runs - 1):F0} ミリ秒");
+    return 0;
+}
+
+int Watch()
+{
+    int next = 0;
+    bool Copy(ref long last, out Mat? frame)
+    {
+        frame = null;
+        if (next >= files.Length)
+        {
+            return false;
+        }
+
+        last = next;
+        frame = Cv2.ImRead(files[next++]);
+        return true;
+    }
+
+    using var end = new CancellationTokenSource();
+    var watcher = new FieldWatcher(target, Copy, output);
+    watcher.StatusChanged += status =>
+    {
+        Console.WriteLine($"{Path.GetFileName(files[next - 1])} フィールド={status.OnField} 見えている数={status.Visible} {status.Milliseconds:F0} ミリ秒");
+        if (next >= files.Length)
+        {
+            end.Cancel();
+        }
+    };
+    try
+    {
+        ShinyFound found = watcher.Run(() => Console.WriteLine("→ 操作を止める合図"), end.Token);
+        Console.WriteLine($"{Path.GetFileName(files[next - 1])} で色違い候補: {found.Name} 点数 {found.Score:F2} 色の割合 {found.Ratio:F2}");
+        Console.WriteLine($"保存した画像: {found.ImagePath}");
+    }
+    catch (OperationCanceledException)
+    {
+        Console.WriteLine("最後まで見ましたが、止まりませんでした。");
+    }
+
+    return 0;
+}

@@ -95,6 +95,7 @@
             </MenuItem>
             <MenuItem Header="移動">
                 <MenuItem Header="目的地・ルート（そらをとぶ／記録・再生）..." Click="NavigationMenuItem_Click" />
+                <MenuItem Header="フィールドの色違い探し（AI で見張る）..." Click="FieldSearchMenuItem_Click" />
             </MenuItem>
             <MenuItem Header="表示">
                 <MenuItem Header="画面を並べ直す" Click="ArrangeWindowsMenuItem_Click"

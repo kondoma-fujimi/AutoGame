@@ -123,6 +123,20 @@ namespace AutoGameApprication.EggHatching
             });
         }
 
+        /// <summary>フィールドの色違い探しの知らせ。色違い候補が見えた時（shiny）か、止まった・終わった時に送る。</summary>
+        public void NotifyFieldSearch(bool shiny, string reason, string? imagePath)
+        {
+            NotificationSettings settings = NotificationSettings.Load();
+            if (!settings.Enabled || !(shiny ? settings.OnShiny : settings.OnStop) || settings.GetWebhook() is not { } url)
+            {
+                return;
+            }
+
+            string title = shiny ? "✨ フィールドで色違い候補が見えました！" : "👀 フィールドの色違い探しが止まりました";
+            string content = $"**{title}**\n{reason}\n時刻: {DateTime.Now:yyyy-MM-dd HH:mm}";
+            _ = Task.Run(async () => AppLog.Write(await SendAsync(url, content.Length > 1900 ? content[..1900] + "…" : content, imagePath)));
+        }
+
         private static bool ShouldSend(NotificationSettings settings, HatchStatus status) => status.State switch
         {
             "completed" => settings.OnCompleted,

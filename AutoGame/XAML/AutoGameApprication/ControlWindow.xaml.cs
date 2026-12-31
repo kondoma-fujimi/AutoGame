@@ -18,6 +18,7 @@ namespace AutoGameApprication
 
         private readonly MainWindow _mainWindow;
         private Navigation.NavigationWindow? _navigationWindow;
+        private FieldSearch.FieldSearchWindow? _fieldSearchWindow;
         private SwitchController? _switchController;
         private AutoGameWindow? _autoGameWindow;
         private bool _updatingComPorts;
@@ -38,6 +39,7 @@ namespace AutoGameApprication
                 VideoRecorder.Failed -= OnRecordingFailed;
                 CloseDebugWindows();
                 _navigationWindow?.Close();
+                _fieldSearchWindow?.Close();
                 _autoGameWindow?.StopAutomation();
                 StopManualControl();
                 SaveProjectOnClose();
@@ -59,6 +61,13 @@ namespace AutoGameApprication
                 if (_autoGameWindow?.IsRunning == true)
                 {
                     _autoGameWindow.StopAutomation();
+                }
+
+                if (IsFieldRouteRunning)
+                {
+                    _fieldSearchWindow!.Stop();
+                    StatusText.Text = "色違い探しの操作を止めています。止まったらもう一度押してください";
+                    return;
                 }
 
                 ToggleManualControl();
@@ -288,8 +297,10 @@ namespace AutoGameApprication
 
         partial void CloseDebugWindows();
 
-        /// <summary>AUTO（自動孵化）が動いているか。</summary>
-        internal bool IsAutomationRunning => _autoGameWindow?.IsRunning == true;
+        /// <summary>AUTO（自動孵化）か、色違い探しのルート再生が動いているか。</summary>
+        internal bool IsAutomationRunning => _autoGameWindow?.IsRunning == true || IsFieldRouteRunning;
+
+        internal bool IsFieldRouteRunning => _fieldSearchWindow?.IsPlayingRoute == true;
 
         /// <summary>Manual で接続中のコントローラー。未接続なら null。</summary>
         internal SwitchController? ManualController => _switchController;
@@ -497,7 +508,8 @@ namespace AutoGameApprication
             {
                 _autoGameWindow = new AutoGameWindow(
                     _mainWindow,
-                    () => _switchController)
+                    () => _switchController,
+                    () => IsFieldRouteRunning)
                 {
                     Owner = _mainWindow
                 };
@@ -533,6 +545,27 @@ namespace AutoGameApprication
             else
             {
                 _navigationWindow.Activate();
+            }
+        }
+
+        private void FieldSearchMenuItem_Click(object sender, RoutedEventArgs e)
+        {
+            if (_fieldSearchWindow is null)
+            {
+                _fieldSearchWindow = new FieldSearch.FieldSearchWindow(_mainWindow, () => _switchController, () => IsAutomationRunning)
+                {
+                    Owner = _mainWindow
+                };
+                _fieldSearchWindow.Closed += (_, _) => _fieldSearchWindow = null;
+            }
+
+            if (!_fieldSearchWindow.IsVisible)
+            {
+                _fieldSearchWindow.Show();
+            }
+            else
+            {
+                _fieldSearchWindow.Activate();
             }
         }
 

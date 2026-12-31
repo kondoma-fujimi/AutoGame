@@ -8,6 +8,7 @@
 | Switch がスリープしないよう 10 分ごとにスティックを動かす | `KeepSwitchAwake/KeepSwitchAwake.ps1` | [KeepSwitchAwake/README.md](KeepSwitchAwake/README.md) |
 | 地図のカーソルを動かす、移動の成功率を測る、テスト中の画面を記録する | `MapMove/MapMove.ps1`、`MapMove/WatchMapTest.ps1` | [MapMove/README.md](MapMove/README.md) |
 | スティックを倒して主人公を歩かせる、画面の向きを変える | `MoveStick/MoveStick.ps1` | [MoveStick/README.md](MoveStick/README.md) |
+| フィールドのポケモンを見つける AI を作る（画像集め、学習、採点、アプリ用の変換） | `FieldDataset/` | [FieldDataset/README.md](FieldDataset/README.md) |
 | 記録した画像を調べる（調査のときに使ったもの） | `MapMove/analysis/` | [MapMove/analysis/README.md](MapMove/analysis/README.md) |
 
 ## 共通の決まり

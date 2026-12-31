@@ -20,6 +20,7 @@ namespace AutoGameApprication
 
         private readonly MainWindow _mainWindow;
         private readonly Func<SwitchController?> _controllerAccessor;
+        private readonly Func<bool> _isFieldRouteRunning;
         private readonly DispatcherTimer _statusTimer;
         private CancellationTokenSource? _runCancellation;
         private HatchStepRunner? _runner;
@@ -29,10 +30,11 @@ namespace AutoGameApprication
 
         public AutoGameWindow(
             MainWindow mainWindow,
-            Func<SwitchController?> controllerAccessor)
+            Func<SwitchController?> controllerAccessor, Func<bool> isFieldRouteRunning)
         {
             _mainWindow = mainWindow;
             _controllerAccessor = controllerAccessor;
+            _isFieldRouteRunning = isFieldRouteRunning;
             InitializeComponent();
             _statusTimer = new DispatcherTimer
             {
@@ -418,6 +420,11 @@ namespace AutoGameApprication
 
             try
             {
+                if (_isFieldRouteRunning())
+                {
+                    throw new InvalidOperationException("フィールドの色違い探しが操作中です。止めてから始めてください。");
+                }
+
                 if (_controllerAccessor() is not SwitchController controller)
                 {
                     throw new InvalidOperationException("先にManualコントローラーを接続してください。");
