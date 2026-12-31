@@ -12,8 +12,9 @@ import numpy as np
 
 MEAN = np.array([0.485, 0.456, 0.406], np.float32)
 STD = np.array([0.229, 0.224, 0.225], np.float32)
-# 色違いの体の色（OpenCV の HSV）。ポケモンを足す時は、ここにも足す
-SHINY = {"dondozo": dict(hueMin=20, hueMax=38, saturationMin=80, valueMin=90, minRatio=0.05)}
+# 色違いの体の色と、まわりにあるはずの色（OpenCV の HSV。ヘイラッシャは水。要らなければ around は書かない）。ポケモンを足す時は、ここにも足す
+COLORS = {"dondozo": dict(shiny=dict(hueMin=20, hueMax=38, saturationMin=80, valueMin=90, minRatio=0.05),
+                          around=dict(hueMin=95, hueMax=122, saturationMin=100, valueMin=0, minRatio=0.5))}
 
 
 def detect(session, bgr, size, threshold):
@@ -41,7 +42,7 @@ def main():
     with tempfile.TemporaryDirectory() as t:
         model.export(output_dir=t)
         shutil.move(glob.glob(os.path.join(t, "*.onnx"))[0], onnx)
-    config = dict(name=a.label, model=a.name + ".onnx", inputWidth=a.size[1], inputHeight=a.size[0], threshold=a.threshold, shiny=SHINY[a.name])
+    config = dict(name=a.label, model=a.name + ".onnx", inputWidth=a.size[1], inputHeight=a.size[0], threshold=a.threshold, **COLORS[a.name])
     json.dump(config, open(os.path.join(a.out, a.name + ".json"), "w", encoding="utf-8"), ensure_ascii=False, indent=2)
     print(onnx, os.path.getsize(onnx) // 1000000, "MB")
     if not a.data:

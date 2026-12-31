@@ -2,7 +2,7 @@ using OpenCvSharp;
 
 namespace AutoGameApprication.FieldSearch
 {
-    /// <summary>フィールドの画面かどうかと、枠の中の色を調べる。位置は 1280×720 での値。</summary>
+    /// <summary>フィールドの画面かどうかと、枠の中と外の色を調べる。位置は 1280×720 での値。</summary>
     public static class FieldScreen
     {
         private const int MapX = 1160, MapY = 600, MapRadius = 100;
@@ -20,22 +20,39 @@ namespace AutoGameApprication.FieldSearch
             return color.Val2 > 200 && color.Val1 > 150 && color.Val0 < 120;
         }
 
-        /// <summary>枠の中で、指定した色の部分の割合（ミニマップに重なる所は数えない）。</summary>
-        public static double ColorRatio(Mat frame, Rect box, ShinyColor color)
+        /// <summary>枠の中で、指定した色の部分の割合。ほとんど隠れている時は、色では判断しないので 0。</summary>
+        public static double ColorRatio(Mat frame, Rect box, FieldColor color) =>
+            Ratio(frame, box, null, color, box.Width * box.Height * 0.2) ?? 0;
+
+        /// <summary>枠のすぐ外側で、指定した色の部分の割合。外側がほとんど見えない時は、断らないように 1。</summary>
+        public static double AroundRatio(Mat frame, Rect box, FieldColor color)
         {
-            using Mat part = new Mat(frame, box);
+            int marginX = Math.Max(8, box.Width / 4), marginY = Math.Max(8, box.Height / 2);
+            Rect outer = new Rect(box.X - marginX, box.Y - marginY, box.Width + 2 * marginX, box.Height + 2 * marginY)
+                & new Rect(0, 0, frame.Width, frame.Height);
+            return Ratio(frame, outer, box, color, 10) ?? 1;
+        }
+
+        /// <summary>area の中（exclude とミニマップに重なる所は除く）で、色の範囲に入る割合。見える所が minimum より少なければ null。</summary>
+        private static double? Ratio(Mat frame, Rect area, Rect? exclude, FieldColor color, double minimum)
+        {
+            using Mat part = new Mat(frame, area);
             using var hsv = new Mat();
             Cv2.CvtColor(part, hsv, ColorConversionCodes.BGR2HSV);
             using var match = new Mat();
             Cv2.InRange(hsv, new Scalar(color.HueMin, color.SaturationMin, color.ValueMin), new Scalar(color.HueMax, 255, 255), match);
             using var visible = new Mat(part.Size(), MatType.CV_8UC1, Scalar.All(255));
             double scale = frame.Width / 1280.0;
-            Cv2.Circle(visible, new Point((int)(MapX * scale) - box.X, (int)(MapY * scale) - box.Y), (int)(MapRadius * scale), Scalar.All(0), -1);
-            int total = Cv2.CountNonZero(visible);
-            // ほとんど隠れている時は、色では判断しない。
-            if (total < box.Width * box.Height * 0.2)
+            Cv2.Circle(visible, new Point((int)(MapX * scale) - area.X, (int)(MapY * scale) - area.Y), (int)(MapRadius * scale), Scalar.All(0), -1);
+            if (exclude is { } inner)
             {
-                return 0;
+                Cv2.Rectangle(visible, new Rect(inner.X - area.X, inner.Y - area.Y, inner.Width, inner.Height), Scalar.All(0), -1);
+            }
+
+            int total = Cv2.CountNonZero(visible);
+            if (total == 0 || total < minimum)
+            {
+                return null;
             }
 
             Cv2.BitwiseAnd(match, visible, match);

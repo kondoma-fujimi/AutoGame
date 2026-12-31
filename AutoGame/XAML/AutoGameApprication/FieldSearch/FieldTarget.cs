@@ -3,15 +3,15 @@ using System.Text.Json;
 
 namespace AutoGameApprication.FieldSearch
 {
-    /// <summary>色違いの体の色（OpenCV の HSV。色相 0〜179、彩度・明るさ 0〜255）。</summary>
-    public sealed class ShinyColor
+    /// <summary>色の範囲と、その色が要る割合（OpenCV の HSV。色相 0〜179、彩度・明るさ 0〜255）。</summary>
+    public sealed class FieldColor
     {
         public int HueMin { get; set; }
         public int HueMax { get; set; }
         public int SaturationMin { get; set; }
         public int ValueMin { get; set; }
 
-        /// <summary>枠の中で、この色の部分がこの割合以上なら色違いらしいとみなす。</summary>
+        /// <summary>この色の部分がこの割合以上なら当てはまるとみなす。</summary>
         public double MinRatio { get; set; } = 0.05;
     }
 
@@ -28,7 +28,12 @@ namespace AutoGameApprication.FieldSearch
 
         /// <summary>この点数以上を「いる」とみなす。</summary>
         public double Threshold { get; set; } = 0.5;
-        public ShinyColor Shiny { get; set; } = new();
+
+        /// <summary>色違いの体の色。枠の中を見る。</summary>
+        public FieldColor Shiny { get; set; } = new();
+
+        /// <summary>まわりにあるはずの色（水の中のポケモンなら水の色）。枠の外側を見る。null なら見ない。</summary>
+        public FieldColor? Around { get; set; }
 
         [System.Text.Json.Serialization.JsonIgnore]
         public string ModelPath { get; private set; } = string.Empty;

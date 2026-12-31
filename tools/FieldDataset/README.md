@@ -69,4 +69,4 @@ RF-DETR は Nano〜Large だけを使う（Apache 2.0）。Atto・Femto・Pico�
 D:/AutoGameAI/venv/Scripts/python.exe ExportDetector.py 出力フォルダ/checkpoint_best_total.pth 置き場 --name dondozo --label ヘイラッシャ --data データのフォルダ
 ```
 
-`dondozo.onnx` と `dondozo.json` ができる。両方をドキュメントの `AutoGame/FieldModels` に置く。`--data` を付けると、変換の前と後で結果が同じかも表示する。ポケモンを足す時は、`ExportDetector.py` の `SHINY` に色違いの体の色を足す。
+`dondozo.onnx` と `dondozo.json` ができる。両方をドキュメントの `AutoGame/FieldModels` に置く。`--data` を付けると、変換の前と後で結果が同じかも表示する。ポケモンを足す時は、`ExportDetector.py` の `COLORS` に色違いの体の色を足す。
