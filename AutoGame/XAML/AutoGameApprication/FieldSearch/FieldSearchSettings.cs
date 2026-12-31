@@ -15,5 +15,8 @@ namespace AutoGameApprication.FieldSearch
         public int Repeat { get; set; }
 
         public bool Sound { get; set; } = true;
+
+        /// <summary>くり返している間の画面と操作を、これからの学習用に残すか。</summary>
+        public bool KeepImages { get; set; } = true;
     }
 }

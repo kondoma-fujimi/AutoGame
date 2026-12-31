@@ -2499,11 +2499,14 @@ namespace AutoGameApprication.EggHatching
         /// </summary>
         private void QuitPicnicIfOpen(CancellationToken cancellationToken)
         {
-            if (_analyzer is null || Analyze(cancellationToken).Screen != GameScreen.Picnic)
+            if (_analyzer is not null && Analyze(cancellationToken).Screen == GameScreen.Picnic)
             {
-                return;
+                QuitPicnic(cancellationToken);
             }
+        }
 
+        private void QuitPicnic(CancellationToken cancellationToken)
+        {
             // ピクニックが始まった直後などは、ボタンが効かずに確認が出ないことがあるので、確認が出るまで押し直す（15 秒くらいまで）。
             var clock = Stopwatch.StartNew();
             int attempt = 0;

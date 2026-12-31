@@ -20,8 +20,20 @@ namespace AutoGameApprication.EggHatching
         /// <summary>ピクニックを開いてすぐ終わる。まわりのポケモンが入れ替わる。</summary>
         public void RefreshFieldPokemon(CancellationToken cancellationToken)
         {
-            StartPicnic(cancellationToken);
-            QuitPicnicIfOpen(cancellationToken);
+            try
+            {
+                StartPicnic(cancellationToken);
+            }
+            catch (HatchStepException) when (ReadDialog(cancellationToken).Contains("ライド", StringComparison.Ordinal))
+            {
+                // 水に入るとライドポケモンに乗る。「ライドしているときに ピクニックは できない！」と出るので、降りてからやり直す。
+                Press(SwitchButton.B, 1200, "会話を閉じる", cancellationToken);
+                Press(SwitchButton.Plus, 2500, "ライドポケモンから降りる", cancellationToken);
+                StartPicnic(cancellationToken);
+            }
+
+            // 始まった直後は画面の判定がゆれるので、開いているかは見直さない。
+            QuitPicnic(cancellationToken);
         }
 
         /// <summary>戦闘中なら逃げて true を返す。逃げてはいけない相手なら HatchStopException で止める。</summary>

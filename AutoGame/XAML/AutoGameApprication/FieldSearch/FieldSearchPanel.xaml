@@ -21,6 +21,7 @@
                 <RowDefinition Height="32" />
                 <RowDefinition Height="32" />
                 <RowDefinition Height="32" />
+                <RowDefinition Height="28" />
             </Grid.RowDefinitions>
             <TextBlock Text="探すポケモン" VerticalAlignment="Center" />
             <ComboBox x:Name="TargetComboBox" Grid.Column="1" Margin="0,2" VerticalContentAlignment="Center" />
@@ -34,6 +35,9 @@
                 <CheckBox x:Name="SoundCheckBox" Content="見つけたら PC で鳴らす" VerticalAlignment="Center" VerticalContentAlignment="Center"
                           Foreground="{StaticResource DexScreenTextBrush}" />
             </StackPanel>
+            <CheckBox x:Name="KeepImagesCheckBox" Grid.Row="3" Grid.Column="1" Content="これからの学習用に、画面と操作を残す（1 時間に約 0.4GB）"
+                      VerticalAlignment="Center" VerticalContentAlignment="Center" Foreground="{StaticResource DexScreenTextBrush}"
+                      ToolTip="1 秒に 1 枚の画像と、その時の操作を、出力フォルダーの dataset に保存します" />
         </Grid>
         <StackPanel Grid.Row="2" Margin="0,8,0,0">
             <TextBlock x:Name="StatusText" Text="停止中" TextWrapping="Wrap" />
