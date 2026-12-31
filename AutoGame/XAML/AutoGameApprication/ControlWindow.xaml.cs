@@ -21,6 +21,7 @@ namespace AutoGameApprication
         private FieldSearch.FieldSearchWindow? _fieldSearchWindow;
         private SwitchController? _switchController;
         private AutoGameWindow? _autoGameWindow;
+        private readonly Controller.KeepAwakeService _keepAwake;
         private bool _updatingComPorts;
         private bool _updatingCaptureDevices;
 
@@ -29,6 +30,8 @@ namespace AutoGameApprication
             _mainWindow = mainWindow;
             InitializeComponent();
             ControllerPad.Attach(() => _switchController);
+            _keepAwake = new Controller.KeepAwakeService(() => _switchController);
+            ApplyKeepAwakeSetting();
             RefreshGameTitleLabel();
             RefreshOutputDirectoryLabel();
             RefreshComPorts(_mainWindow.Settings.ComPortName);
@@ -37,6 +40,7 @@ namespace AutoGameApprication
             Closed += (_, _) =>
             {
                 VideoRecorder.Failed -= OnRecordingFailed;
+                _keepAwake.Dispose();
                 CloseDebugWindows();
                 _navigationWindow?.Close();
                 _fieldSearchWindow?.Close();
@@ -182,6 +186,7 @@ namespace AutoGameApprication
                 _mainWindow.LoadControllerProfile();
                 ProjectStore.AddRecentProject(dialog.FileName, settings);
                 _autoGameWindow?.LoadFromSettings();
+                ApplyKeepAwakeSetting();
                 RefreshGameTitleLabel();
                 RefreshOutputDirectoryLabel();
                 RefreshComPorts(settings.ComPortName);
@@ -352,6 +357,29 @@ namespace AutoGameApprication
             StatusText.Text = CaptureDeviceComboBox.Items.Count == 0
                 ? "映像デバイスが見つかりません。キャプチャボードの接続を確認して再取得してください"
                 : $"映像デバイス候補を再取得しました（{CaptureDeviceComboBox.Items.Count}件）";
+        }
+
+        private void ApplyKeepAwakeSetting()
+        {
+            KeepAwakeCheckBox.IsChecked = _mainWindow.Settings.KeepAwake;
+            _keepAwake.SetEnabled(_mainWindow.Settings.KeepAwake);
+        }
+
+        private void KeepAwakeCheckBox_Changed(object sender, RoutedEventArgs e)
+        {
+            bool enabled = KeepAwakeCheckBox.IsChecked == true;
+            if (_mainWindow.Settings.KeepAwake == enabled)
+            {
+                return;
+            }
+
+            _mainWindow.Settings.KeepAwake = enabled;
+            _keepAwake.SetEnabled(_mainWindow.Settings.KeepAwake);
+            StatusText.Text = !_mainWindow.Settings.KeepAwake
+                ? "スリープ防止をオフにしました"
+                : _switchController is null
+                    ? "スリープ防止をオンにしました（「Manual」でつなぐと動きます）"
+                    : "スリープ防止をオンにしました";
         }
 
         private void ChangeOutputDirectoryButton_Click(object sender, RoutedEventArgs e)

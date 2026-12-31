@@ -470,7 +470,6 @@ namespace AutoGameApprication
 
                 HatchVideoDirector? video = EggSettings.RecordVideo ? CreateVideoDirector() : null;
                 runner.ShinyKeptCallback = video is null ? null : video.OnShinyKept;
-                StopKeepAwake();
                 StartProgressReports(runner);
                 HatchStatusReporter.Write(new HatchStatus("running", remainingEggsOnly ? "自動孵化を、残りのタマゴから始めました。" : "自動孵化を始めました。", "", HatchStepRunner.DisplayName(firstStep), "", 0, 0, null, DateTime.Now));
                 Task.Run(() =>
@@ -545,12 +544,6 @@ namespace AutoGameApprication
                     }
 
                     cancellation.Dispose();
-                    if (state == "stopped")
-                    {
-                        // 止まったまま放っておかれても Switch がスリープしないよう、画面を変えない入力を時々送る。
-                        StartKeepAwake(controller);
-                    }
-
                     UpdateStatus();
                 }, TaskScheduler.FromCurrentSynchronizationContext());
             }
@@ -591,7 +584,6 @@ namespace AutoGameApprication
         /// <summary>実行中の工程を止める（ボタン操作の合間で止まり、押しっぱなしの入力は離す）。</summary>
         public void StopAutomation()
         {
-            StopKeepAwake();
             try
             {
                 _runCancellation?.Cancel();
@@ -619,66 +611,6 @@ namespace AutoGameApprication
         {
             _progressTimer?.Stop();
             _progressTimer = null;
-        }
-
-        /// <summary>止まった後、Switch がスリープしないように入力を送る間隔。</summary>
-        private static readonly TimeSpan KeepAwakeInterval = TimeSpan.FromMinutes(5);
-
-        private DispatcherTimer? _keepAwakeTimer;
-
-        /// <summary>
-        /// 止まった後、5 分ごとに左スティックを右 50ms・左 50ms 倒す（tools\KeepSwitchAwake と同じ入力）。
-        /// ボックスではカーソルが右へ動いて元に戻り、フィールドでは少し動いて戻るので、止まった時の画面は変わらない。
-        /// Start・End・Manual・画面を閉じた時にやめる。
-        /// </summary>
-        private void StartKeepAwake(SwitchController controller)
-        {
-            StopKeepAwake();
-            _keepAwakeTimer = new DispatcherTimer { Interval = KeepAwakeInterval };
-            _keepAwakeTimer.Tick += (_, _) =>
-            {
-                if (IsRunning || _controllerAccessor() is not SwitchController current || !ReferenceEquals(current, controller))
-                {
-                    StopKeepAwake();
-                    return;
-                }
-
-                Task.Run(() =>
-                {
-                    try
-                    {
-                        NavigationRunner.RunWithAutomaticMode(controller, () =>
-                        {
-                            controller.SendAutomaticReport(0, leftX: 0xFF);
-                            Thread.Sleep(50);
-                            controller.ReleaseAutomaticInputs();
-                            Thread.Sleep(100);
-                            controller.SendAutomaticReport(0, leftX: 0x00);
-                            Thread.Sleep(50);
-                            controller.ReleaseAutomaticInputs();
-                        });
-                        AppLog.Write("自動孵化が止まっているので、Switch がスリープしないよう左スティックを右・左に少し倒しました。");
-                    }
-                    catch (Exception exception)
-                    {
-                        AppLog.Write($"スリープ防止の入力を送れませんでした: {exception.Message}");
-                    }
-                });
-            };
-            _keepAwakeTimer.Start();
-            AppLog.Write($"自動孵化が止まったので、{KeepAwakeInterval.TotalMinutes:0} 分ごとにスリープ防止の入力を送ります（Start・End・Manual でやめます）。");
-        }
-
-        private void StopKeepAwake()
-        {
-            if (_keepAwakeTimer is null)
-            {
-                return;
-            }
-
-            _keepAwakeTimer.Stop();
-            _keepAwakeTimer = null;
-            AppLog.Write("スリープ防止の入力をやめました。");
         }
 
         private void UpdateStatus()
