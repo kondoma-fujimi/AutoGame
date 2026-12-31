@@ -14,7 +14,9 @@ MEAN = np.array([0.485, 0.456, 0.406], np.float32)
 STD = np.array([0.229, 0.224, 0.225], np.float32)
 # 色違いの体の色と、まわりにあるはずの色（OpenCV の HSV。ヘイラッシャは水。要らなければ around は書かない）。ポケモンを足す時は、ここにも足す
 COLORS = {"dondozo": dict(shiny=dict(hueMin=20, hueMax=38, saturationMin=80, valueMin=90, minRatio=0.05),
-                          around=dict(hueMin=95, hueMax=122, saturationMin=100, valueMin=0, minRatio=0.5))}
+                          around=dict(hueMin=95, hueMax=122, saturationMin=100, valueMin=0, minRatio=0.5),
+                          # カジリガメの茶色い甲羅。黄色の半分以上あれば色違いとみなさない（カジリガメは 0.68 倍以上、塗り替えた色違いは 0.33 倍以下）
+                          unlike=dict(hueMin=170, hueMax=9, saturationMin=90, valueMin=40, valueMax=160, minRatio=0.5))}
 
 
 def detect(session, bgr, size, threshold):

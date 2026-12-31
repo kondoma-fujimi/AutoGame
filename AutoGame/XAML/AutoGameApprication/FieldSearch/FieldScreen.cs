@@ -56,7 +56,18 @@ namespace AutoGameApprication.FieldSearch
             using var hsv = new Mat();
             Cv2.CvtColor(part, hsv, ColorConversionCodes.BGR2HSV);
             using var match = new Mat();
-            Cv2.InRange(hsv, new Scalar(color.HueMin, color.SaturationMin, color.ValueMin), new Scalar(color.HueMax, 255, 255), match);
+            if (color.HueMin <= color.HueMax)
+            {
+                Cv2.InRange(hsv, new Scalar(color.HueMin, color.SaturationMin, color.ValueMin), new Scalar(color.HueMax, 255, color.ValueMax), match);
+            }
+            else
+            {
+                using var low = new Mat();
+                Cv2.InRange(hsv, new Scalar(0, color.SaturationMin, color.ValueMin), new Scalar(color.HueMax, 255, color.ValueMax), low);
+                Cv2.InRange(hsv, new Scalar(color.HueMin, color.SaturationMin, color.ValueMin), new Scalar(179, 255, color.ValueMax), match);
+                Cv2.BitwiseOr(match, low, match);
+            }
+
             using var visible = new Mat(part.Size(), MatType.CV_8UC1, Scalar.All(255));
             double scale = frame.Width / 1280.0;
             Cv2.Circle(visible, new Point((int)(MapX * scale) - area.X, (int)(MapY * scale) - area.Y), (int)(MapRadius * scale), Scalar.All(0), -1);
