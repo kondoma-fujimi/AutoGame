@@ -16,7 +16,7 @@
     <Compile Include="..\AutoGameApprication\Automation\VisionModels.cs" Link="Shared\VisionModels.cs" />
     <Compile Include="..\AutoGameApprication\Automation\Vision\*.cs" Link="Shared\Vision\%(Filename)%(Extension)" />
     <!-- GameTitleDetector.cs が使うゲームタイトル設定（GameControllerProfile など）とログ -->
-    <Compile Include="..\AutoGameApprication\Controller\*.cs" Exclude="..\AutoGameApprication\Controller\ControllerPad.cs" Link="Shared\Controller\%(Filename)%(Extension)" />
+    <Compile Include="..\AutoGameApprication\Controller\*.cs" Exclude="..\AutoGameApprication\Controller\ControllerPad.cs;..\AutoGameApprication\Controller\KeepAwakeService.cs" Link="Shared\Controller\%(Filename)%(Extension)" />
     <Compile Include="..\AutoGameApprication\AppLog.cs" Link="Shared\AppLog.cs" />
     <!-- マップ移動（そらをとぶアイコンの検出・地図作り・カーソル合わせ）。simulate コマンドで確かめる -->
     <Compile Include="..\AutoGameApprication\Navigation\NavigationImages.cs" Link="Shared\Navigation\NavigationImages.cs" />
