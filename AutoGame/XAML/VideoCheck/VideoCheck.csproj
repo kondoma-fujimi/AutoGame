@@ -16,7 +16,7 @@
     <Compile Include="..\AutoGameApprication\Automation\AutomationModels.cs" Link="Shared\Automation\AutomationModels.cs" />
     <Compile Include="..\AutoGameApprication\Automation\VisionModels.cs" Link="Shared\Automation\VisionModels.cs" />
     <Compile Include="..\AutoGameApprication\Automation\CaptureService.cs" Link="Shared\Automation\CaptureService.cs" />
-    <Compile Include="..\AutoGameApprication\Controller\*.cs" Exclude="..\AutoGameApprication\Controller\ControllerPad.cs" Link="Shared\Controller\%(Filename)%(Extension)" />
+    <Compile Include="..\AutoGameApprication\Controller\*.cs" Exclude="..\AutoGameApprication\Controller\ControllerPad.cs;..\AutoGameApprication\Controller\KeepAwakeService.cs" Link="Shared\Controller\%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>
