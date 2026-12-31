@@ -33,10 +33,6 @@ namespace AutoGameApprication.FieldSearch
         /// <summary>見回す向き（ミニマップの「N」が画面の上から何度か）。水のある南西から南東まで。往復で逆の順にする。</summary>
         private static readonly double[] LookNorth = { 120, 160, 200, 235 };
 
-        /// <summary>これを入れると、見つけたポケモンに近づいて戦闘を始める（捕まえる練習）。</summary>
-        public FieldChaser? Chaser { get; init; }
-
-        private const string PracticeBall = "モンスターボール";
         private const int LookMilliseconds = 1800;
 
         private readonly SwitchController _controller;
@@ -91,47 +87,27 @@ namespace AutoGameApprication.FieldSearch
                     // 1 回目は歩いて直す。続けてうまくいかなければ飛び直す。
                     _mustFly = failures >= 2;
                     _steps.ReturnToField(cancellationToken);
-                    if (Chaser is not null)
-                    {
-                        // 水の中に残っていると飛べないので、先に岸に上がる。
-                        SetInWater(true);
-                    }
+                    // 水の中に残っていると飛べないので、先に岸に上がる。
+                    _inWater = true;
                 }
             }
         }
+
+        /// <summary>手持ちを上から names の順にそろえる。空なら今の手持ちのまま。</summary>
+        public void PrepareParty(IReadOnlyList<string> names, CancellationToken cancellationToken) => _steps.ArrangeParty(names, cancellationToken);
 
         public void Dispose() => _locator.Dispose();
 
-        /// <summary>追いかけて水に入ってから、まだ岸に戻っていない。</summary>
+        /// <summary>水の中に残っているかもしれない。</summary>
         private bool _inWater;
-
-        /// <summary>水に入る時に true、岸に戻った時に false で呼ぶ。</summary>
-        public Action<bool>? WaterChanged { get; init; }
-
-        private void SetInWater(bool inWater)
-        {
-            _inWater = inWater;
-            WaterChanged?.Invoke(inWater);
-        }
 
         private void Round(int count, CancellationToken cancellationToken)
         {
-            if (Chaser is null)
-            {
-                _steps.HandleBattle(cancellationToken);
-            }
-            else
-            {
-                if (_steps.CatchInBattle(Chaser.TargetName, PracticeBall, cancellationToken))
-                {
-                    SetInWater(true);
-                }
-            }
-
+            _steps.HandleBattle(cancellationToken);
             if (_inWater)
             {
                 _steps.ClimbOutOfWater(cancellationToken);
-                SetInWater(false);
+                _inWater = false;
             }
 
             if (_mustFly || Locate(cancellationToken) is not { } here ||
@@ -154,27 +130,7 @@ namespace AutoGameApprication.FieldSearch
             foreach (double north in count % 2 == 0 ? LookNorth : LookNorth.Reverse())
             {
                 TurnTo(north, cancellationToken);
-                if (Chaser is null)
-                {
-                    Sleep(LookMilliseconds, cancellationToken);
-                    continue;
-                }
-
-                Sleep(500, cancellationToken);
-                if (Chaser.Look(cancellationToken) is not null)
-                {
-                    _log("見つけたので、近づきます。");
-                    SetInWater(true);
-                    if (Chaser.Chase(cancellationToken))
-                    {
-                        _steps.CatchInBattle(Chaser.TargetName, PracticeBall, cancellationToken);
-                    }
-
-                    _steps.ClimbOutOfWater(cancellationToken);
-                    SetInWater(false);
-
-                    return;
-                }
+                Sleep(LookMilliseconds, cancellationToken);
             }
         }
 

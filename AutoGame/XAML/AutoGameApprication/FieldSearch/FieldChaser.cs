@@ -17,7 +17,6 @@ namespace AutoGameApprication.FieldSearch
         /// <summary>右スティックをいっぱいに倒した時に、1 秒で回る角度。</summary>
         private const double TurnSpeed = 95;
 
-        private const double MinScore = 0.5;
         private static readonly TimeSpan TimeLimit = TimeSpan.FromSeconds(30);
 
         private readonly SwitchController _controller;
@@ -25,8 +24,6 @@ namespace AutoGameApprication.FieldSearch
         private readonly FieldDetector _detector;
         private readonly Action<string> _log;
         private long _lastFrame;
-
-        public string TargetName => _detector.Target.Name;
 
         public FieldChaser(FieldTarget target, SwitchController controller, LatestFrameCopier copyLatestFrame, Action<string> log)
         {
@@ -36,10 +33,10 @@ namespace AutoGameApprication.FieldSearch
             _log = log;
         }
 
-        /// <summary>今見えているポケモンのうち、いちばん近い（大きく映っている）もの。</summary>
+        /// <summary>今見えている色違いらしいポケモンのうち、いちばん近い（大きく映っている）もの。</summary>
         public Rect? Look(CancellationToken cancellationToken)
         {
-            for (int i = 0; i < 2; i++)
+            for (int i = 0; i < 8; i++)
             {
                 if (Read(cancellationToken) is { OnField: true } view && Nearest(view.Found) is { } box)
                 {
@@ -112,14 +109,15 @@ namespace AutoGameApprication.FieldSearch
         }
 
         private static Rect? Nearest(IEnumerable<FieldDetection> found) =>
-            found.Where(item => item.Score >= MinScore).OrderByDescending(item => item.Box.Width * item.Box.Height).Select(item => (Rect?)item.Box).FirstOrDefault();
+            found.Where(item => item.LooksShiny).OrderByDescending(item => item.Box.Width * item.Box.Height).Select(item => (Rect?)item.Box).FirstOrDefault();
 
         /// <summary>前に見えた場所に近いもの。ほかの 1 匹へ目移りしないように、離れたものは選ばない。</summary>
         private static Rect? Follow(IEnumerable<FieldDetection> found, Rect last, int width) =>
-            found.Where(item => item.Score >= MinScore - 0.15)
-                .Select(item => (item.Box, Distance: Math.Abs(item.Box.X + item.Box.Width / 2 - last.X - last.Width / 2) + Math.Abs(item.Box.Y + item.Box.Height / 2 - last.Y - last.Height / 2)))
-                .Where(item => item.Distance < width / 4)
-                .OrderBy(item => item.Distance)
+            found.Select(item => (item.Box, item.LooksShiny, Distance: Math.Abs(item.Box.X + item.Box.Width / 2 - last.X - last.Width / 2) + Math.Abs(item.Box.Y + item.Box.Height / 2 - last.Y - last.Height / 2)))
+                // 向きによっては色違いと分からない時がある。その時は、すぐ近くのものだけを同じポケモンとみなす。
+                .Where(item => item.Distance < (item.LooksShiny ? width / 4 : width / 12))
+                .OrderByDescending(item => item.LooksShiny)
+                .ThenBy(item => item.Distance)
                 .Select(item => (Rect?)item.Box)
                 .FirstOrDefault();
 

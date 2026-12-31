@@ -90,7 +90,7 @@ namespace AutoGameApprication.EggHatching
         /// <summary>戦闘のコマンドが出るまで待つ。フィールドに戻ったら false。</summary>
         private bool WaitForCommand(TimeSpan timeout, CancellationToken cancellationToken)
         {
-            int field = 0;
+            var field = new Stopwatch();
             for (var clock = Stopwatch.StartNew(); clock.Elapsed < timeout; Sleep(300, cancellationToken))
             {
                 using Mat frame = CaptureBase(cancellationToken);
@@ -99,14 +99,22 @@ namespace AutoGameApprication.EggHatching
                     return true;
                 }
 
-                field = FieldScreen.IsBrightField(frame) ? field + 1 : 0;
-                if (field >= 3)
+                // 捕まえた直後は、図鑑が出る前に少しだけフィールドの画面になる。続けて見えた時だけ、戻ったとみなす。
+                if (!FieldScreen.IsBrightField(frame))
+                {
+                    field.Reset();
+                }
+                else if (field.ElapsedMilliseconds > 3000)
                 {
                     return false;
                 }
+                else
+                {
+                    field.Start();
+                }
 
                 // 捕まえた後の「手持ちに 加えました！」「ボックスに 送りました！」は、A を押すまで閉じない。
-                if (field == 0 && ReadText(frame, DialogArea) is var text && (text.Contains("加え", StringComparison.Ordinal) || text.Contains("送り", StringComparison.Ordinal)))
+                if (!field.IsRunning && ReadText(frame, DialogArea) is var text && (text.Contains("加え", StringComparison.Ordinal) || text.Contains("送り", StringComparison.Ordinal)))
                 {
                     Press(SwitchButton.A, 1500, "捕まえたポケモンの行き先を閉じる", cancellationToken, confirm: false);
                 }

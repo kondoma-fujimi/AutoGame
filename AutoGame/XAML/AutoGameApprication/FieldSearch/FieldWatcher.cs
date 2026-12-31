@@ -24,9 +24,6 @@ namespace AutoGameApprication.FieldSearch
             _imageFolder = imageFolder;
         }
 
-        /// <summary>true を返す間は見張りを休む（水の中では、似た色のポケモンが岸からより近く、大きく映るため）。</summary>
-        public Func<bool>? IsPaused { get; init; }
-
         /// <summary>AI の準備ができて、見張り始める時に 1 回呼ぶ。</summary>
         public event Action? Ready;
 
@@ -63,7 +60,7 @@ namespace AutoGameApprication.FieldSearch
                 lastArrival.Restart();
                 using (frame)
                 {
-                    bool onField = !(IsPaused?.Invoke() ?? false) && FieldScreen.Prepare(frame);
+                    bool onField = FieldScreen.Prepare(frame);
                     List<FieldDetection> detections = onField ? detector.Detect(frame) : new List<FieldDetection>();
                     checkedCount += onField ? 1 : 0;
                     seen = Math.Max(seen, detections.Count);

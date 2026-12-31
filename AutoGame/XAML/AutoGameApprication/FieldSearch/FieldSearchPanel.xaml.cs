@@ -1,6 +1,7 @@
 using System.IO;
 using System.Media;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media.Imaging;
@@ -9,6 +10,7 @@ using AutoGameApprication.Automation.Vision;
 using AutoGameApprication.Dataset;
 using AutoGameApprication.EggHatching;
 using AutoGameApprication.Navigation;
+using AutoGameApprication.PokemonData;
 
 namespace AutoGameApprication.FieldSearch
 {
@@ -16,10 +18,15 @@ namespace AutoGameApprication.FieldSearch
     public partial class FieldSearchPanel : UserControl
     {
         private const string IslandOperation = "湖の小島をくり返す（ピクニックの場所と波打ちぎわを往復する）";
-        /// <summary>追いかけて水の中にいる間は、色違いの見張りを休む。</summary>
-        private volatile bool _inWater;
+        private const int PartySize = 6;
 
-        private const string PracticeOperation = "普通の色で捕まえる練習（湖の小島）";
+        /// <summary>選べるボール。マスターボールはまちがえて使わないように入れない。</summary>
+        private static readonly string[] Balls =
+        [
+            "モンスターボール", "スーパーボール", "ハイパーボール", "プレミアボール", "ネットボール", "ダイブボール", "ダークボール",
+            "タイマーボール", "クイックボール", "リピートボール", "ゴージャスボール", "ヒールボール", "ネストボール", "オシャレボール"
+        ];
+
         private const long MinFreeBytes = 10L * 1024 * 1024 * 1024;
         private const string NoOperation = "操作しない（見張るだけ）";
 
@@ -64,6 +71,10 @@ namespace AutoGameApprication.FieldSearch
             RepeatTextBox.Text = Math.Max(0, Settings.Repeat).ToString();
             SoundCheckBox.IsChecked = Settings.Sound;
             KeepImagesCheckBox.IsChecked = Settings.KeepImages;
+            CatchCheckBox.IsChecked = Settings.CatchShiny;
+            BallComboBox.ItemsSource = Balls.Contains(Settings.Ball) ? Balls : Balls.Append(Settings.Ball).ToArray();
+            BallComboBox.SelectedItem = Settings.Ball;
+            ShowParty();
             LoadChoices(Settings.Target, Settings.Operation);
         }
 
@@ -73,6 +84,8 @@ namespace AutoGameApprication.FieldSearch
             Settings.Operation = OperationComboBox.SelectedItem as string ?? string.Empty;
             Settings.Sound = SoundCheckBox.IsChecked == true;
             Settings.KeepImages = KeepImagesCheckBox.IsChecked == true;
+            Settings.CatchShiny = CatchCheckBox.IsChecked == true;
+            Settings.Ball = BallComboBox.SelectedItem as string ?? Settings.Ball;
             if (int.TryParse(RepeatTextBox.Text, out int repeat) && repeat >= 0)
             {
                 Settings.Repeat = repeat;
@@ -99,7 +112,7 @@ namespace AutoGameApprication.FieldSearch
             StartButton.IsEnabled = targets.Count > 0;
             StatusText.Text = targets.Count > 0 ? "停止中" : $"AI のファイルがありません。{FieldTarget.DefaultFolder} に置いてください。";
 
-            var operations = new List<string> { IslandOperation, NoOperation, PracticeOperation };
+            var operations = new List<string> { IslandOperation, NoOperation };
             operations.AddRange(_mainWindow.Settings.Navigation.Routes.Select(item => item.Name));
             OperationComboBox.ItemsSource = operations;
             OperationComboBox.SelectedItem = operation is not null && operations.Contains(operation) ? operation : IslandOperation;
@@ -114,6 +127,7 @@ namespace AutoGameApprication.FieldSearch
 
             string operation = OperationComboBox.SelectedItem as string ?? NoOperation;
             Action<CancellationToken>? operate = null;
+            Func<CancellationToken, bool>? capture = null;
             try
             {
                 if (operation != NoOperation)
@@ -126,6 +140,10 @@ namespace AutoGameApprication.FieldSearch
                     // 未接続ならここでつなぐ。
                     SwitchController controller = _ensureController();
                     operate = token => Operate(target, operation, controller, repeat, token);
+                    if (CatchCheckBox.IsChecked == true)
+                    {
+                        capture = token => CatchFound(target, controller, token);
+                    }
                 }
 
                 _mainWindow.EnsureCapturing();
@@ -153,7 +171,7 @@ namespace AutoGameApprication.FieldSearch
             using GameplayRecorder? recorder = operate is not null && Settings.KeepImages ? StartRecording() : null;
             try
             {
-                (found, message) = await Task.Run(() => Search(target, operation, operate, cancellation.Token));
+                (found, message) = await Task.Run(() => Search(target, operation, operate, capture, cancellation.Token));
             }
             catch (OperationCanceledException)
             {
@@ -206,11 +224,11 @@ namespace AutoGameApprication.FieldSearch
         }
 
         /// <summary>見張りと操作を同時に動かす。先に終わった方に合わせて、もう片方も止める。</summary>
-        private (ShinyFound? Found, string Message) Search(FieldTarget target, string operation, Action<CancellationToken>? operate, CancellationToken cancellationToken)
+        private (ShinyFound? Found, string Message) Search(FieldTarget target, string operation, Action<CancellationToken>? operate, Func<CancellationToken, bool>? capture, CancellationToken cancellationToken)
         {
             using var watch = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             using var play = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            var watcher = new FieldWatcher(target, _mainWindow.TryCopyLatestFrame, ImageFolder) { IsPaused = () => _inWater };
+            var watcher = new FieldWatcher(target, _mainWindow.TryCopyLatestFrame, ImageFolder);
             watcher.StatusChanged += ShowStatus;
             using var ready = new ManualResetEventSlim();
             watcher.Ready += ready.Set;
@@ -256,6 +274,11 @@ namespace AutoGameApprication.FieldSearch
             try
             {
                 ShinyFound found = watching.GetAwaiter().GetResult();
+                if (capture is not null)
+                {
+                    return (found, CatchAndDescribe(found, capture, cancellationToken));
+                }
+
                 return (found, $"色違いらしい{found.Name}が見えました！{(operate is null ? "" : "操作を止めました。")}画面を確かめてください。");
             }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
@@ -271,11 +294,46 @@ namespace AutoGameApprication.FieldSearch
             }
         }
 
+        /// <summary>見えたことを先に知らせてから捕まえる。捕まえられなくても、見えたことは失わないように、結果の文を返す。</summary>
+        private static string CatchAndDescribe(ShinyFound found, Func<CancellationToken, bool> capture, CancellationToken cancellationToken)
+        {
+            string seen = $"色違いらしい{found.Name}が見えました！";
+            AppLog.Write($"[色違い探し] {seen}これから捕まえます。");
+            DiscordWebhookNotifier.Instance.NotifyFieldSearch(true, seen + "これから捕まえます。", found.ImagePath);
+            try
+            {
+                return capture(cancellationToken)
+                    ? $"{seen}{found.Name}を捕まえました。色違いか、確かめてください。"
+                    : $"{seen}近づけなかったので、捕まえられていません。画面を確かめてください。";
+            }
+            catch (OperationCanceledException)
+            {
+                return $"{seen}捕まえる途中で停止しました。画面を確かめてください。";
+            }
+            catch (Exception exception)
+            {
+                return $"{seen}捕まえる途中で止まりました。{exception.Message}";
+            }
+        }
+
+        private bool CatchFound(FieldTarget target, SwitchController controller, CancellationToken cancellationToken)
+        {
+            using TemplateVisionAnalyzer analyzer = TemplateVisionAnalyzer.TryLoadDefault(out string? error)
+                ?? throw new InvalidOperationException($"画面判定テンプレートを読み込めませんでした（{error}）。");
+            bool caught = false;
+            NavigationRunner.RunWithAutomaticMode(controller, () =>
+            {
+                using var catcher = new FieldCatcher(target, Settings.Ball, controller, _mainWindow.TryCopyLatestFrame, analyzer,
+                    _mainWindow.Settings, _mainWindow.ControllerProfile, message => AppLog.Write($"[色違い探し] {message}"));
+                caught = catcher.Catch(cancellationToken);
+            });
+            return caught;
+        }
+
         private void Operate(FieldTarget target, string operation, SwitchController controller, int repeat, CancellationToken cancellationToken)
         {
             using TemplateVisionAnalyzer analyzer = TemplateVisionAnalyzer.TryLoadDefault(out string? error)
                 ?? throw new InvalidOperationException($"画面判定テンプレートを読み込めませんでした（{error}）。");
-            _inWater = false;
             void Log(string message) => AppLog.Write($"[色違い探し] {message}");
             void StartRound(int count)
             {
@@ -285,10 +343,10 @@ namespace AutoGameApprication.FieldSearch
 
             NavigationRunner.RunWithAutomaticMode(controller, () =>
             {
-                if (operation is IslandOperation or PracticeOperation)
+                if (operation == IslandOperation)
                 {
-                    using FieldChaser? chaser = operation == PracticeOperation ? new FieldChaser(target, controller, _mainWindow.TryCopyLatestFrame, Log) : null;
-                    using var patrol = new IslandPatrol(controller, _mainWindow.TryCopyLatestFrame, analyzer, _mainWindow.Settings, _mainWindow.ControllerProfile, target.Name, Log) { Chaser = chaser, WaterChanged = inWater => _inWater = inWater };
+                    using var patrol = new IslandPatrol(controller, _mainWindow.TryCopyLatestFrame, analyzer, _mainWindow.Settings, _mainWindow.ControllerProfile, target.Name, Log);
+                    patrol.PrepareParty(Settings.Party.Where(name => name.Length > 0).ToList(), cancellationToken);
                     patrol.Run(repeat, StartRound, cancellationToken);
                     return;
                 }
@@ -346,11 +404,54 @@ namespace AutoGameApprication.FieldSearch
             Window.GetWindow(this)?.Activate();
         }
 
+        /// <summary>手持ちの 6 つの欄。左クリックで選び、右クリックで空ける。</summary>
+        private void ShowParty()
+        {
+            PartyPanel.Children.Clear();
+            IReadOnlyList<PokemonEntry> candidates = PokemonDatabase.ForGame(_mainWindow.Settings.GameTitleId);
+            for (int i = 0; i < PartySize; i++)
+            {
+                int slot = i;
+                string name = slot < Settings.Party.Count ? Settings.Party[slot] : string.Empty;
+                PokemonEntry? entry = candidates.FirstOrDefault(item => item.Name == name);
+                var button = new Button
+                {
+                    Width = 40,
+                    Height = 40,
+                    Margin = new Thickness(0, 0, 4, 0),
+                    Padding = new Thickness(1),
+                    Content = entry?.Sprite is { } sprite ? new Image { Source = sprite } : name.Length > 0 ? name[..Math.Min(2, name.Length)] : "＋",
+                    ToolTip = name.Length > 0 ? $"{slot + 1} 番目: {name}（クリックで選び直す、右クリックで空ける）" : $"{slot + 1} 番目に入れるポケモンを選ぶ"
+                };
+                AutomationProperties.SetName(button, $"手持ち{slot + 1} {name}".TrimEnd());
+                button.Click += (_, _) =>
+                {
+                    var picker = new PokemonPickerWindow(candidates, entry, _mainWindow.Settings.GameTitle) { Owner = Window.GetWindow(this) };
+                    if (picker.ShowDialog() == true && picker.SelectedPokemon is { } picked)
+                    {
+                        SetParty(slot, picked.Name);
+                    }
+                };
+                button.MouseRightButtonUp += (_, _) => SetParty(slot, string.Empty);
+                PartyPanel.Children.Add(button);
+            }
+        }
+
+        private void SetParty(int slot, string name)
+        {
+            List<string> party = Settings.Party.Concat(Enumerable.Repeat(string.Empty, PartySize)).Take(PartySize).ToList();
+            party[slot] = name;
+            // 途中の空きは詰める（手持ちは上から順に入るため）。
+            Settings.Party = party.Where(item => item.Length > 0).ToList();
+            ShowParty();
+        }
+
         private void SetRunning(bool running)
         {
             StartButton.IsEnabled = !running;
             StopButton.IsEnabled = running;
-            TargetComboBox.IsEnabled = OperationComboBox.IsEnabled = RepeatTextBox.IsEnabled = KeepImagesCheckBox.IsEnabled = !running;
+            TargetComboBox.IsEnabled = OperationComboBox.IsEnabled = RepeatTextBox.IsEnabled = KeepImagesCheckBox.IsEnabled =
+                CatchCheckBox.IsEnabled = BallComboBox.IsEnabled = PartyPanel.IsEnabled = !running;
             RunningChanged?.Invoke();
             if (running)
             {

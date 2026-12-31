@@ -16,6 +16,14 @@ namespace AutoGameApprication.FieldSearch
 
         public bool Sound { get; set; } = true;
 
+        /// <summary>「湖の小島」などをくり返して見つけた時に、手持ちの先頭のポケモンで捕まえるか。false なら止まって知らせるだけ。</summary>
+        public bool CatchShiny { get; set; } = true;
+
+        public string Ball { get; set; } = "モンスターボール";
+
+        /// <summary>手持ちの上から入れるポケモンの名前。空なら今の手持ちのまま。</summary>
+        public List<string> Party { get; set; } = new();
+
         /// <summary>くり返している間の画面と操作を、これからの学習用に残すか。</summary>
         public bool KeepImages { get; set; } = true;
     }
