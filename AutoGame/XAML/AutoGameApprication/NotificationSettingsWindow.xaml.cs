@@ -18,6 +18,7 @@ namespace AutoGameApprication
             OnCompletedCheckBox.IsChecked = _settings.OnCompleted;
             OnRetryCheckBox.IsChecked = _settings.OnRetry;
             HourlyCheckBox.IsChecked = _settings.Hourly;
+            MentionUserIdTextBox.Text = _settings.MentionUserId;
             ShowSaved();
         }
 
@@ -42,9 +43,22 @@ namespace AutoGameApprication
             return true;
         }
 
+        /// <summary>入れたユーザー ID（空ならメンションなし）。形が違えば説明を出して false。</summary>
+        private bool TryReadUserId(out string userId)
+        {
+            userId = MentionUserIdTextBox.Text.Trim();
+            if (userId.Length == 0 || NotificationSettings.IsUserId(userId))
+            {
+                return true;
+            }
+
+            ResultText.Text = "ユーザー ID は 17〜20 桁の数字です（ユーザー名ではありません）。「ユーザーIDをコピー」でコピーしたものを貼ってください。";
+            return false;
+        }
+
         private void SaveButton_Click(object sender, RoutedEventArgs e)
         {
-            if (!TryReadEnteredUrl(out string? url))
+            if (!TryReadEnteredUrl(out string? url) || !TryReadUserId(out string userId))
             {
                 return;
             }
@@ -56,6 +70,7 @@ namespace AutoGameApprication
                     _settings.SetWebhook(url);
                 }
 
+                _settings.MentionUserId = userId;
                 _settings.Enabled = EnabledCheckBox.IsChecked == true;
                 _settings.OnShiny = OnShinyCheckBox.IsChecked == true;
                 _settings.OnStop = OnStopCheckBox.IsChecked == true;
@@ -77,7 +92,7 @@ namespace AutoGameApprication
 
         private async void TestButton_Click(object sender, RoutedEventArgs e)
         {
-            if (!TryReadEnteredUrl(out string? url))
+            if (!TryReadEnteredUrl(out string? url) || !TryReadUserId(out string userId))
             {
                 return;
             }
@@ -90,7 +105,7 @@ namespace AutoGameApprication
             }
 
             ResultText.Text = "送っています…";
-            ResultText.Text = await DiscordWebhookNotifier.SendTestAsync(url);
+            ResultText.Text = await DiscordWebhookNotifier.SendTestAsync(url, userId);
         }
 
         private void ClearButton_Click(object sender, RoutedEventArgs e)

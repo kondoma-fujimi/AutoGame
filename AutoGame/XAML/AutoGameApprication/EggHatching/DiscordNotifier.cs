@@ -25,6 +25,9 @@ namespace AutoGameApprication.EggHatching
         /// <summary>暗号化した Webhook の URL（Base64）。</summary>
         public string EncryptedWebhook { get; set; } = string.Empty;
 
+        /// <summary>知らせに付けるメンションの相手（Discord のユーザー ID）。空ならメンションを付けない。ログには出さない。</summary>
+        public string MentionUserId { get; set; } = string.Empty;
+
         private static readonly byte[] Entropy = Encoding.UTF8.GetBytes("AutoGame.DiscordWebhook.v1");
 
         public static string FilePath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AutoGame", "notification.json");
@@ -87,6 +90,9 @@ namespace AutoGameApprication.EggHatching
             (uri.Host is "discord.com" or "discordapp.com" or "canary.discord.com" or "ptb.discord.com") &&
             uri.AbsolutePath.StartsWith("/api/webhooks/", StringComparison.Ordinal);
 
+        /// <summary>Discord のユーザー ID らしいか（17〜20 桁の数字。ユーザー名ではない）。</summary>
+        public static bool IsUserId(string? id) => id is { Length: >= 17 and <= 20 } && id.All(char.IsAsciiDigit);
+
         /// <summary>画面に出す伏せた表示（URL そのものは出さない）。</summary>
         public string MaskedWebhook => HasWebhook ? "https://discord.com/api/webhooks/••••••••（保存済み）" : "（未設定）";
     }
@@ -118,7 +124,7 @@ namespace AutoGameApprication.EggHatching
             // 孵化を待たせないよう、送るのは別のスレッドで行う。
             _ = Task.Run(async () =>
             {
-                string result = await SendAsync(url, Describe(status), status.ImagePath);
+                string result = await SendAsync(url, Describe(status), status.ImagePath, settings.MentionUserId);
                 AppLog.Write(result);
             });
         }
@@ -134,7 +140,7 @@ namespace AutoGameApprication.EggHatching
 
             string title = shiny ? "✨ フィールドで色違い候補が見えました！" : "👀 フィールドの色違い探しが止まりました";
             string content = $"**{title}**\n{reason}\n時刻: {DateTime.Now:yyyy-MM-dd HH:mm}";
-            _ = Task.Run(async () => AppLog.Write(await SendAsync(url, content.Length > 1900 ? content[..1900] + "…" : content, imagePath)));
+            _ = Task.Run(async () => AppLog.Write(await SendAsync(url, content.Length > 1900 ? content[..1900] + "…" : content, imagePath, settings.MentionUserId)));
         }
 
         private static bool ShouldSend(NotificationSettings settings, HatchStatus status) => status.State switch
@@ -186,17 +192,29 @@ namespace AutoGameApprication.EggHatching
             return content.Length > 1900 ? content[..1900] + "…" : content;
         }
 
-        /// <summary>「テスト送信」用。結果の文を返す（URL は含めない）。</summary>
-        public static Task<string> SendTestAsync(string url) =>
-            SendAsync(url, $"**🧪 AutoGame のテスト送信です**\nこのチャンネルに自動孵化の知らせが届きます。\n時刻: {DateTime.Now:yyyy-MM-dd HH:mm}", null);
+        /// <summary>「テスト送信」用。結果の文を返す（URL とユーザー ID は含めない）。</summary>
+        public static Task<string> SendTestAsync(string url, string mentionUserId) =>
+            SendAsync(url, $"**🧪 AutoGame のテスト送信です**\nこのチャンネルに自動孵化の知らせが届きます。\n時刻: {DateTime.Now:yyyy-MM-dd HH:mm}", null, mentionUserId);
 
-        private static async Task<string> SendAsync(string url, string content, string? imagePath)
+        /// <summary>
+        /// 送る中身（JSON）。ユーザー ID があれば、本文の頭にメンションを付け、その人だけに届くようにする。
+        /// allowed_mentions で許すのはその人だけなので、本文に @everyone などが混ざっても、ほかの人には通知しない。
+        /// </summary>
+        internal static string BuildPayload(string content, string? mentionUserId) =>
+            NotificationSettings.IsUserId(mentionUserId)
+                ? JsonSerializer.Serialize(new
+                {
+                    content = $"<@{mentionUserId}> {content}",
+                    allowed_mentions = new { parse = Array.Empty<string>(), users = new[] { mentionUserId } }
+                })
+                : JsonSerializer.Serialize(new { content, allowed_mentions = new { parse = Array.Empty<string>() } });
+
+        private static async Task<string> SendAsync(string url, string content, string? imagePath, string? mentionUserId)
         {
             try
             {
                 using var form = new MultipartFormDataContent();
-                string payload = JsonSerializer.Serialize(new { content, allowed_mentions = new { parse = Array.Empty<string>() } });
-                form.Add(new StringContent(payload, Encoding.UTF8, "application/json"), "payload_json");
+                form.Add(new StringContent(BuildPayload(content, mentionUserId), Encoding.UTF8, "application/json"), "payload_json");
                 byte[]? image = LoadImage(imagePath);
                 if (image is not null)
                 {
