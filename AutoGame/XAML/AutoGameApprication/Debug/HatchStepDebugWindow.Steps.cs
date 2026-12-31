@@ -692,7 +692,7 @@ namespace AutoGameApprication
 
             if (!_mainWindow.IsCapturing)
             {
-                InspectText.Text = "映像がありません。ゲーム操作画面の「接続」でキャプチャボードに接続してください。";
+                InspectText.Text = "映像がありません。ゲーム操作画面の「Capture board」でキャプチャボードに接続してください。";
                 return;
             }
 
@@ -909,7 +909,7 @@ namespace AutoGameApprication
 
             if (!_mainWindow.IsCapturing)
             {
-                ShowStepMessage("映像がありません。ゲーム操作画面の「接続」でキャプチャボードに接続してください。");
+                ShowStepMessage("映像がありません。ゲーム操作画面の「Capture board」でキャプチャボードに接続してください。");
                 return false;
             }
 

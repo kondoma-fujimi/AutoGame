@@ -19,7 +19,7 @@ AutoGameApprication/
 ├─ NewProjectWindow.xaml(.cs)      新規プロジェクト（名前・ゲームタイトル）
 ├─ ComPortSelectionWindow.xaml(.cs) COM ポートの選択
 ├─ MainWindow.xaml(.cs)            ゲーム画面（キャプチャ映像の表示）
-├─ ControlWindow.xaml(.cs)         操作パネル（接続・Manual・AUTO・移動・メニュー）
+├─ ControlWindow.xaml(.cs)         操作パネル（Capture board・Pad・AUTO・移動・メニュー）
 ├─ AutoGameWindow.xaml(.cs)        AUTO（自動孵化）の設定と開始・終了
 │
 ├─ Automation/                     自動孵化の実行基盤（4 スレッド構成）
@@ -105,7 +105,7 @@ App 起動
             └─ OpenProject → MainWindow（ゲーム画面）を表示
                  └─ Loaded 時に ControlWindow（操作パネル）を表示
                       ├─ 接続: キャプチャボードの開始・停止（MainWindow.ToggleCapture）
-                      ├─ Manual: SwitchController を開き、キーボードで操作
+                      ├─ Pad: SwitchController を開き、キーボードで操作
                       ├─ AUTO: AutoGameWindow（孵化設定・Start / End）
                       ├─ 移動 → 目的地・ルート: NavigationWindow
                       ├─ ファイル: プロジェクトを開く・保存・名前を付けて保存・ログを保存

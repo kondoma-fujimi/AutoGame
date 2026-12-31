@@ -19,7 +19,7 @@ namespace AutoGameApprication
         public LayoutSlot Slot => LayoutSlot.Auto;
 
         private readonly MainWindow _mainWindow;
-        private readonly Func<SwitchController?> _controllerAccessor;
+        private readonly Func<SwitchController> _ensureController;
         private readonly DispatcherTimer _statusTimer;
         private CancellationTokenSource? _runCancellation;
         private HatchStepRunner? _runner;
@@ -42,7 +42,7 @@ namespace AutoGameApprication
             }
         }
 
-        private void ModeButton_Click(object sender, RoutedEventArgs e) => ShowMode(FieldModeButton.IsChecked == true);
+        private void FieldModeButton_Changed(object sender, RoutedEventArgs e) => ShowMode(FieldModeButton.IsChecked == true);
 
         private void ShowMode(bool field)
         {
@@ -57,14 +57,15 @@ namespace AutoGameApprication
         private void UpdateModeButtons() =>
             HatchModeButton.IsEnabled = FieldModeButton.IsEnabled = !IsRunning && !FieldPanel.IsRunning;
 
+        /// <param name="ensureController">接続中のコントローラーを返す。未接続ならつなぎ、つなげなければ例外を投げる。</param>
         public AutoGameWindow(
             MainWindow mainWindow,
-            Func<SwitchController?> controllerAccessor)
+            Func<SwitchController> ensureController)
         {
             _mainWindow = mainWindow;
-            _controllerAccessor = controllerAccessor;
+            _ensureController = ensureController;
             InitializeComponent();
-            FieldPanel.Attach(mainWindow, controllerAccessor);
+            FieldPanel.Attach(mainWindow, ensureController);
             FieldPanel.RunningChanged += UpdateModeButtons;
             _statusTimer = new DispatcherTimer
             {
@@ -461,17 +462,15 @@ namespace AutoGameApprication
 
             try
             {
-                if (_controllerAccessor() is not SwitchController controller)
-                {
-                    throw new InvalidOperationException("先にManualコントローラーを接続してください。");
-                }
+                // コントローラーも、未接続のときだけここでつなぐ。
+                SwitchController controller = _ensureController();
 
                 // キャプチャボードは開き直さず、ゲーム画面で表示中の映像をそのまま使う。
                 // 未接続のときだけ、ゲーム画面側で接続する。
                 _mainWindow.EnsureCapturing();
                 if (!_mainWindow.IsCapturing)
                 {
-                    throw new InvalidOperationException("映像がありません。ゲーム操作画面の「接続」でキャプチャボードに接続してください。");
+                    throw new InvalidOperationException("映像がありません。ゲーム操作画面の「Capture board」でキャプチャボードに接続してください。");
                 }
 
                 Keyboard.ClearFocus();
@@ -587,7 +586,8 @@ namespace AutoGameApprication
             {
                 _runCancellation = null;
                 _runner = null;
-                StatusText.Text = $"開始エラー: {exception.Message}";
+                StatusText.Text = "開始できませんでした";
+                MessageText.Text = exception.Message;
                 AppLog.Write($"自動孵化開始エラー: {exception.Message}");
             }
         }

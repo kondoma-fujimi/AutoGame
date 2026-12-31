@@ -451,7 +451,7 @@ namespace AutoGameApprication.Navigation
 
             if (_controllerAccessor() is not SwitchController controller)
             {
-                ShowMessage("コントローラーが未接続です。ゲーム操作画面の「Manual」で接続してください。");
+                ShowMessage("コントローラーが未接続です。ゲーム操作画面の「Pad」で接続してください。");
                 return;
             }
 
@@ -607,13 +607,13 @@ namespace AutoGameApprication.Navigation
 
             if (_controllerAccessor() is not SwitchController controller)
             {
-                ShowMessage("コントローラーが未接続です。ゲーム操作画面の「Manual」で接続してください。");
+                ShowMessage("コントローラーが未接続です。ゲーム操作画面の「Pad」で接続してください。");
                 return;
             }
 
             if (!_mainWindow.IsCapturing)
             {
-                ShowMessage("映像がありません。ゲーム操作画面の「接続」でキャプチャボードに接続してください。");
+                ShowMessage("映像がありません。ゲーム操作画面の「Capture board」でキャプチャボードに接続してください。");
                 return;
             }
 
@@ -759,7 +759,7 @@ namespace AutoGameApprication.Navigation
             if (!_mainWindow.IsCapturing || !_mainWindow.TryCopyLatestFrame(ref frameNumber, out frame) || frame is null)
             {
                 frame = null;
-                ShowMessage("映像がありません。ゲーム操作画面の「接続」でキャプチャボードに接続してください。");
+                ShowMessage("映像がありません。ゲーム操作画面の「Capture board」でキャプチャボードに接続してください。");
                 return false;
             }
 

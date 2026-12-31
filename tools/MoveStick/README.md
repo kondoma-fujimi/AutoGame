@@ -4,7 +4,7 @@
 
 ## 使う前に
 
-アプリで、コントローラーの Manual につなぎます。`.\KeepSwitchAwake\KeepSwitchAwake.ps1 pause` でスリープ防止を止め、終わったら `resume` で再開します。
+アプリで、「Pad」でコントローラーにつなぎます。`.\KeepSwitchAwake\KeepSwitchAwake.ps1 pause` でスリープ防止を止め、終わったら `resume` で再開します。
 
 ## コマンド
 

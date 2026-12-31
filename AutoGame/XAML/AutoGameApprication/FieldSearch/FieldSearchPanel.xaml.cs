@@ -19,7 +19,7 @@ namespace AutoGameApprication.FieldSearch
 
         private readonly DispatcherTimer _soundTimer = new() { Interval = TimeSpan.FromSeconds(1.5) };
         private MainWindow _mainWindow = null!;
-        private Func<SwitchController?> _controllerAccessor = null!;
+        private Func<SwitchController> _ensureController = null!;
         private CancellationTokenSource? _cancellation;
         private int _soundsLeft;
         private volatile string _progress = string.Empty;
@@ -47,10 +47,10 @@ namespace AutoGameApprication.FieldSearch
 
         private FieldSearchSettings Settings => _mainWindow.Settings.FieldSearch ??= new FieldSearchSettings();
 
-        public void Attach(MainWindow mainWindow, Func<SwitchController?> controllerAccessor)
+        public void Attach(MainWindow mainWindow, Func<SwitchController> ensureController)
         {
             _mainWindow = mainWindow;
-            _controllerAccessor = controllerAccessor;
+            _ensureController = ensureController;
         }
 
         public void LoadFromSettings()
@@ -115,14 +115,15 @@ namespace AutoGameApprication.FieldSearch
                         throw new InvalidOperationException("くり返す回数には 0 以上の数字を入れてください。0 なら見つかるまで続けます。");
                     }
 
-                    SwitchController controller = _controllerAccessor() ?? throw new InvalidOperationException("先にManualコントローラーを接続してください。");
+                    // 未接続ならここでつなぐ。
+                    SwitchController controller = _ensureController();
                     operate = token => Operate(operation, controller, repeat, token);
                 }
 
                 _mainWindow.EnsureCapturing();
                 if (!_mainWindow.IsCapturing)
                 {
-                    throw new InvalidOperationException("映像がありません。ゲーム操作画面の「接続」でキャプチャボードに接続してください。");
+                    throw new InvalidOperationException("映像がありません。ゲーム操作画面の「Capture board」でキャプチャボードに接続してください。");
                 }
             }
             catch (Exception exception)

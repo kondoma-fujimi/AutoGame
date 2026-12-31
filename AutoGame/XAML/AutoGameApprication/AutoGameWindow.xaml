@@ -248,9 +248,9 @@
     <!-- どちらを動かすか。同じ場所に、選んだ方だけを出す -->
     <StackPanel Orientation="Horizontal" Height="24" HorizontalAlignment="Left" VerticalAlignment="Top">
         <RadioButton x:Name="HatchModeButton" Content="卵孵化" GroupName="AutoMode" IsChecked="True" Margin="0,0,16,0" VerticalAlignment="Center"
-                     Foreground="{StaticResource DexScreenTextBrush}" Click="ModeButton_Click" />
+                     Foreground="{StaticResource DexScreenTextBrush}" />
         <RadioButton x:Name="FieldModeButton" Content="フィールドの色違い探し" GroupName="AutoMode" VerticalAlignment="Center"
-                     Foreground="{StaticResource DexScreenTextBrush}" Click="ModeButton_Click" />
+                     Foreground="{StaticResource DexScreenTextBrush}" Checked="FieldModeButton_Changed" Unchecked="FieldModeButton_Changed" />
     </StackPanel>
     </Grid>
 </Window>
