@@ -156,7 +156,11 @@ namespace AutoGameApprication.EggHatching
                 string text;
                 using (Mat frame = CaptureBase(cancellationToken))
                 {
-                    text = ReadText(frame, OpponentNameArea);
+                    // 「ヤドン」のような短い名前は文字認識が見落とすことがあるので、横に 2 つ並べて長くしてから読む。
+                    using var name = new Mat(frame, OpponentNameArea);
+                    using var twice = new Mat();
+                    Cv2.HConcat(new[] { name, name }, twice);
+                    text = ReadText(twice, new Rect(0, 0, twice.Width, twice.Height));
                 }
 
                 Press(SwitchButton.B, 1200, "戦闘のコマンドへ戻る", cancellationToken, confirm: false);

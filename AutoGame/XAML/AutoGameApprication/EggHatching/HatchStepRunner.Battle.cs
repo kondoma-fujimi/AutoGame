@@ -40,7 +40,7 @@ namespace AutoGameApprication.EggHatching
         /// </summary>
         public bool CatchInBattle(string wanted, string ball, CancellationToken cancellationToken)
         {
-            if (!WaitForCommand(TimeSpan.FromSeconds(20), cancellationToken))
+            if (!WaitForCommand(TimeSpan.FromSeconds(30), cancellationToken))
             {
                 return false;
             }
@@ -77,7 +77,7 @@ namespace AutoGameApprication.EggHatching
                     thrown = true;
                 }
 
-                if (!WaitForCommand(TimeSpan.FromSeconds(40), cancellationToken))
+                if (!WaitForCommand(TimeSpan.FromSeconds(40), cancellationToken, sameBattle: true))
                 {
                     _log(thrown ? $"{wanted}を捕まえました（この実行で投げたボール {BallsThrown} 個）。" : "捕まえる前に戦闘が終わりました。");
                     return thrown;
@@ -87,16 +87,32 @@ namespace AutoGameApprication.EggHatching
             throw new HatchStopException("なかなか捕まえられないので、逃げずに止めました。画面を確かめてください。");
         }
 
-        /// <summary>戦闘のコマンドが出るまで待つ。フィールドに戻ったら false。</summary>
-        private bool WaitForCommand(TimeSpan timeout, CancellationToken cancellationToken)
+        /// <summary>
+        /// 戦闘のコマンドが出るまで待つ。フィールドに戻ったら false。
+        /// sameBattle なら、捕まえたか一度フィールドに戻った後のコマンドは、すぐにぶつかった別のポケモンとの戦闘なので、それも false。
+        /// </summary>
+        private bool WaitForCommand(TimeSpan timeout, CancellationToken cancellationToken, bool sameBattle = false)
         {
+            bool ended = false;
             var field = new Stopwatch();
+            long nextClose = 4000;
             for (var clock = Stopwatch.StartNew(); clock.Elapsed < timeout; Sleep(300, cancellationToken))
             {
                 using Mat frame = CaptureBase(cancellationToken);
                 if (BattleScreen.IsSelected(frame, FightCommand) && IsInBattle(cancellationToken))
                 {
-                    return true;
+                    return !(sameBattle && ended);
+                }
+
+                // 逃げる途中でやめた時などは、ほかの行に合っている。
+                if (BattleScreen.IsSelected(frame, RunCommandArea) || BattleScreen.IsSelected(frame, BagCommand))
+                {
+                    if (IsInBattle(cancellationToken))
+                    {
+                        Press(SwitchButton.DpadUp, 500, "「たたかう」に合わせる", cancellationToken, confirm: false);
+                    }
+
+                    continue;
                 }
 
                 // 捕まえた直後は、図鑑が出る前に少しだけフィールドの画面になる。続けて見えた時だけ、戻ったとみなす。
@@ -110,13 +126,22 @@ namespace AutoGameApprication.EggHatching
                 }
                 else
                 {
+                    ended |= field.IsRunning;
                     field.Start();
                 }
 
-                // 捕まえた後の「手持ちに 加えました！」「ボックスに 送りました！」は、A を押すまで閉じない。
-                if (!field.IsRunning && ReadText(frame, DialogArea) is var text && (text.Contains("加え", StringComparison.Ordinal) || text.Contains("送り", StringComparison.Ordinal)))
+                // 捕まえた後の「手持ちに 加えました！」「ボックスへ 転送しました！」は、A を押すまで閉じない。
+                if (!field.IsRunning && ReadText(frame, DialogArea) is var text &&
+                    new[] { "加え", "ボックス", "転送", "手持ちに" }.Any(word => text.Contains(word, StringComparison.Ordinal)))
                 {
+                    ended = true;
                     Press(SwitchButton.A, 1500, "捕まえたポケモンの行き先を閉じる", cancellationToken, confirm: false);
+                }
+                else if (!sameBattle && !field.IsRunning && clock.ElapsedMilliseconds > nextClose)
+                {
+                    // 前の操作を途中でやめた時に開いたままのメニューや、相手を見る画面を閉じる。戦闘が始まった後は押さない。
+                    nextClose = clock.ElapsedMilliseconds + 4000;
+                    Press(SwitchButton.B, 1000, "開いている画面を閉じる", cancellationToken, confirm: false);
                 }
             }
 

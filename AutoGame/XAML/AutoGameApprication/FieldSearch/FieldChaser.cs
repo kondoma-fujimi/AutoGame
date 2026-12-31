@@ -47,6 +47,38 @@ namespace AutoGameApprication.FieldSearch
             return null;
         }
 
+        /// <summary>画面の向きを少しずつ変えて 1 周見回し、色違いらしいポケモンが見えた所で止める。戦闘などになったら、その時点で false。</summary>
+        public bool LookAround(CancellationToken cancellationToken)
+        {
+            const double step = 45;
+            for (double turned = 0; turned < 360; turned += step)
+            {
+                if (Look(cancellationToken) is not null)
+                {
+                    return true;
+                }
+
+                if (Read(cancellationToken) is not { OnField: true })
+                {
+                    return false;
+                }
+
+                try
+                {
+                    _controller.SendAutomaticReport(0, rightX: 0xFF);
+                    cancellationToken.WaitHandle.WaitOne((int)(step * 1000 / TurnSpeed));
+                }
+                finally
+                {
+                    _controller.ReleaseAutomaticInputs();
+                }
+
+                cancellationToken.WaitHandle.WaitOne(250);
+            }
+
+            return false;
+        }
+
         /// <summary>追いかける。フィールドの画面でなくなったら（戦闘など）true、見失うか時間切れなら false。</summary>
         public bool Chase(CancellationToken cancellationToken)
         {

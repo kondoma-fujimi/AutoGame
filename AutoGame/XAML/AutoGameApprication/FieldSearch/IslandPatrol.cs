@@ -114,7 +114,7 @@ namespace AutoGameApprication.FieldSearch
                 Math.Min(here.DistanceTo(PicnicSpot.X, PicnicSpot.Y), here.DistanceTo(Shore.X, Shore.Y)) > WalkingRange)
             {
                 _log("小島へ飛んでから歩きます。");
-                _navigation.FlyToNearby(Island, cancellationToken);
+                FlyToIsland(cancellationToken);
                 _mustFly = false;
                 foreach ((double x, double y) in WayDown)
                 {
@@ -131,6 +131,20 @@ namespace AutoGameApprication.FieldSearch
             {
                 TurnTo(north, cancellationToken);
                 Sleep(LookMilliseconds, cancellationToken);
+            }
+        }
+
+        /// <summary>近くにいれば札で確かめて飛び、離れていれば（町など）プロジェクトの地図の座標で向かう。</summary>
+        private void FlyToIsland(CancellationToken cancellationToken)
+        {
+            try
+            {
+                _navigation.FlyToNearby(Island, cancellationToken);
+            }
+            catch (NavigationException)
+            {
+                _log("近くに小島の札がないので、地図の座標で向かいます。");
+                _navigation.FlyTo(new MapDestination { Name = Island }, cancellationToken);
             }
         }
 
