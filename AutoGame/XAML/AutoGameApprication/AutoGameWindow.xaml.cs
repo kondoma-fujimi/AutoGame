@@ -19,7 +19,7 @@ namespace AutoGameApprication
         public LayoutSlot Slot => LayoutSlot.Auto;
 
         private readonly MainWindow _mainWindow;
-        private readonly Func<SwitchController?> _controllerAccessor;
+        private readonly Func<SwitchController> _ensureController;
         private readonly Func<bool> _isFieldRouteRunning;
         private readonly DispatcherTimer _statusTimer;
         private CancellationTokenSource? _runCancellation;
@@ -28,12 +28,13 @@ namespace AutoGameApprication
 
         public bool IsRunning => _runCancellation is not null;
 
+        /// <param name="ensureController">接続中のコントローラーを返す。未接続ならつなぎ、つなげなければ例外を投げる。</param>
         public AutoGameWindow(
             MainWindow mainWindow,
-            Func<SwitchController?> controllerAccessor, Func<bool> isFieldRouteRunning)
+            Func<SwitchController> ensureController, Func<bool> isFieldRouteRunning)
         {
             _mainWindow = mainWindow;
-            _controllerAccessor = controllerAccessor;
+            _ensureController = ensureController;
             _isFieldRouteRunning = isFieldRouteRunning;
             InitializeComponent();
             _statusTimer = new DispatcherTimer
@@ -425,17 +426,15 @@ namespace AutoGameApprication
                     throw new InvalidOperationException("フィールドの色違い探しが操作中です。止めてから始めてください。");
                 }
 
-                if (_controllerAccessor() is not SwitchController controller)
-                {
-                    throw new InvalidOperationException("先にManualコントローラーを接続してください。");
-                }
+                // コントローラーも、未接続のときだけここでつなぐ。
+                SwitchController controller = _ensureController();
 
                 // キャプチャボードは開き直さず、ゲーム画面で表示中の映像をそのまま使う。
                 // 未接続のときだけ、ゲーム画面側で接続する。
                 _mainWindow.EnsureCapturing();
                 if (!_mainWindow.IsCapturing)
                 {
-                    throw new InvalidOperationException("映像がありません。ゲーム操作画面の「接続」でキャプチャボードに接続してください。");
+                    throw new InvalidOperationException("映像がありません。ゲーム操作画面の「Capture board」でキャプチャボードに接続してください。");
                 }
 
                 Keyboard.ClearFocus();
@@ -551,7 +550,8 @@ namespace AutoGameApprication
             {
                 _runCancellation = null;
                 _runner = null;
-                StatusText.Text = $"開始エラー: {exception.Message}";
+                StatusText.Text = "開始できませんでした";
+                MessageText.Text = exception.Message;
                 AppLog.Write($"自動孵化開始エラー: {exception.Message}");
             }
         }

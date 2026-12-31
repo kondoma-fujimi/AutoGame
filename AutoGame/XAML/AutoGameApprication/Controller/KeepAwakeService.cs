@@ -41,7 +41,7 @@ namespace AutoGameApprication.Controller
                 Restart();
                 SwitchController.AnyReportSent += OnReportSent;
                 _timer.Change(CheckInterval, CheckInterval);
-                AppLog.Write($"スリープ防止をオンにしました（Manual でつないでいる間、操作が {IdleLimit.TotalMinutes:0} 分なければ右スティックを少し倒します）。");
+                AppLog.Write($"スリープ防止をオンにしました（「Pad」でつないでいる間、操作が {IdleLimit.TotalMinutes:0} 分なければ右スティックを少し倒します）。");
             }
             else
             {

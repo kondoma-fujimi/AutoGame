@@ -102,7 +102,7 @@ namespace AutoGameApprication.FieldSearch
                         throw new InvalidOperationException("自動孵化が動いています。止めてから始めてください。");
                     }
 
-                    controller = _controllerAccessor() ?? throw new InvalidOperationException("先にManualコントローラーを接続してください。");
+                    controller = _controllerAccessor() ?? throw new InvalidOperationException("コントローラーが未接続です。ゲーム操作画面の「Pad」で接続してください。");
                 }
 
                 _mainWindow.EnsureCapturing();

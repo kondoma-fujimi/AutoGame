@@ -124,7 +124,7 @@ namespace AutoGameApprication.Dataset
             }
         }
 
-        /// <summary>今の入力元（表示用）: "Manual" / "自動" / "未接続"。</summary>
+        /// <summary>今の入力元（表示用）: "手動" / "自動" / "未接続"。</summary>
         public string CurrentSourceText
         {
             get
@@ -133,7 +133,7 @@ namespace AutoGameApprication.Dataset
                 {
                     return _currentSource switch
                     {
-                        InputSource.Manual => "Manual",
+                        InputSource.Manual => "手動",
                         InputSource.Auto => "自動",
                         _ => "未接続"
                     };
