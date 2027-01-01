@@ -7,7 +7,8 @@ namespace AutoGameApprication.FieldSearch
 {
     public sealed record FieldWatchStatus(bool OnField, int Visible, int Seen, long Checked, double Milliseconds);
 
-    public sealed record ShinyFound(string Name, double Score, double Ratio, string? ImagePath);
+    /// <param name="Position">見えた場所。画面の左端が 0、右端が 1。</param>
+    public sealed record ShinyFound(string Name, double Score, double Ratio, double Position, string? ImagePath);
 
     /// <summary>表示中の映像を見張り続け、色違い候補が見えたら 1 回だけ知らせて終わる。</summary>
     public sealed class FieldWatcher
@@ -71,7 +72,7 @@ namespace AutoGameApprication.FieldSearch
                     else if (confirmer.Add(detections) is { } shiny)
                     {
                         onFound();
-                        return new ShinyFound(_target.Name, shiny.Score, shiny.ShinyRatio, SaveImages(frame, detections));
+                        return new ShinyFound(_target.Name, shiny.Score, shiny.ShinyRatio, FieldScreen.Position(shiny.Box, frame.Width), SaveImages(frame, detections));
                     }
 
                     StatusChanged?.Invoke(new FieldWatchStatus(onField, detections.Count, seen, checkedCount, clock.Elapsed.TotalMilliseconds));
