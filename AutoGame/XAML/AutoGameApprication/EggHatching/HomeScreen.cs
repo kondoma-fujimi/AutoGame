@@ -130,8 +130,8 @@ namespace AutoGameApprication.EggHatching
             return mean.Val2 > mean.Val1 + 15 && Math.Abs(mean.Val2 - 144) < 25;
         }
 
-        /// <summary>持っている子が、ゲーム側（右）のボックスの上にあるか。カーソルのある側の名前の欄が暗くなる。</summary>
-        public static bool IsOnGameSide(Mat baseBgr) => Brightness(baseBgr, LeftHeader) - Brightness(baseBgr, RightHeader) > 20;
+        /// <summary>持っている子が、ゲーム側（右）のボックスの上にあるか。カーソルのある側の名前の欄が暗くなる（差は、HOME 側で -19 以下、ゲーム側で +19 以上だった）。</summary>
+        public static bool IsOnGameSide(Mat baseBgr) => Brightness(baseBgr, LeftHeader) - Brightness(baseBgr, RightHeader) > 0;
 
         private static double Brightness(Mat baseBgr, Rect area)
         {
