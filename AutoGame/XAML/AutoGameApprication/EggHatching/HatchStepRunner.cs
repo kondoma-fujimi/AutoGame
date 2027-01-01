@@ -691,6 +691,12 @@ namespace AutoGameApprication.EggHatching
         private void SearchBoxForParents(string boxLabel, IReadOnlyList<ParentTarget> parents, IReadOnlyList<IconFeature> icons, CancellationToken cancellationToken)
         {
             List<BoxPosition> cells = OccupiedCells(cancellationToken);
+            if (_homeArrival is { } placed && placed.Box >= 0 && placed.Box == _currentBoxIndex && !cells.Contains(placed.Cell))
+            {
+                // HOME から置いたマスは分かっているので、空きに見えても確かめる。
+                cells.Insert(0, placed.Cell);
+            }
+
             if (cells.Count == 0)
             {
                 _log($"{boxLabel}は空なので次へ進みます。");
