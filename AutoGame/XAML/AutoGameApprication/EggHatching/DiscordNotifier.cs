@@ -25,10 +25,20 @@ namespace AutoGameApprication.EggHatching
         /// <summary>暗号化した Webhook の URL（Base64）。</summary>
         public string EncryptedWebhook { get; set; } = string.Empty;
 
-        /// <summary>知らせに付けるメンションの相手（Discord のユーザー ID）。空ならメンションを付けない。ログには出さない。</summary>
+        /// <summary>Discord の Bot で指示（/状態・/停止・/次）を受けるか。</summary>
+        public bool BotEnabled { get; set; }
+
+        /// <summary>暗号化した Bot のトークン（Base64）。</summary>
+        public string EncryptedBotToken { get; set; } = string.Empty;
+
+        /// <summary>
+        /// 知らせに付けるメンションの相手（Discord のユーザー ID）。空ならメンションを付けない。ログには出さない。
+        /// Bot で指示を受けるのも、この人だけ（空なら Bot は動かさない）。
+        /// </summary>
         public string MentionUserId { get; set; } = string.Empty;
 
         private static readonly byte[] Entropy = Encoding.UTF8.GetBytes("AutoGame.DiscordWebhook.v1");
+        private static readonly byte[] BotEntropy = Encoding.UTF8.GetBytes("AutoGame.DiscordBot.v1");
 
         public static string FilePath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AutoGame", "notification.json");
 
@@ -82,6 +92,37 @@ namespace AutoGameApprication.EggHatching
                 ? string.Empty
                 : Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(url.Trim()), Entropy, DataProtectionScope.CurrentUser));
         }
+
+        public bool HasBotToken => EncryptedBotToken.Length > 0;
+
+        public string? GetBotToken()
+        {
+            if (!HasBotToken)
+            {
+                return null;
+            }
+
+            try
+            {
+                return Encoding.UTF8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(EncryptedBotToken), BotEntropy, DataProtectionScope.CurrentUser));
+            }
+            catch (Exception)
+            {
+                AppLog.Write("Discord の Bot のトークンを読めませんでした（別のユーザーや PC で保存した可能性があります）。入れ直してください。");
+                return null;
+            }
+        }
+
+        public void SetBotToken(string? token)
+        {
+            EncryptedBotToken = string.IsNullOrWhiteSpace(token)
+                ? string.Empty
+                : Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(token.Trim()), BotEntropy, DataProtectionScope.CurrentUser));
+        }
+
+        /// <summary>Bot のトークンらしいか（「.」で区切った 3 つの部分）。Application ID や Public Key との貼り違いに気づくため。</summary>
+        public static bool IsBotToken(string token) =>
+            token.Trim().Split('.') is { Length: 3 } parts && token.Trim().Length >= 50 && parts.All(part => part.Length > 0);
 
         /// <summary>Discord の Webhook の URL らしいか（https://discord.com/api/webhooks/… など）。</summary>
         public static bool IsWebhookUrl(string url) =>
@@ -147,6 +188,9 @@ namespace AutoGameApprication.EggHatching
         {
             "completed" => settings.OnCompleted,
             "stopped" when status.Kind == "shiny" => settings.OnShiny,
+            // Discord から頼んだことの結果なので、「止まった時」をオフにしていても知らせる。
+            "stopped" when status.Kind == "missing" => true,
+            "warning" when status.Kind == "switch" => true,
             "stopped" => settings.OnStop,
             "warning" when status.Kind is "shiny" or "shiny-place" => settings.OnShiny,
             "warning" => settings.OnStop,
@@ -161,9 +205,11 @@ namespace AutoGameApprication.EggHatching
             {
                 "completed" => "✅ 自動孵化が終わりました",
                 "stopped" when status.Kind == "shiny" => "✨ 色違い候補が出ました！",
+                "stopped" when status.Kind == "missing" => "🔍 親にするポケモンがボックスにいませんでした",
                 "stopped" => "⚠️ 自動孵化が止まりました（確認が要ります）",
                 "warning" when status.Kind == "shiny" => "✨ 色違い候補が出ました（逃がさずに残して、孵化を続けています）",
                 "warning" when status.Kind == "shiny-place" => "📍 残した色違い候補の場所",
+                "warning" when status.Kind == "switch" => "🔁 次のポケモンに切りかえました",
                 "warning" => "👀 確かめてほしいことがあります（孵化は続けています）",
                 "retrying" => "🔁 自動でやり直しています",
                 "progress" => "⏱️ 自動孵化の経過",

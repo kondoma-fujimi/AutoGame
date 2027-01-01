@@ -32,6 +32,11 @@ namespace AutoGameApprication.EggHatching
         {
             GameState state = start;
             var retries = new Dictionary<GameState, int>();
+            if (CloseScreensFirst)
+            {
+                RecoverToField(cancellationToken);
+            }
+
             while (state != GameState.Completed)
             {
                 CurrentStep = state;

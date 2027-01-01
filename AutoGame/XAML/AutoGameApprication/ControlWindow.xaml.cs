@@ -41,8 +41,10 @@ namespace AutoGameApprication
             // 自動でつないだ時や、機器が抜けて切れた時も合うように、実際の状態を見てランプを光らせる。
             _lampTimer.Tick += (_, _) => RefreshLamps();
             _lampTimer.Start();
+            StartDiscordBot();
             Closed += (_, _) =>
             {
+                EggHatching.DiscordBot.Instance.Shutdown();
                 _lampTimer.Stop();
                 VideoRecorder.Failed -= OnRecordingFailed;
                 _keepAwake.Dispose();

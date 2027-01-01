@@ -67,6 +67,8 @@ namespace AutoGameApprication
             InitializeComponent();
             FieldPanel.Attach(mainWindow, ensureController);
             FieldPanel.RunningChanged += UpdateModeButtons;
+            // 色違い探しを動かした後は、孵化が止まった時と場所も画面も違うので、Discord からすぐには始めない。
+            FieldPanel.RunningChanged += () => _readyForNext = ReadyForNext.No;
             _statusTimer = new DispatcherTimer
             {
                 Interval = TimeSpan.FromMilliseconds(250)
@@ -447,18 +449,22 @@ namespace AutoGameApprication
             }
         }
 
-        private void StartButton_Click(object sender, RoutedEventArgs e) => StartRun(remainingEggsOnly: false);
+        private void StartButton_Click(object sender, RoutedEventArgs e) => StartRun(GameState.FlyToTown);
 
         /// <summary>町への移動やタマゴ作りをせず、手持ちとボックスに残っているタマゴから孵化を始める。</summary>
-        private void ContinueButton_Click(object sender, RoutedEventArgs e) => StartRun(remainingEggsOnly: true);
+        private void ContinueButton_Click(object sender, RoutedEventArgs e) => StartRun(GameState.PrepareHatching);
 
-        private void StartRun(bool remainingEggsOnly)
+        /// <param name="firstStep">始める工程。FlyToTown 以外なら、残りのタマゴだけをかえす。</param>
+        /// <param name="fromDiscord">Discord の指示で始めたか（開いたままの画面を閉じてから始める）。</param>
+        private void StartRun(GameState firstStep, bool fromDiscord = false)
         {
-            GameState firstStep = remainingEggsOnly ? GameState.PrepareHatching : GameState.FlyToTown;
+            bool remainingEggsOnly = firstStep != GameState.FlyToTown;
             if (IsRunning)
             {
                 return;
             }
+
+            _readyForNext = ReadyForNext.No;
 
             try
             {
@@ -496,6 +502,11 @@ namespace AutoGameApprication
                 _runCancellation = cancellation;
                 _runner = runner;
                 runner.FinishWhenEggsRunOut = remainingEggsOnly;
+                runner.HasNextTarget = () => _next is not null;
+                runner.TakeNextTarget = TakeNextTarget;
+                runner.CloseScreensFirst = fromDiscord;
+                // 色違いで止まった続きを Discord から始めた時は、残りのタマゴをかえし終わったら必ず次へ切りかえる。
+                runner.SwitchWhenEggsRunOut = fromDiscord && remainingEggsOnly;
                 _currentStep = firstStep;
                 MessageText.Text = string.Empty;
                 CurrentCountTextBox.Text = "0";
@@ -550,6 +561,7 @@ namespace AutoGameApprication
                         null => $"タマゴが無くなったので終わりました（{runner.HatchedTotal} 匹孵しました）。",
                         OperationCanceledException => $"停止しました（{runner.HatchedTotal} 匹孵しました）。",
                         ShinyFoundException => $"色違い候補で止めました: {failure.Message}",
+                        ParentNotFoundException => $"{failure.Message}Discord の「/次」で、ほかのポケモンを選ぶと続けられます。",
                         HatchStepException or NavigationException => $"「{step}」で止まりました: {failure.Message}",
                         _ => $"「{step}」でエラーになりました: {failure.Message}"
                     };
@@ -558,6 +570,7 @@ namespace AutoGameApprication
                         null => "",
                         OperationCanceledException => "end",
                         ShinyFoundException => "shiny",
+                        ParentNotFoundException => "missing",
                         HatchStepException => "stop",
                         _ => "error"
                     };
@@ -579,6 +592,12 @@ namespace AutoGameApprication
                     }
 
                     cancellation.Dispose();
+                    _readyForNext = failure switch
+                    {
+                        null or ParentNotFoundException => ReadyForNext.FromTown,
+                        ShinyFoundException => ReadyForNext.FromRemainingEggs,
+                        _ => ReadyForNext.No
+                    };
                     UpdateStatus();
                 }, TaskScheduler.FromCurrentSynchronizationContext());
             }
