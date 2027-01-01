@@ -41,6 +41,15 @@ namespace AutoGameApprication.FieldSearch
             return IsMarker(blue, green, red) && !IsWideYellow(frame);
         }
 
+        /// <summary>
+        /// 真ん中の丸が明るく見えているか。黄色い砂地の上では IsBrightField が false になるので、「N」も読めている時はこちらを使う。
+        /// </summary>
+        public static bool HasBrightMarker(Mat frame)
+        {
+            (double blue, double green, double red) = ColorAt(frame, 0);
+            return IsMarker(blue, green, red);
+        }
+
         private static bool IsMarker(double blue, double green, double red) => red > 200 && green > 150 && blue < 120;
 
         /// <summary>戦闘の「バッグ」を選んでいる時の黄色い行が、ちょうど丸の所に重なる。丸は小さいので、左右も黄色ければ丸ではない。</summary>

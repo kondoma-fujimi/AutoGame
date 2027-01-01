@@ -2187,7 +2187,7 @@ namespace AutoGameApprication.EggHatching
         }
 
         /// <summary>↓で「にげる」（行が黄色になる）に合わせて A で逃げる。逃げられなければ何度かやり直す。</summary>
-        private void EscapeBattle(CancellationToken cancellationToken)
+        private void EscapeBattle(CancellationToken cancellationToken, bool quick = false)
         {
             BattlesEscaped++;
             _log($"野生のポケモンとの戦闘になったので、にげます（この実行で {BattlesEscaped} 回目）。");
@@ -2209,7 +2209,20 @@ namespace AutoGameApprication.EggHatching
                     Press(SwitchButton.DpadDown, 500, "「にげる」に合わせる", cancellationToken, confirm: false);
                 }
 
-                Press(SwitchButton.A, 7000, "にげる", cancellationToken, confirm: false);
+                if (quick)
+                {
+                    Press(SwitchButton.A, 500, "にげる", cancellationToken, confirm: false);
+                    if (WaitBrightField(7000, cancellationToken))
+                    {
+                        _log("にげました。");
+                        return;
+                    }
+                }
+                else
+                {
+                    Press(SwitchButton.A, 7000, "にげる", cancellationToken, confirm: false);
+                }
+
                 FinishDialog(cancellationToken);
                 if (!IsInBattle(cancellationToken))
                 {

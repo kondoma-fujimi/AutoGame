@@ -20,6 +20,7 @@ namespace AutoGameApprication.Navigation
     public partial class NavigationWindow : Window
     {
         private const string NoRoute = "（なし）";
+        private const string AnyTerastal = "どのタイプでも";
         private const int MaxLogLength = 60_000;
 
         private readonly MainWindow _mainWindow;
@@ -42,6 +43,8 @@ namespace AutoGameApprication.Navigation
             _recordingTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
             _recordingTimer.Tick += (_, _) => UpdateRecordingText();
 
+            TerastalTypeComboBox.ItemsSource = MapTerastal.Types.Select(type => type.Name).Prepend(AnyTerastal).ToList();
+            TerastalTypeComboBox.SelectedIndex = 0;
             LoadMapOptions();
             RefreshLists();
             UpdateAtlasText();
@@ -305,6 +308,14 @@ namespace AutoGameApprication.Navigation
 
             MapDestination destination = item.Destination;
             Run($"移動: {destination.Name}", (runner, token) => runner.GoTo(destination, token));
+        }
+
+        private void TerastalButton_Click(object sender, RoutedEventArgs e)
+        {
+            string name = TerastalTypeComboBox.SelectedItem as string ?? AnyTerastal;
+            string? type = MapTerastal.Types.FirstOrDefault(entry => entry.Name == name).Kind;
+            GameSettings settings = _mainWindow.Settings;
+            Run($"テラスタルへ移動: {name}", (runner, token) => runner.GoToTerastal(type, settings, token));
         }
 
         // ------------------------------------------------------------------
@@ -676,6 +687,7 @@ namespace AutoGameApprication.Navigation
         private void SetRunButtonsEnabled(bool enabled)
         {
             FlyButton.IsEnabled = enabled;
+            TerastalButton.IsEnabled = enabled;
             ScanMapButton.IsEnabled = enabled;
             GoToButton.IsEnabled = enabled;
             PlayButton.IsEnabled = enabled;

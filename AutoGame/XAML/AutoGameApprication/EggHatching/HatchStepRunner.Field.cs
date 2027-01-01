@@ -128,8 +128,33 @@ namespace AutoGameApprication.EggHatching
             _log("ピクニックを終わりました。");
         }
 
+        /// <summary>戦闘中か（何も押さない）。</summary>
+        public bool IsBattle(CancellationToken cancellationToken) => _ocr is not null && IsInBattle(cancellationToken);
+
         /// <summary>戦闘中なら逃げて true を返す。逃げてはいけない相手なら HatchStopException で止める。</summary>
         public bool HandleBattle(CancellationToken cancellationToken) => EscapeIfInBattle(cancellationToken);
+
+        /// <summary>
+        /// 戦闘から逃げ、フィールドが見えたらすぐに戻る。立ち止まっていると、近くのポケモンにまた襲われるため。
+        /// 色違いかどうかは見ないので、呼ぶ前に確かめておく。
+        /// </summary>
+        public void EscapeQuickly(CancellationToken cancellationToken) => EscapeBattle(cancellationToken, quick: true);
+
+        private bool WaitBrightField(int milliseconds, CancellationToken cancellationToken)
+        {
+            int seen = 0;
+            for (var clock = Stopwatch.StartNew(); clock.ElapsedMilliseconds < milliseconds; Sleep(60, cancellationToken))
+            {
+                using Mat frame = CaptureBase(cancellationToken);
+                seen = FieldScreen.IsBrightField(frame) ? seen + 1 : 0;
+                if (seen >= 2)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
 
         /// <summary>途中で止まった時に、開いている画面を閉じてフィールドへ戻す。</summary>
         public void ReturnToField(CancellationToken cancellationToken)
