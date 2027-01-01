@@ -4,9 +4,10 @@
 .DESCRIPTION
   Roam.ps1 -Seconds 540 -Force
   Roam.ps1 -Checked -Force   もう戦闘が始まっている時。相手が普通の色だと目で確かめてから付ける
+  Roam.ps1 -Ways S-E -Force   南へ 25 秒進んで 2 分探す、東へ進んで 2 分探す、をくり返す（N NE E SE S SW W NW）
   アプリが 2 つ起動しているときは -AppId でプロセス番号を選ぶ
 #>
-param([int]$Seconds=540,[int]$AppId=0,[string]$Python='D:\AutoGameAI\venv\Scripts\python.exe',[switch]$Checked,[switch]$Force)
+param([int]$Seconds=540,[int]$AppId=0,[string]$Python='D:\AutoGameAI\venv\Scripts\python.exe',[ValidatePattern('^([NSEW]{1,2}(-[NSEW]{1,2})*)?$')][string]$Ways='',[switch]$Checked,[switch]$Force)
 $ErrorActionPreference='Stop'
 if(-not $Force){ throw 'Switch へ操作を送り、ポケモンと戦闘します。実行してよければ -Force を付けてください。' }
 $debug=Join-Path $PSScriptRoot '..\AutoGameDebug.ps1'
@@ -21,7 +22,7 @@ if(@(& $debug controls recorder -ProcessId $app) -match '記録停止'){ throw '
 try{
   Start-Sleep 2
   $ErrorActionPreference='Continue'
-  & $Python (Join-Path $PSScriptRoot 'Roam.py') $Seconds $app (Join-Path (Split-Path $apps[0].Path) 'dataset') $(if($Checked){'checked'}) 2>$null
+  & $Python (Join-Path $PSScriptRoot 'Roam.py') $Seconds $app (Join-Path (Split-Path $apps[0].Path) 'dataset') "ways=$Ways" $(if($Checked){'checked'}) 2>$null
 } finally {
   & $debug click recorder -Control StartStopButton -ProcessId $app -Force | Select-Object -Last 1
   & $debug shot game -ProcessId $app | Select-Object -Last 1

@@ -1,5 +1,5 @@
 """記録中の画面を見ながら歩き、ポケモンにぶつかり、色違いでなければ逃げる。Roam.ps1 から使う。
-引数: 秒数 アプリのプロセス番号 記録の親フォルダ [checked]"""
+引数: 秒数 アプリのプロセス番号 記録の親フォルダ [checked] [ways=S-E-N]"""
 import os,sys,time,ctypes,glob,random,cv2,numpy as np,torch
 os.environ.setdefault("RF_HOME","D:/AutoGameAI/models")
 from rfdetr import RFDETRSmall
@@ -73,6 +73,14 @@ def outside(b):
     m=lambda q: float(bad[q].mean())
     ring=(RR>12)&(RR<42)
     return m(ring&(TH<-38)&(TH>-110)),m(ring&(TH>38)&(TH<110)),m((RR>11)&(RR<17)&(np.abs(TH)>38))
+NY,NX=np.mgrid[490:711,1049:1270]; NR=np.hypot(NX-1159,NY-600)
+def north(b):
+    """ミニマップのふちの緑の「N」が、画面の上から右回りに何度の所にあるか。読めなければ None。"""
+    h=cv2.cvtColor(b[490:711,1049:1270],cv2.COLOR_BGR2HSV); q=(h[...,0]>=58)&(h[...,0]<=75)&(h[...,1]>150)&(h[...,2]>200)&(NR>83)&(NR<104)
+    if q.sum()<150: return None
+    x,y=((NX-1159)[q]/NR[q]).mean(),((600-NY)[q]/NR[q]).mean()
+    return float(np.degrees(np.arctan2(x,y))) if np.hypot(x,y)>.85 else None
+WAYS=dict(N=0,NE=45,E=90,SE=135,S=180,SW=225,W=270,NW=315)
 battles=0
 def fight():
     """逃げられない特性の相手（色違いでないと確かめた後だけ）を、3番目の技で倒す。"""
@@ -133,7 +141,8 @@ def leave(b):
             if field(b): log("にげた"); return True
             if time.time()-t>4 and menu(b): break
     raise Stop("にげられない")
-def main(sec,checked=False):
+def main(sec,checked=False,ways=(),walk=25,stay=120):
+    """ways があれば、その方角へ walk 秒進み、stay 秒探す、を順にくり返す。進む間は、見えたポケモンを追わない。"""
     m=RFDETRSmall(resolution=(576,1024),pretrain_weights="D:/AutoGameAI/models/rf-detr-small.pth")
     u.SetForegroundWindow(ctypes.c_void_p(H)); time.sleep(.3)
     if not front(): raise Stop("アプリを前面にできない")
@@ -144,6 +153,7 @@ def main(sec,checked=False):
         leave(b)
     elif not field(b): tap("B"); time.sleep(1.5)
     t0=time.time(); out=0; old=None; oldt=0; chase=0; ignore=0; turn=None; turnend=0; stuck=0; edgelog=0
+    leg=-1; legt=0
     while time.time()-t0<sec:
         b=frame(); now=time.time()
         if not front():
@@ -158,6 +168,9 @@ def main(sec,checked=False):
             continue
         out=0
         with torch.autocast("cuda",torch.float16): p=m.predict(b[...,::-1].copy(),threshold=.15)
+        if ways and now-legt>walk+stay:
+            leg+=1; legt=now; log(f"場所を変える: {ways[leg%len(ways)]} へ {walk:.0f} 秒 枚{last}")
+        going=ways and now-legt<walk; n=north(b) if going else None
         c=[]
         for x,s,k in zip(p.xyxy,p.confidence,p.class_id):
             x1,y1,x2,y2=map(float,x); w,h=x2-x1,y2-y1
@@ -166,7 +179,10 @@ def main(sec,checked=False):
             if y2<250: continue
             c.append((h*(.3+s),x1,y1,x2,y2,float(s),int(k)))
         move=["U"]
-        if c and now>ignore:
+        if going and n is not None and now>ignore:
+            off=(n+WAYS[ways[leg%len(ways)]]+180)%360-180; hold("U"); chase=0
+            if abs(off)>12: hold("U","CR" if off>0 else "CL"); time.sleep(min(.35,abs(off)/100)); hold("U")
+        elif c and now>ignore and not going:
             _,x1,y1,x2,y2,s,k=max(c); dx=(x1+x2)/2-640
             if not chase: chase=now; log(f"枚{last} 見えた x{x1:.0f}-{x2:.0f} y{y1:.0f}-{y2:.0f} {s:.2f} 種{k}")
             if abs(dx)>60: move.append("CR" if dx>0 else "CL"); pulse=min(.19,abs(dx)/640*.37)
@@ -193,7 +209,7 @@ def main(sec,checked=False):
                 if stuck%2: turn=turn or random.choice(["CL","CR"]); hold("D"); time.sleep(.4); hold("U",turn); time.sleep(.8); hold("U"); turn=None; chase=0; ignore=time.time()+2
             old,oldt=g,now
 if __name__=="__main__":
-    try: main(float(sys.argv[1]),"checked" in sys.argv); log("時間になった")
+    try: main(float(sys.argv[1]),"checked" in sys.argv,[w for a in sys.argv[4:] if a.startswith("ways=") for w in a[5:].split("-") if w in WAYS]); log("時間になった")
     except Stop as e: log("止めた:",e)
     finally:
         hold()
