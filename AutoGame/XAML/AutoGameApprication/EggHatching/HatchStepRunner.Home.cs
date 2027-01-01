@@ -17,7 +17,7 @@ namespace AutoGameApprication.EggHatching
     public sealed partial class HatchStepRunner
     {
         private const int ListPressWait = 200;
-        private const int MaxListRows = 250;
+        private const int MaxListRows = 150;
         private const int MaxCandidates = 90;
 
         /// <summary>HOME から持ってきた子を置いた所（ボールのアイコンを覚えるため）。</summary>
@@ -393,9 +393,10 @@ namespace AutoGameApprication.EggHatching
             string wanted = HomeScreen.Key(name);
             var rows = new List<string>();
             var words = new List<string>();
+            bool wentAround = false;
             for (int i = 0; i < MaxListRows; i++)
             {
-                string[] read = BandWords(cancellationToken);
+                string[] read = SettledBandWords(cancellationToken);
                 if (read.Contains(wanted))
                 {
                     return true;
@@ -405,6 +406,7 @@ namespace AutoGameApprication.EggHatching
                 string text = read.LastOrDefault() ?? string.Empty;
                 if (rows.Count > 1 && text.Length > 0 && (text == rows[0] || (text == rows[^1] && text == rows[^2])))
                 {
+                    wentAround = true;
                     break;
                 }
 
@@ -419,12 +421,18 @@ namespace AutoGameApprication.EggHatching
             _log($"名前の一覧 {rows.Count} 行に「{name}」と同じ行はありません。似た行: {(near.Count == 0 ? "なし" : string.Join("、", near))}");
             if (near.Count != 1 || isOtherPokemon)
             {
+                if (!wentAround || rows.Count(row => row.Length == 0) > rows.Count / 5)
+                {
+                    // 読めていない行が多いのに「いない」と決めると、まちがった知らせになる。
+                    throw new HatchStepException($"HOME の名前の一覧を読み切れなかったので、「{name}」がいるか分かりませんでした。何も動かさずに止めました。");
+                }
+
                 return false;
             }
 
             for (int i = 0; i < MaxListRows; i++)
             {
-                if (BandWords(cancellationToken).Contains(near[0]))
+                if (SettledBandWords(cancellationToken).Contains(near[0]))
                 {
                     return true;
                 }
@@ -647,6 +655,27 @@ namespace AutoGameApprication.EggHatching
         {
             using Mat frame = CaptureBase(cancellationToken);
             return HomeScreen.FindBand(frame) is { } band ? HomeScreen.Words(ReadText(frame, band)) : Array.Empty<string>();
+        }
+
+        /// <summary>
+        /// カーソルの動きが止まってから、選ばれている行の言葉を読む。動いている間は帯が薄くなって読めないので、
+        /// 続けて 2 回同じに読めるまで待つ。時間内に読めなければ空。
+        /// </summary>
+        private string[] SettledBandWords(CancellationToken cancellationToken)
+        {
+            string[] last = Array.Empty<string>();
+            for (var clock = Stopwatch.StartNew(); clock.ElapsedMilliseconds < 2000; Sleep(80, cancellationToken))
+            {
+                string[] read = BandWords(cancellationToken);
+                if (read.Length > 0 && read.SequenceEqual(last))
+                {
+                    return read;
+                }
+
+                last = read;
+            }
+
+            return Array.Empty<string>();
         }
 
         private string[] HomeWords(Rect area, CancellationToken cancellationToken)
