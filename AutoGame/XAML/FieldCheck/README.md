@@ -15,6 +15,20 @@ dotnet run -c Release -- watch dondozo.json 画像フォルダー 出力フォ�
 dotnet run -c Release -- locate lake_island.png 画像フォルダー 出力フォルダー
 ```
 
+```powershell
+# マップの画面の画像で、テラスタルの結晶の印と目的地の旗を探す
+dotnet run -c Release -- terastal ..\AutoGameApprication\VisionTemplates\SV\MapIcons マップの画像フォルダー 出力フォルダー
+
+# フィールドの画像で、ミニマップの旗と、そのタイプの結晶の印の位置を並べる
+dotnet run -c Release -- minimap ..\AutoGameApprication\VisionTemplates\SV\MapIcons 画像フォルダー electric
+
+# ミニマップのずれから数えた動いた量を、地図で読んだ場所と比べる
+dotnet run -c Release -- odometer lake_island.png 画像フォルダー 出力フォルダー
+
+# 作り物のフィールドで、旗の所まで着けるかを 16 回試す（--walls で崖を置く）
+dotnet run -c Release -- travel ..\AutoGameApprication\VisionTemplates\SV\map_clickable.png 16 --walls
+```
+
 画像は 1 秒 5 枚で記録したもの（`tools/FieldDataset`）を使うと、アプリで見る間隔と同じになる。
 
 ```powershell
