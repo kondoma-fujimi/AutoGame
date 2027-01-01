@@ -145,7 +145,7 @@ internal static class Battles
     }
 
     private static bool IsCommand(Mat frame) =>
-        !FieldScreen.IsBrightField(frame) && Commands.Count(row => BattleScreen.IsSelected(frame, row)) == 1;
+        !FieldScreen.IsBrightField(frame) && Commands.Count(row => BattleScreen.IsSelected(frame, row, 180)) == 1;
 
     private static bool IsField(string session, string file)
     {

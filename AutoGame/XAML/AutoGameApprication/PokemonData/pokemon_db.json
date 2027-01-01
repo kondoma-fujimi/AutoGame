@@ -31,6 +31,10 @@
    "nameEn": "Bulbasaur",
    "identifier": "bulbasaur",
    "generation": 1,
+   "types": [
+    "くさ",
+    "どく"
+   ],
    "eggGroups": [
     "かいじゅう",
     "しょくぶつ"
@@ -53,6 +57,10 @@
    "nameEn": "Ivysaur",
    "identifier": "ivysaur",
    "generation": 1,
+   "types": [
+    "くさ",
+    "どく"
+   ],
    "eggGroups": [
     "かいじゅう",
     "しょくぶつ"
@@ -75,6 +83,10 @@
    "nameEn": "Venusaur",
    "identifier": "venusaur",
    "generation": 1,
+   "types": [
+    "くさ",
+    "どく"
+   ],
    "eggGroups": [
     "かいじゅう",
     "しょくぶつ"
@@ -97,6 +109,9 @@
    "nameEn": "Charmander",
    "identifier": "charmander",
    "generation": 1,
+   "types": [
+    "ほのお"
+   ],
    "eggGroups": [
     "かいじゅう",
     "ドラゴン"
@@ -119,6 +134,9 @@
    "nameEn": "Charmeleon",
    "identifier": "charmeleon",
    "generation": 1,
+   "types": [
+    "ほのお"
+   ],
    "eggGroups": [
     "かいじゅう",
     "ドラゴン"
@@ -141,6 +159,10 @@
    "nameEn": "Charizard",
    "identifier": "charizard",
    "generation": 1,
+   "types": [
+    "ほのお",
+    "ひこう"
+   ],
    "eggGroups": [
     "かいじゅう",
     "ドラゴン"
@@ -163,6 +185,9 @@
    "nameEn": "Squirtle",
    "identifier": "squirtle",
    "generation": 1,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "かいじゅう",
     "すいちゅう１"
@@ -185,6 +210,9 @@
    "nameEn": "Wartortle",
    "identifier": "wartortle",
    "generation": 1,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "かいじゅう",
     "すいちゅう１"
@@ -207,6 +235,9 @@
    "nameEn": "Blastoise",
    "identifier": "blastoise",
    "generation": 1,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "かいじゅう",
     "すいちゅう１"
@@ -229,6 +260,9 @@
    "nameEn": "Caterpie",
    "identifier": "caterpie",
    "generation": 1,
+   "types": [
+    "むし"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -248,6 +282,9 @@
    "nameEn": "Metapod",
    "identifier": "metapod",
    "generation": 1,
+   "types": [
+    "むし"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -267,6 +304,10 @@
    "nameEn": "Butterfree",
    "identifier": "butterfree",
    "generation": 1,
+   "types": [
+    "むし",
+    "ひこう"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -286,6 +327,10 @@
    "nameEn": "Weedle",
    "identifier": "weedle",
    "generation": 1,
+   "types": [
+    "むし",
+    "どく"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -305,6 +350,10 @@
    "nameEn": "Kakuna",
    "identifier": "kakuna",
    "generation": 1,
+   "types": [
+    "むし",
+    "どく"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -324,6 +373,10 @@
    "nameEn": "Beedrill",
    "identifier": "beedrill",
    "generation": 1,
+   "types": [
+    "むし",
+    "どく"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -343,6 +396,10 @@
    "nameEn": "Pidgey",
    "identifier": "pidgey",
    "generation": 1,
+   "types": [
+    "ノーマル",
+    "ひこう"
+   ],
    "eggGroups": [
     "ひこう"
    ],
@@ -362,6 +419,10 @@
    "nameEn": "Pidgeotto",
    "identifier": "pidgeotto",
    "generation": 1,
+   "types": [
+    "ノーマル",
+    "ひこう"
+   ],
    "eggGroups": [
     "ひこう"
    ],
@@ -381,6 +442,10 @@
    "nameEn": "Pidgeot",
    "identifier": "pidgeot",
    "generation": 1,
+   "types": [
+    "ノーマル",
+    "ひこう"
+   ],
    "eggGroups": [
     "ひこう"
    ],
@@ -400,6 +465,9 @@
    "nameEn": "Rattata",
    "identifier": "rattata",
    "generation": 1,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -418,6 +486,9 @@
    "nameEn": "Raticate",
    "identifier": "raticate",
    "generation": 1,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -436,6 +507,10 @@
    "nameEn": "Spearow",
    "identifier": "spearow",
    "generation": 1,
+   "types": [
+    "ノーマル",
+    "ひこう"
+   ],
    "eggGroups": [
     "ひこう"
    ],
@@ -454,6 +529,10 @@
    "nameEn": "Fearow",
    "identifier": "fearow",
    "generation": 1,
+   "types": [
+    "ノーマル",
+    "ひこう"
+   ],
    "eggGroups": [
     "ひこう"
    ],
@@ -472,6 +551,9 @@
    "nameEn": "Ekans",
    "identifier": "ekans",
    "generation": 1,
+   "types": [
+    "どく"
+   ],
    "eggGroups": [
     "りくじょう",
     "ドラゴン"
@@ -493,6 +575,9 @@
    "nameEn": "Arbok",
    "identifier": "arbok",
    "generation": 1,
+   "types": [
+    "どく"
+   ],
    "eggGroups": [
     "りくじょう",
     "ドラゴン"
@@ -514,6 +599,9 @@
    "nameEn": "Pikachu",
    "identifier": "pikachu",
    "generation": 1,
+   "types": [
+    "でんき"
+   ],
    "eggGroups": [
     "りくじょう",
     "ようせい"
@@ -537,6 +625,9 @@
    "nameEn": "Raichu",
    "identifier": "raichu",
    "generation": 1,
+   "types": [
+    "でんき"
+   ],
    "eggGroups": [
     "りくじょう",
     "ようせい"
@@ -560,6 +651,9 @@
    "nameEn": "Sandshrew",
    "identifier": "sandshrew",
    "generation": 1,
+   "types": [
+    "じめん"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -580,6 +674,9 @@
    "nameEn": "Sandslash",
    "identifier": "sandslash",
    "generation": 1,
+   "types": [
+    "じめん"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -600,6 +697,9 @@
    "nameEn": "Nidoran♀",
    "identifier": "nidoran-f",
    "generation": 1,
+   "types": [
+    "どく"
+   ],
    "eggGroups": [
     "かいじゅう",
     "りくじょう"
@@ -620,6 +720,9 @@
    "nameEn": "Nidorina",
    "identifier": "nidorina",
    "generation": 1,
+   "types": [
+    "どく"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -639,6 +742,10 @@
    "nameEn": "Nidoqueen",
    "identifier": "nidoqueen",
    "generation": 1,
+   "types": [
+    "どく",
+    "じめん"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -658,6 +765,9 @@
    "nameEn": "Nidoran♂",
    "identifier": "nidoran-m",
    "generation": 1,
+   "types": [
+    "どく"
+   ],
    "eggGroups": [
     "かいじゅう",
     "りくじょう"
@@ -678,6 +788,9 @@
    "nameEn": "Nidorino",
    "identifier": "nidorino",
    "generation": 1,
+   "types": [
+    "どく"
+   ],
    "eggGroups": [
     "かいじゅう",
     "りくじょう"
@@ -698,6 +811,10 @@
    "nameEn": "Nidoking",
    "identifier": "nidoking",
    "generation": 1,
+   "types": [
+    "どく",
+    "じめん"
+   ],
    "eggGroups": [
     "かいじゅう",
     "りくじょう"
@@ -718,6 +835,9 @@
    "nameEn": "Clefairy",
    "identifier": "clefairy",
    "generation": 1,
+   "types": [
+    "フェアリー"
+   ],
    "eggGroups": [
     "ようせい"
    ],
@@ -740,6 +860,9 @@
    "nameEn": "Clefable",
    "identifier": "clefable",
    "generation": 1,
+   "types": [
+    "フェアリー"
+   ],
    "eggGroups": [
     "ようせい"
    ],
@@ -762,6 +885,9 @@
    "nameEn": "Vulpix",
    "identifier": "vulpix",
    "generation": 1,
+   "types": [
+    "ほのお"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -783,6 +909,9 @@
    "nameEn": "Ninetales",
    "identifier": "ninetales",
    "generation": 1,
+   "types": [
+    "ほのお"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -804,6 +933,10 @@
    "nameEn": "Jigglypuff",
    "identifier": "jigglypuff",
    "generation": 1,
+   "types": [
+    "ノーマル",
+    "フェアリー"
+   ],
    "eggGroups": [
     "ようせい"
    ],
@@ -825,6 +958,10 @@
    "nameEn": "Wigglytuff",
    "identifier": "wigglytuff",
    "generation": 1,
+   "types": [
+    "ノーマル",
+    "フェアリー"
+   ],
    "eggGroups": [
     "ようせい"
    ],
@@ -846,6 +983,10 @@
    "nameEn": "Zubat",
    "identifier": "zubat",
    "generation": 1,
+   "types": [
+    "どく",
+    "ひこう"
+   ],
    "eggGroups": [
     "ひこう"
    ],
@@ -867,6 +1008,10 @@
    "nameEn": "Golbat",
    "identifier": "golbat",
    "generation": 1,
+   "types": [
+    "どく",
+    "ひこう"
+   ],
    "eggGroups": [
     "ひこう"
    ],
@@ -888,6 +1033,10 @@
    "nameEn": "Oddish",
    "identifier": "oddish",
    "generation": 1,
+   "types": [
+    "くさ",
+    "どく"
+   ],
    "eggGroups": [
     "しょくぶつ"
    ],
@@ -908,6 +1057,10 @@
    "nameEn": "Gloom",
    "identifier": "gloom",
    "generation": 1,
+   "types": [
+    "くさ",
+    "どく"
+   ],
    "eggGroups": [
     "しょくぶつ"
    ],
@@ -928,6 +1081,10 @@
    "nameEn": "Vileplume",
    "identifier": "vileplume",
    "generation": 1,
+   "types": [
+    "くさ",
+    "どく"
+   ],
    "eggGroups": [
     "しょくぶつ"
    ],
@@ -948,6 +1105,10 @@
    "nameEn": "Paras",
    "identifier": "paras",
    "generation": 1,
+   "types": [
+    "むし",
+    "くさ"
+   ],
    "eggGroups": [
     "むし",
     "しょくぶつ"
@@ -968,6 +1129,10 @@
    "nameEn": "Parasect",
    "identifier": "parasect",
    "generation": 1,
+   "types": [
+    "むし",
+    "くさ"
+   ],
    "eggGroups": [
     "むし",
     "しょくぶつ"
@@ -988,6 +1153,10 @@
    "nameEn": "Venonat",
    "identifier": "venonat",
    "generation": 1,
+   "types": [
+    "むし",
+    "どく"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -1007,6 +1176,10 @@
    "nameEn": "Venomoth",
    "identifier": "venomoth",
    "generation": 1,
+   "types": [
+    "むし",
+    "どく"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -1026,6 +1199,9 @@
    "nameEn": "Diglett",
    "identifier": "diglett",
    "generation": 1,
+   "types": [
+    "じめん"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -1046,6 +1222,9 @@
    "nameEn": "Dugtrio",
    "identifier": "dugtrio",
    "generation": 1,
+   "types": [
+    "じめん"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -1066,6 +1245,9 @@
    "nameEn": "Meowth",
    "identifier": "meowth",
    "generation": 1,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -1087,6 +1269,9 @@
    "nameEn": "Persian",
    "identifier": "persian",
    "generation": 1,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -1108,6 +1293,9 @@
    "nameEn": "Psyduck",
    "identifier": "psyduck",
    "generation": 1,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "りくじょう"
@@ -1130,6 +1318,9 @@
    "nameEn": "Golduck",
    "identifier": "golduck",
    "generation": 1,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "りくじょう"
@@ -1152,6 +1343,9 @@
    "nameEn": "Mankey",
    "identifier": "mankey",
    "generation": 1,
+   "types": [
+    "かくとう"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -1172,6 +1366,9 @@
    "nameEn": "Primeape",
    "identifier": "primeape",
    "generation": 1,
+   "types": [
+    "かくとう"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -1192,6 +1389,9 @@
    "nameEn": "Growlithe",
    "identifier": "growlithe",
    "generation": 1,
+   "types": [
+    "ほのお"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -1213,6 +1413,9 @@
    "nameEn": "Arcanine",
    "identifier": "arcanine",
    "generation": 1,
+   "types": [
+    "ほのお"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -1234,6 +1437,9 @@
    "nameEn": "Poliwag",
    "identifier": "poliwag",
    "generation": 1,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう１"
    ],
@@ -1254,6 +1460,9 @@
    "nameEn": "Poliwhirl",
    "identifier": "poliwhirl",
    "generation": 1,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう１"
    ],
@@ -1274,6 +1483,10 @@
    "nameEn": "Poliwrath",
    "identifier": "poliwrath",
    "generation": 1,
+   "types": [
+    "みず",
+    "かくとう"
+   ],
    "eggGroups": [
     "すいちゅう１"
    ],
@@ -1294,6 +1507,9 @@
    "nameEn": "Abra",
    "identifier": "abra",
    "generation": 1,
+   "types": [
+    "エスパー"
+   ],
    "eggGroups": [
     "ひとがた"
    ],
@@ -1315,6 +1531,9 @@
    "nameEn": "Kadabra",
    "identifier": "kadabra",
    "generation": 1,
+   "types": [
+    "エスパー"
+   ],
    "eggGroups": [
     "ひとがた"
    ],
@@ -1336,6 +1555,9 @@
    "nameEn": "Alakazam",
    "identifier": "alakazam",
    "generation": 1,
+   "types": [
+    "エスパー"
+   ],
    "eggGroups": [
     "ひとがた"
    ],
@@ -1357,6 +1579,9 @@
    "nameEn": "Machop",
    "identifier": "machop",
    "generation": 1,
+   "types": [
+    "かくとう"
+   ],
    "eggGroups": [
     "ひとがた"
    ],
@@ -1378,6 +1603,9 @@
    "nameEn": "Machoke",
    "identifier": "machoke",
    "generation": 1,
+   "types": [
+    "かくとう"
+   ],
    "eggGroups": [
     "ひとがた"
    ],
@@ -1399,6 +1627,9 @@
    "nameEn": "Machamp",
    "identifier": "machamp",
    "generation": 1,
+   "types": [
+    "かくとう"
+   ],
    "eggGroups": [
     "ひとがた"
    ],
@@ -1420,6 +1651,10 @@
    "nameEn": "Bellsprout",
    "identifier": "bellsprout",
    "generation": 1,
+   "types": [
+    "くさ",
+    "どく"
+   ],
    "eggGroups": [
     "しょくぶつ"
    ],
@@ -1440,6 +1675,10 @@
    "nameEn": "Weepinbell",
    "identifier": "weepinbell",
    "generation": 1,
+   "types": [
+    "くさ",
+    "どく"
+   ],
    "eggGroups": [
     "しょくぶつ"
    ],
@@ -1460,6 +1699,10 @@
    "nameEn": "Victreebel",
    "identifier": "victreebel",
    "generation": 1,
+   "types": [
+    "くさ",
+    "どく"
+   ],
    "eggGroups": [
     "しょくぶつ"
    ],
@@ -1480,6 +1723,10 @@
    "nameEn": "Tentacool",
    "identifier": "tentacool",
    "generation": 1,
+   "types": [
+    "みず",
+    "どく"
+   ],
    "eggGroups": [
     "すいちゅう３"
    ],
@@ -1501,6 +1748,10 @@
    "nameEn": "Tentacruel",
    "identifier": "tentacruel",
    "generation": 1,
+   "types": [
+    "みず",
+    "どく"
+   ],
    "eggGroups": [
     "すいちゅう３"
    ],
@@ -1522,6 +1773,10 @@
    "nameEn": "Geodude",
    "identifier": "geodude",
    "generation": 1,
+   "types": [
+    "いわ",
+    "じめん"
+   ],
    "eggGroups": [
     "こうぶつ"
    ],
@@ -1542,6 +1797,10 @@
    "nameEn": "Graveler",
    "identifier": "graveler",
    "generation": 1,
+   "types": [
+    "いわ",
+    "じめん"
+   ],
    "eggGroups": [
     "こうぶつ"
    ],
@@ -1562,6 +1821,10 @@
    "nameEn": "Golem",
    "identifier": "golem",
    "generation": 1,
+   "types": [
+    "いわ",
+    "じめん"
+   ],
    "eggGroups": [
     "こうぶつ"
    ],
@@ -1582,6 +1845,9 @@
    "nameEn": "Ponyta",
    "identifier": "ponyta",
    "generation": 1,
+   "types": [
+    "ほのお"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -1602,6 +1868,9 @@
    "nameEn": "Rapidash",
    "identifier": "rapidash",
    "generation": 1,
+   "types": [
+    "ほのお"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -1622,6 +1891,10 @@
    "nameEn": "Slowpoke",
    "identifier": "slowpoke",
    "generation": 1,
+   "types": [
+    "みず",
+    "エスパー"
+   ],
    "eggGroups": [
     "かいじゅう",
     "すいちゅう１"
@@ -1644,6 +1917,10 @@
    "nameEn": "Slowbro",
    "identifier": "slowbro",
    "generation": 1,
+   "types": [
+    "みず",
+    "エスパー"
+   ],
    "eggGroups": [
     "かいじゅう",
     "すいちゅう１"
@@ -1666,6 +1943,10 @@
    "nameEn": "Magnemite",
    "identifier": "magnemite",
    "generation": 1,
+   "types": [
+    "でんき",
+    "はがね"
+   ],
    "eggGroups": [
     "こうぶつ"
    ],
@@ -1687,6 +1968,10 @@
    "nameEn": "Magneton",
    "identifier": "magneton",
    "generation": 1,
+   "types": [
+    "でんき",
+    "はがね"
+   ],
    "eggGroups": [
     "こうぶつ"
    ],
@@ -1708,6 +1993,10 @@
    "nameEn": "Farfetch’d",
    "identifier": "farfetchd",
    "generation": 1,
+   "types": [
+    "ノーマル",
+    "ひこう"
+   ],
    "eggGroups": [
     "ひこう",
     "りくじょう"
@@ -1729,6 +2018,10 @@
    "nameEn": "Doduo",
    "identifier": "doduo",
    "generation": 1,
+   "types": [
+    "ノーマル",
+    "ひこう"
+   ],
    "eggGroups": [
     "ひこう"
    ],
@@ -1748,6 +2041,10 @@
    "nameEn": "Dodrio",
    "identifier": "dodrio",
    "generation": 1,
+   "types": [
+    "ノーマル",
+    "ひこう"
+   ],
    "eggGroups": [
     "ひこう"
    ],
@@ -1767,6 +2064,9 @@
    "nameEn": "Seel",
    "identifier": "seel",
    "generation": 1,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "りくじょう"
@@ -1787,6 +2087,10 @@
    "nameEn": "Dewgong",
    "identifier": "dewgong",
    "generation": 1,
+   "types": [
+    "みず",
+    "こおり"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "りくじょう"
@@ -1807,6 +2111,9 @@
    "nameEn": "Grimer",
    "identifier": "grimer",
    "generation": 1,
+   "types": [
+    "どく"
+   ],
    "eggGroups": [
     "ふていけい"
    ],
@@ -1826,6 +2133,9 @@
    "nameEn": "Muk",
    "identifier": "muk",
    "generation": 1,
+   "types": [
+    "どく"
+   ],
    "eggGroups": [
     "ふていけい"
    ],
@@ -1845,6 +2155,9 @@
    "nameEn": "Shellder",
    "identifier": "shellder",
    "generation": 1,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう３"
    ],
@@ -1865,6 +2178,10 @@
    "nameEn": "Cloyster",
    "identifier": "cloyster",
    "generation": 1,
+   "types": [
+    "みず",
+    "こおり"
+   ],
    "eggGroups": [
     "すいちゅう３"
    ],
@@ -1885,6 +2202,10 @@
    "nameEn": "Gastly",
    "identifier": "gastly",
    "generation": 1,
+   "types": [
+    "ゴースト",
+    "どく"
+   ],
    "eggGroups": [
     "ふていけい"
    ],
@@ -1907,6 +2228,10 @@
    "nameEn": "Haunter",
    "identifier": "haunter",
    "generation": 1,
+   "types": [
+    "ゴースト",
+    "どく"
+   ],
    "eggGroups": [
     "ふていけい"
    ],
@@ -1929,6 +2254,10 @@
    "nameEn": "Gengar",
    "identifier": "gengar",
    "generation": 1,
+   "types": [
+    "ゴースト",
+    "どく"
+   ],
    "eggGroups": [
     "ふていけい"
    ],
@@ -1951,6 +2280,10 @@
    "nameEn": "Onix",
    "identifier": "onix",
    "generation": 1,
+   "types": [
+    "いわ",
+    "じめん"
+   ],
    "eggGroups": [
     "こうぶつ"
    ],
@@ -1972,6 +2305,9 @@
    "nameEn": "Drowzee",
    "identifier": "drowzee",
    "generation": 1,
+   "types": [
+    "エスパー"
+   ],
    "eggGroups": [
     "ひとがた"
    ],
@@ -1991,6 +2327,9 @@
    "nameEn": "Hypno",
    "identifier": "hypno",
    "generation": 1,
+   "types": [
+    "エスパー"
+   ],
    "eggGroups": [
     "ひとがた"
    ],
@@ -2010,6 +2349,9 @@
    "nameEn": "Krabby",
    "identifier": "krabby",
    "generation": 1,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう３"
    ],
@@ -2029,6 +2371,9 @@
    "nameEn": "Kingler",
    "identifier": "kingler",
    "generation": 1,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう３"
    ],
@@ -2048,6 +2393,9 @@
    "nameEn": "Voltorb",
    "identifier": "voltorb",
    "generation": 1,
+   "types": [
+    "でんき"
+   ],
    "eggGroups": [
     "こうぶつ"
    ],
@@ -2068,6 +2416,9 @@
    "nameEn": "Electrode",
    "identifier": "electrode",
    "generation": 1,
+   "types": [
+    "でんき"
+   ],
    "eggGroups": [
     "こうぶつ"
    ],
@@ -2088,6 +2439,10 @@
    "nameEn": "Exeggcute",
    "identifier": "exeggcute",
    "generation": 1,
+   "types": [
+    "くさ",
+    "エスパー"
+   ],
    "eggGroups": [
     "しょくぶつ"
    ],
@@ -2108,6 +2463,10 @@
    "nameEn": "Exeggutor",
    "identifier": "exeggutor",
    "generation": 1,
+   "types": [
+    "くさ",
+    "エスパー"
+   ],
    "eggGroups": [
     "しょくぶつ"
    ],
@@ -2128,6 +2487,9 @@
    "nameEn": "Cubone",
    "identifier": "cubone",
    "generation": 1,
+   "types": [
+    "じめん"
+   ],
    "eggGroups": [
     "かいじゅう"
    ],
@@ -2148,6 +2510,9 @@
    "nameEn": "Marowak",
    "identifier": "marowak",
    "generation": 1,
+   "types": [
+    "じめん"
+   ],
    "eggGroups": [
     "かいじゅう"
    ],
@@ -2168,6 +2533,9 @@
    "nameEn": "Hitmonlee",
    "identifier": "hitmonlee",
    "generation": 1,
+   "types": [
+    "かくとう"
+   ],
    "eggGroups": [
     "ひとがた"
    ],
@@ -2188,6 +2556,9 @@
    "nameEn": "Hitmonchan",
    "identifier": "hitmonchan",
    "generation": 1,
+   "types": [
+    "かくとう"
+   ],
    "eggGroups": [
     "ひとがた"
    ],
@@ -2208,6 +2579,9 @@
    "nameEn": "Lickitung",
    "identifier": "lickitung",
    "generation": 1,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "かいじゅう"
    ],
@@ -2228,6 +2602,9 @@
    "nameEn": "Koffing",
    "identifier": "koffing",
    "generation": 1,
+   "types": [
+    "どく"
+   ],
    "eggGroups": [
     "ふていけい"
    ],
@@ -2248,6 +2625,9 @@
    "nameEn": "Weezing",
    "identifier": "weezing",
    "generation": 1,
+   "types": [
+    "どく"
+   ],
    "eggGroups": [
     "ふていけい"
    ],
@@ -2268,6 +2648,10 @@
    "nameEn": "Rhyhorn",
    "identifier": "rhyhorn",
    "generation": 1,
+   "types": [
+    "じめん",
+    "いわ"
+   ],
    "eggGroups": [
     "かいじゅう",
     "りくじょう"
@@ -2290,6 +2674,10 @@
    "nameEn": "Rhydon",
    "identifier": "rhydon",
    "generation": 1,
+   "types": [
+    "じめん",
+    "いわ"
+   ],
    "eggGroups": [
     "かいじゅう",
     "りくじょう"
@@ -2312,6 +2700,9 @@
    "nameEn": "Chansey",
    "identifier": "chansey",
    "generation": 1,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "ようせい"
    ],
@@ -2333,6 +2724,9 @@
    "nameEn": "Tangela",
    "identifier": "tangela",
    "generation": 1,
+   "types": [
+    "くさ"
+   ],
    "eggGroups": [
     "しょくぶつ"
    ],
@@ -2353,6 +2747,9 @@
    "nameEn": "Kangaskhan",
    "identifier": "kangaskhan",
    "generation": 1,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "かいじゅう"
    ],
@@ -2373,6 +2770,9 @@
    "nameEn": "Horsea",
    "identifier": "horsea",
    "generation": 1,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "ドラゴン"
@@ -2394,6 +2794,9 @@
    "nameEn": "Seadra",
    "identifier": "seadra",
    "generation": 1,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "ドラゴン"
@@ -2415,6 +2818,9 @@
    "nameEn": "Goldeen",
    "identifier": "goldeen",
    "generation": 1,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう２"
    ],
@@ -2434,6 +2840,9 @@
    "nameEn": "Seaking",
    "identifier": "seaking",
    "generation": 1,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう２"
    ],
@@ -2453,6 +2862,9 @@
    "nameEn": "Staryu",
    "identifier": "staryu",
    "generation": 1,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう３"
    ],
@@ -2473,6 +2885,10 @@
    "nameEn": "Starmie",
    "identifier": "starmie",
    "generation": 1,
+   "types": [
+    "みず",
+    "エスパー"
+   ],
    "eggGroups": [
     "すいちゅう３"
    ],
@@ -2493,6 +2909,10 @@
    "nameEn": "Mr. Mime",
    "identifier": "mr-mime",
    "generation": 1,
+   "types": [
+    "エスパー",
+    "フェアリー"
+   ],
    "eggGroups": [
     "ひとがた"
    ],
@@ -2514,6 +2934,10 @@
    "nameEn": "Scyther",
    "identifier": "scyther",
    "generation": 1,
+   "types": [
+    "むし",
+    "ひこう"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -2536,6 +2960,10 @@
    "nameEn": "Jynx",
    "identifier": "jynx",
    "generation": 1,
+   "types": [
+    "こおり",
+    "エスパー"
+   ],
    "eggGroups": [
     "ひとがた"
    ],
@@ -2555,6 +2983,9 @@
    "nameEn": "Electabuzz",
    "identifier": "electabuzz",
    "generation": 1,
+   "types": [
+    "でんき"
+   ],
    "eggGroups": [
     "ひとがた"
    ],
@@ -2576,6 +3007,9 @@
    "nameEn": "Magmar",
    "identifier": "magmar",
    "generation": 1,
+   "types": [
+    "ほのお"
+   ],
    "eggGroups": [
     "ひとがた"
    ],
@@ -2597,6 +3031,9 @@
    "nameEn": "Pinsir",
    "identifier": "pinsir",
    "generation": 1,
+   "types": [
+    "むし"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -2617,6 +3054,9 @@
    "nameEn": "Tauros",
    "identifier": "tauros",
    "generation": 1,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -2637,6 +3077,9 @@
    "nameEn": "Magikarp",
    "identifier": "magikarp",
    "generation": 1,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう２",
     "ドラゴン"
@@ -2660,6 +3103,10 @@
    "nameEn": "Gyarados",
    "identifier": "gyarados",
    "generation": 1,
+   "types": [
+    "みず",
+    "ひこう"
+   ],
    "eggGroups": [
     "すいちゅう２",
     "ドラゴン"
@@ -2683,6 +3130,10 @@
    "nameEn": "Lapras",
    "identifier": "lapras",
    "generation": 1,
+   "types": [
+    "みず",
+    "こおり"
+   ],
    "eggGroups": [
     "かいじゅう",
     "すいちゅう１"
@@ -2704,6 +3155,9 @@
    "nameEn": "Ditto",
    "identifier": "ditto",
    "generation": 1,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "メタモン"
    ],
@@ -2724,6 +3178,9 @@
    "nameEn": "Eevee",
    "identifier": "eevee",
    "generation": 1,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -2746,6 +3203,9 @@
    "nameEn": "Vaporeon",
    "identifier": "vaporeon",
    "generation": 1,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -2768,6 +3228,9 @@
    "nameEn": "Jolteon",
    "identifier": "jolteon",
    "generation": 1,
+   "types": [
+    "でんき"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -2790,6 +3253,9 @@
    "nameEn": "Flareon",
    "identifier": "flareon",
    "generation": 1,
+   "types": [
+    "ほのお"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -2812,6 +3278,9 @@
    "nameEn": "Porygon",
    "identifier": "porygon",
    "generation": 1,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "こうぶつ"
    ],
@@ -2834,6 +3303,10 @@
    "nameEn": "Omanyte",
    "identifier": "omanyte",
    "generation": 1,
+   "types": [
+    "いわ",
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "すいちゅう３"
@@ -2854,6 +3327,10 @@
    "nameEn": "Omastar",
    "identifier": "omastar",
    "generation": 1,
+   "types": [
+    "いわ",
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "すいちゅう３"
@@ -2874,6 +3351,10 @@
    "nameEn": "Kabuto",
    "identifier": "kabuto",
    "generation": 1,
+   "types": [
+    "いわ",
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "すいちゅう３"
@@ -2894,6 +3375,10 @@
    "nameEn": "Kabutops",
    "identifier": "kabutops",
    "generation": 1,
+   "types": [
+    "いわ",
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "すいちゅう３"
@@ -2914,6 +3399,10 @@
    "nameEn": "Aerodactyl",
    "identifier": "aerodactyl",
    "generation": 1,
+   "types": [
+    "いわ",
+    "ひこう"
+   ],
    "eggGroups": [
     "ひこう"
    ],
@@ -2934,6 +3423,9 @@
    "nameEn": "Snorlax",
    "identifier": "snorlax",
    "generation": 1,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "かいじゅう"
    ],
@@ -2955,6 +3447,10 @@
    "nameEn": "Articuno",
    "identifier": "articuno",
    "generation": 1,
+   "types": [
+    "こおり",
+    "ひこう"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -2975,6 +3471,10 @@
    "nameEn": "Zapdos",
    "identifier": "zapdos",
    "generation": 1,
+   "types": [
+    "でんき",
+    "ひこう"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -2995,6 +3495,10 @@
    "nameEn": "Moltres",
    "identifier": "moltres",
    "generation": 1,
+   "types": [
+    "ほのお",
+    "ひこう"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -3015,6 +3519,9 @@
    "nameEn": "Dratini",
    "identifier": "dratini",
    "generation": 1,
+   "types": [
+    "ドラゴン"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "ドラゴン"
@@ -3037,6 +3544,9 @@
    "nameEn": "Dragonair",
    "identifier": "dragonair",
    "generation": 1,
+   "types": [
+    "ドラゴン"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "ドラゴン"
@@ -3059,6 +3569,10 @@
    "nameEn": "Dragonite",
    "identifier": "dragonite",
    "generation": 1,
+   "types": [
+    "ドラゴン",
+    "ひこう"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "ドラゴン"
@@ -3081,6 +3595,9 @@
    "nameEn": "Mewtwo",
    "identifier": "mewtwo",
    "generation": 1,
+   "types": [
+    "エスパー"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -3102,6 +3619,9 @@
    "nameEn": "Mew",
    "identifier": "mew",
    "generation": 1,
+   "types": [
+    "エスパー"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -3122,6 +3642,9 @@
    "nameEn": "Chikorita",
    "identifier": "chikorita",
    "generation": 2,
+   "types": [
+    "くさ"
+   ],
    "eggGroups": [
     "かいじゅう",
     "しょくぶつ"
@@ -3143,6 +3666,9 @@
    "nameEn": "Bayleef",
    "identifier": "bayleef",
    "generation": 2,
+   "types": [
+    "くさ"
+   ],
    "eggGroups": [
     "かいじゅう",
     "しょくぶつ"
@@ -3164,6 +3690,9 @@
    "nameEn": "Meganium",
    "identifier": "meganium",
    "generation": 2,
+   "types": [
+    "くさ"
+   ],
    "eggGroups": [
     "かいじゅう",
     "しょくぶつ"
@@ -3185,6 +3714,9 @@
    "nameEn": "Cyndaquil",
    "identifier": "cyndaquil",
    "generation": 2,
+   "types": [
+    "ほのお"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -3205,6 +3737,9 @@
    "nameEn": "Quilava",
    "identifier": "quilava",
    "generation": 2,
+   "types": [
+    "ほのお"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -3225,6 +3760,9 @@
    "nameEn": "Typhlosion",
    "identifier": "typhlosion",
    "generation": 2,
+   "types": [
+    "ほのお"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -3245,6 +3783,9 @@
    "nameEn": "Totodile",
    "identifier": "totodile",
    "generation": 2,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "かいじゅう",
     "すいちゅう１"
@@ -3266,6 +3807,9 @@
    "nameEn": "Croconaw",
    "identifier": "croconaw",
    "generation": 2,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "かいじゅう",
     "すいちゅう１"
@@ -3287,6 +3831,9 @@
    "nameEn": "Feraligatr",
    "identifier": "feraligatr",
    "generation": 2,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "かいじゅう",
     "すいちゅう１"
@@ -3308,6 +3855,9 @@
    "nameEn": "Sentret",
    "identifier": "sentret",
    "generation": 2,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -3327,6 +3877,9 @@
    "nameEn": "Furret",
    "identifier": "furret",
    "generation": 2,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -3346,6 +3899,10 @@
    "nameEn": "Hoothoot",
    "identifier": "hoothoot",
    "generation": 2,
+   "types": [
+    "ノーマル",
+    "ひこう"
+   ],
    "eggGroups": [
     "ひこう"
    ],
@@ -3366,6 +3923,10 @@
    "nameEn": "Noctowl",
    "identifier": "noctowl",
    "generation": 2,
+   "types": [
+    "ノーマル",
+    "ひこう"
+   ],
    "eggGroups": [
     "ひこう"
    ],
@@ -3386,6 +3947,10 @@
    "nameEn": "Ledyba",
    "identifier": "ledyba",
    "generation": 2,
+   "types": [
+    "むし",
+    "ひこう"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -3404,6 +3969,10 @@
    "nameEn": "Ledian",
    "identifier": "ledian",
    "generation": 2,
+   "types": [
+    "むし",
+    "ひこう"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -3422,6 +3991,10 @@
    "nameEn": "Spinarak",
    "identifier": "spinarak",
    "generation": 2,
+   "types": [
+    "むし",
+    "どく"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -3442,6 +4015,10 @@
    "nameEn": "Ariados",
    "identifier": "ariados",
    "generation": 2,
+   "types": [
+    "むし",
+    "どく"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -3462,6 +4039,10 @@
    "nameEn": "Crobat",
    "identifier": "crobat",
    "generation": 2,
+   "types": [
+    "どく",
+    "ひこう"
+   ],
    "eggGroups": [
     "ひこう"
    ],
@@ -3483,6 +4064,10 @@
    "nameEn": "Chinchou",
    "identifier": "chinchou",
    "generation": 2,
+   "types": [
+    "みず",
+    "でんき"
+   ],
    "eggGroups": [
     "すいちゅう２"
    ],
@@ -3503,6 +4088,10 @@
    "nameEn": "Lanturn",
    "identifier": "lanturn",
    "generation": 2,
+   "types": [
+    "みず",
+    "でんき"
+   ],
    "eggGroups": [
     "すいちゅう２"
    ],
@@ -3523,6 +4112,9 @@
    "nameEn": "Pichu",
    "identifier": "pichu",
    "generation": 2,
+   "types": [
+    "でんき"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -3545,6 +4137,9 @@
    "nameEn": "Cleffa",
    "identifier": "cleffa",
    "generation": 2,
+   "types": [
+    "フェアリー"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -3567,6 +4162,10 @@
    "nameEn": "Igglybuff",
    "identifier": "igglybuff",
    "generation": 2,
+   "types": [
+    "ノーマル",
+    "フェアリー"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -3588,6 +4187,9 @@
    "nameEn": "Togepi",
    "identifier": "togepi",
    "generation": 2,
+   "types": [
+    "フェアリー"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -3608,6 +4210,10 @@
    "nameEn": "Togetic",
    "identifier": "togetic",
    "generation": 2,
+   "types": [
+    "フェアリー",
+    "ひこう"
+   ],
    "eggGroups": [
     "ひこう",
     "ようせい"
@@ -3629,6 +4235,10 @@
    "nameEn": "Natu",
    "identifier": "natu",
    "generation": 2,
+   "types": [
+    "エスパー",
+    "ひこう"
+   ],
    "eggGroups": [
     "ひこう"
    ],
@@ -3648,6 +4258,10 @@
    "nameEn": "Xatu",
    "identifier": "xatu",
    "generation": 2,
+   "types": [
+    "エスパー",
+    "ひこう"
+   ],
    "eggGroups": [
     "ひこう"
    ],
@@ -3667,6 +4281,9 @@
    "nameEn": "Mareep",
    "identifier": "mareep",
    "generation": 2,
+   "types": [
+    "でんき"
+   ],
    "eggGroups": [
     "かいじゅう",
     "りくじょう"
@@ -3688,6 +4305,9 @@
    "nameEn": "Flaaffy",
    "identifier": "flaaffy",
    "generation": 2,
+   "types": [
+    "でんき"
+   ],
    "eggGroups": [
     "かいじゅう",
     "りくじょう"
@@ -3709,6 +4329,9 @@
    "nameEn": "Ampharos",
    "identifier": "ampharos",
    "generation": 2,
+   "types": [
+    "でんき"
+   ],
    "eggGroups": [
     "かいじゅう",
     "りくじょう"
@@ -3730,6 +4353,9 @@
    "nameEn": "Bellossom",
    "identifier": "bellossom",
    "generation": 2,
+   "types": [
+    "くさ"
+   ],
    "eggGroups": [
     "しょくぶつ"
    ],
@@ -3750,6 +4376,10 @@
    "nameEn": "Marill",
    "identifier": "marill",
    "generation": 2,
+   "types": [
+    "みず",
+    "フェアリー"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "ようせい"
@@ -3771,6 +4401,10 @@
    "nameEn": "Azumarill",
    "identifier": "azumarill",
    "generation": 2,
+   "types": [
+    "みず",
+    "フェアリー"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "ようせい"
@@ -3792,6 +4426,9 @@
    "nameEn": "Sudowoodo",
    "identifier": "sudowoodo",
    "generation": 2,
+   "types": [
+    "いわ"
+   ],
    "eggGroups": [
     "こうぶつ"
    ],
@@ -3813,6 +4450,9 @@
    "nameEn": "Politoed",
    "identifier": "politoed",
    "generation": 2,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう１"
    ],
@@ -3833,6 +4473,10 @@
    "nameEn": "Hoppip",
    "identifier": "hoppip",
    "generation": 2,
+   "types": [
+    "くさ",
+    "ひこう"
+   ],
    "eggGroups": [
     "ようせい",
     "しょくぶつ"
@@ -3853,6 +4497,10 @@
    "nameEn": "Skiploom",
    "identifier": "skiploom",
    "generation": 2,
+   "types": [
+    "くさ",
+    "ひこう"
+   ],
    "eggGroups": [
     "ようせい",
     "しょくぶつ"
@@ -3873,6 +4521,10 @@
    "nameEn": "Jumpluff",
    "identifier": "jumpluff",
    "generation": 2,
+   "types": [
+    "くさ",
+    "ひこう"
+   ],
    "eggGroups": [
     "ようせい",
     "しょくぶつ"
@@ -3893,6 +4545,9 @@
    "nameEn": "Aipom",
    "identifier": "aipom",
    "generation": 2,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -3913,6 +4568,9 @@
    "nameEn": "Sunkern",
    "identifier": "sunkern",
    "generation": 2,
+   "types": [
+    "くさ"
+   ],
    "eggGroups": [
     "しょくぶつ"
    ],
@@ -3932,6 +4590,9 @@
    "nameEn": "Sunflora",
    "identifier": "sunflora",
    "generation": 2,
+   "types": [
+    "くさ"
+   ],
    "eggGroups": [
     "しょくぶつ"
    ],
@@ -3951,6 +4612,10 @@
    "nameEn": "Yanma",
    "identifier": "yanma",
    "generation": 2,
+   "types": [
+    "むし",
+    "ひこう"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -3971,6 +4636,10 @@
    "nameEn": "Wooper",
    "identifier": "wooper",
    "generation": 2,
+   "types": [
+    "みず",
+    "じめん"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "りくじょう"
@@ -3992,6 +4661,10 @@
    "nameEn": "Quagsire",
    "identifier": "quagsire",
    "generation": 2,
+   "types": [
+    "みず",
+    "じめん"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "りくじょう"
@@ -4013,6 +4686,9 @@
    "nameEn": "Espeon",
    "identifier": "espeon",
    "generation": 2,
+   "types": [
+    "エスパー"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -4035,6 +4711,9 @@
    "nameEn": "Umbreon",
    "identifier": "umbreon",
    "generation": 2,
+   "types": [
+    "あく"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -4057,6 +4736,10 @@
    "nameEn": "Murkrow",
    "identifier": "murkrow",
    "generation": 2,
+   "types": [
+    "あく",
+    "ひこう"
+   ],
    "eggGroups": [
     "ひこう"
    ],
@@ -4077,6 +4760,10 @@
    "nameEn": "Slowking",
    "identifier": "slowking",
    "generation": 2,
+   "types": [
+    "みず",
+    "エスパー"
+   ],
    "eggGroups": [
     "かいじゅう",
     "すいちゅう１"
@@ -4099,6 +4786,9 @@
    "nameEn": "Misdreavus",
    "identifier": "misdreavus",
    "generation": 2,
+   "types": [
+    "ゴースト"
+   ],
    "eggGroups": [
     "ふていけい"
    ],
@@ -4119,6 +4809,9 @@
    "nameEn": "Unown",
    "identifier": "unown",
    "generation": 2,
+   "types": [
+    "エスパー"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -4138,6 +4831,9 @@
    "nameEn": "Wobbuffet",
    "identifier": "wobbuffet",
    "generation": 2,
+   "types": [
+    "エスパー"
+   ],
    "eggGroups": [
     "ふていけい"
    ],
@@ -4157,6 +4853,10 @@
    "nameEn": "Girafarig",
    "identifier": "girafarig",
    "generation": 2,
+   "types": [
+    "ノーマル",
+    "エスパー"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -4176,6 +4876,9 @@
    "nameEn": "Pineco",
    "identifier": "pineco",
    "generation": 2,
+   "types": [
+    "むし"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -4195,6 +4898,10 @@
    "nameEn": "Forretress",
    "identifier": "forretress",
    "generation": 2,
+   "types": [
+    "むし",
+    "はがね"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -4214,6 +4921,9 @@
    "nameEn": "Dunsparce",
    "identifier": "dunsparce",
    "generation": 2,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -4234,6 +4944,10 @@
    "nameEn": "Gligar",
    "identifier": "gligar",
    "generation": 2,
+   "types": [
+    "じめん",
+    "ひこう"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -4254,6 +4968,10 @@
    "nameEn": "Steelix",
    "identifier": "steelix",
    "generation": 2,
+   "types": [
+    "はがね",
+    "じめん"
+   ],
    "eggGroups": [
     "こうぶつ"
    ],
@@ -4275,6 +4993,9 @@
    "nameEn": "Snubbull",
    "identifier": "snubbull",
    "generation": 2,
+   "types": [
+    "フェアリー"
+   ],
    "eggGroups": [
     "りくじょう",
     "ようせい"
@@ -4295,6 +5016,9 @@
    "nameEn": "Granbull",
    "identifier": "granbull",
    "generation": 2,
+   "types": [
+    "フェアリー"
+   ],
    "eggGroups": [
     "りくじょう",
     "ようせい"
@@ -4315,6 +5039,10 @@
    "nameEn": "Qwilfish",
    "identifier": "qwilfish",
    "generation": 2,
+   "types": [
+    "みず",
+    "どく"
+   ],
    "eggGroups": [
     "すいちゅう２"
    ],
@@ -4337,6 +5065,10 @@
    "nameEn": "Scizor",
    "identifier": "scizor",
    "generation": 2,
+   "types": [
+    "むし",
+    "はがね"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -4359,6 +5091,10 @@
    "nameEn": "Shuckle",
    "identifier": "shuckle",
    "generation": 2,
+   "types": [
+    "むし",
+    "いわ"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -4378,6 +5114,10 @@
    "nameEn": "Heracross",
    "identifier": "heracross",
    "generation": 2,
+   "types": [
+    "むし",
+    "かくとう"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -4400,6 +5140,10 @@
    "nameEn": "Sneasel",
    "identifier": "sneasel",
    "generation": 2,
+   "types": [
+    "あく",
+    "こおり"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -4421,6 +5165,9 @@
    "nameEn": "Teddiursa",
    "identifier": "teddiursa",
    "generation": 2,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -4441,6 +5188,9 @@
    "nameEn": "Ursaring",
    "identifier": "ursaring",
    "generation": 2,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -4461,6 +5211,9 @@
    "nameEn": "Slugma",
    "identifier": "slugma",
    "generation": 2,
+   "types": [
+    "ほのお"
+   ],
    "eggGroups": [
     "ふていけい"
    ],
@@ -4480,6 +5233,10 @@
    "nameEn": "Magcargo",
    "identifier": "magcargo",
    "generation": 2,
+   "types": [
+    "ほのお",
+    "いわ"
+   ],
    "eggGroups": [
     "ふていけい"
    ],
@@ -4499,6 +5256,10 @@
    "nameEn": "Swinub",
    "identifier": "swinub",
    "generation": 2,
+   "types": [
+    "こおり",
+    "じめん"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -4520,6 +5281,10 @@
    "nameEn": "Piloswine",
    "identifier": "piloswine",
    "generation": 2,
+   "types": [
+    "こおり",
+    "じめん"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -4541,6 +5306,10 @@
    "nameEn": "Corsola",
    "identifier": "corsola",
    "generation": 2,
+   "types": [
+    "みず",
+    "いわ"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "すいちゅう３"
@@ -4561,6 +5330,9 @@
    "nameEn": "Remoraid",
    "identifier": "remoraid",
    "generation": 2,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "すいちゅう２"
@@ -4582,6 +5354,9 @@
    "nameEn": "Octillery",
    "identifier": "octillery",
    "generation": 2,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "すいちゅう２"
@@ -4603,6 +5378,10 @@
    "nameEn": "Delibird",
    "identifier": "delibird",
    "generation": 2,
+   "types": [
+    "こおり",
+    "ひこう"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "りくじょう"
@@ -4625,6 +5404,10 @@
    "nameEn": "Mantine",
    "identifier": "mantine",
    "generation": 2,
+   "types": [
+    "みず",
+    "ひこう"
+   ],
    "eggGroups": [
     "すいちゅう１"
    ],
@@ -4645,6 +5428,10 @@
    "nameEn": "Skarmory",
    "identifier": "skarmory",
    "generation": 2,
+   "types": [
+    "はがね",
+    "ひこう"
+   ],
    "eggGroups": [
     "ひこう"
    ],
@@ -4666,6 +5453,10 @@
    "nameEn": "Houndour",
    "identifier": "houndour",
    "generation": 2,
+   "types": [
+    "あく",
+    "ほのお"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -4686,6 +5477,10 @@
    "nameEn": "Houndoom",
    "identifier": "houndoom",
    "generation": 2,
+   "types": [
+    "あく",
+    "ほのお"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -4706,6 +5501,10 @@
    "nameEn": "Kingdra",
    "identifier": "kingdra",
    "generation": 2,
+   "types": [
+    "みず",
+    "ドラゴン"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "ドラゴン"
@@ -4727,6 +5526,9 @@
    "nameEn": "Phanpy",
    "identifier": "phanpy",
    "generation": 2,
+   "types": [
+    "じめん"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -4746,6 +5548,9 @@
    "nameEn": "Donphan",
    "identifier": "donphan",
    "generation": 2,
+   "types": [
+    "じめん"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -4765,6 +5570,9 @@
    "nameEn": "Porygon2",
    "identifier": "porygon2",
    "generation": 2,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "こうぶつ"
    ],
@@ -4787,6 +5595,9 @@
    "nameEn": "Stantler",
    "identifier": "stantler",
    "generation": 2,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -4807,6 +5618,9 @@
    "nameEn": "Smeargle",
    "identifier": "smeargle",
    "generation": 2,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -4826,6 +5640,9 @@
    "nameEn": "Tyrogue",
    "identifier": "tyrogue",
    "generation": 2,
+   "types": [
+    "かくとう"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -4846,6 +5663,9 @@
    "nameEn": "Hitmontop",
    "identifier": "hitmontop",
    "generation": 2,
+   "types": [
+    "かくとう"
+   ],
    "eggGroups": [
     "ひとがた"
    ],
@@ -4866,6 +5686,10 @@
    "nameEn": "Smoochum",
    "identifier": "smoochum",
    "generation": 2,
+   "types": [
+    "こおり",
+    "エスパー"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -4885,6 +5709,9 @@
    "nameEn": "Elekid",
    "identifier": "elekid",
    "generation": 2,
+   "types": [
+    "でんき"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -4906,6 +5733,9 @@
    "nameEn": "Magby",
    "identifier": "magby",
    "generation": 2,
+   "types": [
+    "ほのお"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -4927,6 +5757,9 @@
    "nameEn": "Miltank",
    "identifier": "miltank",
    "generation": 2,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -4946,6 +5779,9 @@
    "nameEn": "Blissey",
    "identifier": "blissey",
    "generation": 2,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "ようせい"
    ],
@@ -4967,6 +5803,9 @@
    "nameEn": "Raikou",
    "identifier": "raikou",
    "generation": 2,
+   "types": [
+    "でんき"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -4987,6 +5826,9 @@
    "nameEn": "Entei",
    "identifier": "entei",
    "generation": 2,
+   "types": [
+    "ほのお"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -5007,6 +5849,9 @@
    "nameEn": "Suicune",
    "identifier": "suicune",
    "generation": 2,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -5027,6 +5872,10 @@
    "nameEn": "Larvitar",
    "identifier": "larvitar",
    "generation": 2,
+   "types": [
+    "いわ",
+    "じめん"
+   ],
    "eggGroups": [
     "かいじゅう"
    ],
@@ -5048,6 +5897,10 @@
    "nameEn": "Pupitar",
    "identifier": "pupitar",
    "generation": 2,
+   "types": [
+    "いわ",
+    "じめん"
+   ],
    "eggGroups": [
     "かいじゅう"
    ],
@@ -5069,6 +5922,10 @@
    "nameEn": "Tyranitar",
    "identifier": "tyranitar",
    "generation": 2,
+   "types": [
+    "いわ",
+    "あく"
+   ],
    "eggGroups": [
     "かいじゅう"
    ],
@@ -5090,6 +5947,10 @@
    "nameEn": "Lugia",
    "identifier": "lugia",
    "generation": 2,
+   "types": [
+    "エスパー",
+    "ひこう"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -5110,6 +5971,10 @@
    "nameEn": "Ho-Oh",
    "identifier": "ho-oh",
    "generation": 2,
+   "types": [
+    "ほのお",
+    "ひこう"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -5130,6 +5995,10 @@
    "nameEn": "Celebi",
    "identifier": "celebi",
    "generation": 2,
+   "types": [
+    "エスパー",
+    "くさ"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -5149,6 +6018,9 @@
    "nameEn": "Treecko",
    "identifier": "treecko",
    "generation": 3,
+   "types": [
+    "くさ"
+   ],
    "eggGroups": [
     "かいじゅう",
     "ドラゴン"
@@ -5171,6 +6043,9 @@
    "nameEn": "Grovyle",
    "identifier": "grovyle",
    "generation": 3,
+   "types": [
+    "くさ"
+   ],
    "eggGroups": [
     "かいじゅう",
     "ドラゴン"
@@ -5193,6 +6068,9 @@
    "nameEn": "Sceptile",
    "identifier": "sceptile",
    "generation": 3,
+   "types": [
+    "くさ"
+   ],
    "eggGroups": [
     "かいじゅう",
     "ドラゴン"
@@ -5215,6 +6093,9 @@
    "nameEn": "Torchic",
    "identifier": "torchic",
    "generation": 3,
+   "types": [
+    "ほのお"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -5236,6 +6117,10 @@
    "nameEn": "Combusken",
    "identifier": "combusken",
    "generation": 3,
+   "types": [
+    "ほのお",
+    "かくとう"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -5257,6 +6142,10 @@
    "nameEn": "Blaziken",
    "identifier": "blaziken",
    "generation": 3,
+   "types": [
+    "ほのお",
+    "かくとう"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -5278,6 +6167,9 @@
    "nameEn": "Mudkip",
    "identifier": "mudkip",
    "generation": 3,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "かいじゅう",
     "すいちゅう１"
@@ -5300,6 +6192,10 @@
    "nameEn": "Marshtomp",
    "identifier": "marshtomp",
    "generation": 3,
+   "types": [
+    "みず",
+    "じめん"
+   ],
    "eggGroups": [
     "かいじゅう",
     "すいちゅう１"
@@ -5322,6 +6218,10 @@
    "nameEn": "Swampert",
    "identifier": "swampert",
    "generation": 3,
+   "types": [
+    "みず",
+    "じめん"
+   ],
    "eggGroups": [
     "かいじゅう",
     "すいちゅう１"
@@ -5344,6 +6244,9 @@
    "nameEn": "Poochyena",
    "identifier": "poochyena",
    "generation": 3,
+   "types": [
+    "あく"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -5363,6 +6266,9 @@
    "nameEn": "Mightyena",
    "identifier": "mightyena",
    "generation": 3,
+   "types": [
+    "あく"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -5382,6 +6288,9 @@
    "nameEn": "Zigzagoon",
    "identifier": "zigzagoon",
    "generation": 3,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -5401,6 +6310,9 @@
    "nameEn": "Linoone",
    "identifier": "linoone",
    "generation": 3,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -5420,6 +6332,9 @@
    "nameEn": "Wurmple",
    "identifier": "wurmple",
    "generation": 3,
+   "types": [
+    "むし"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -5439,6 +6354,9 @@
    "nameEn": "Silcoon",
    "identifier": "silcoon",
    "generation": 3,
+   "types": [
+    "むし"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -5458,6 +6376,10 @@
    "nameEn": "Beautifly",
    "identifier": "beautifly",
    "generation": 3,
+   "types": [
+    "むし",
+    "ひこう"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -5477,6 +6399,9 @@
    "nameEn": "Cascoon",
    "identifier": "cascoon",
    "generation": 3,
+   "types": [
+    "むし"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -5496,6 +6421,10 @@
    "nameEn": "Dustox",
    "identifier": "dustox",
    "generation": 3,
+   "types": [
+    "むし",
+    "どく"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -5515,6 +6444,10 @@
    "nameEn": "Lotad",
    "identifier": "lotad",
    "generation": 3,
+   "types": [
+    "みず",
+    "くさ"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "しょくぶつ"
@@ -5536,6 +6469,10 @@
    "nameEn": "Lombre",
    "identifier": "lombre",
    "generation": 3,
+   "types": [
+    "みず",
+    "くさ"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "しょくぶつ"
@@ -5557,6 +6494,10 @@
    "nameEn": "Ludicolo",
    "identifier": "ludicolo",
    "generation": 3,
+   "types": [
+    "みず",
+    "くさ"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "しょくぶつ"
@@ -5578,6 +6519,9 @@
    "nameEn": "Seedot",
    "identifier": "seedot",
    "generation": 3,
+   "types": [
+    "くさ"
+   ],
    "eggGroups": [
     "りくじょう",
     "しょくぶつ"
@@ -5599,6 +6543,10 @@
    "nameEn": "Nuzleaf",
    "identifier": "nuzleaf",
    "generation": 3,
+   "types": [
+    "くさ",
+    "あく"
+   ],
    "eggGroups": [
     "りくじょう",
     "しょくぶつ"
@@ -5620,6 +6568,10 @@
    "nameEn": "Shiftry",
    "identifier": "shiftry",
    "generation": 3,
+   "types": [
+    "くさ",
+    "あく"
+   ],
    "eggGroups": [
     "りくじょう",
     "しょくぶつ"
@@ -5641,6 +6593,10 @@
    "nameEn": "Taillow",
    "identifier": "taillow",
    "generation": 3,
+   "types": [
+    "ノーマル",
+    "ひこう"
+   ],
    "eggGroups": [
     "ひこう"
    ],
@@ -5659,6 +6615,10 @@
    "nameEn": "Swellow",
    "identifier": "swellow",
    "generation": 3,
+   "types": [
+    "ノーマル",
+    "ひこう"
+   ],
    "eggGroups": [
     "ひこう"
    ],
@@ -5677,6 +6637,10 @@
    "nameEn": "Wingull",
    "identifier": "wingull",
    "generation": 3,
+   "types": [
+    "みず",
+    "ひこう"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "ひこう"
@@ -5698,6 +6662,10 @@
    "nameEn": "Pelipper",
    "identifier": "pelipper",
    "generation": 3,
+   "types": [
+    "みず",
+    "ひこう"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "ひこう"
@@ -5719,6 +6687,10 @@
    "nameEn": "Ralts",
    "identifier": "ralts",
    "generation": 3,
+   "types": [
+    "エスパー",
+    "フェアリー"
+   ],
    "eggGroups": [
     "ひとがた",
     "ふていけい"
@@ -5742,6 +6714,10 @@
    "nameEn": "Kirlia",
    "identifier": "kirlia",
    "generation": 3,
+   "types": [
+    "エスパー",
+    "フェアリー"
+   ],
    "eggGroups": [
     "ひとがた",
     "ふていけい"
@@ -5765,6 +6741,10 @@
    "nameEn": "Gardevoir",
    "identifier": "gardevoir",
    "generation": 3,
+   "types": [
+    "エスパー",
+    "フェアリー"
+   ],
    "eggGroups": [
     "ひとがた",
     "ふていけい"
@@ -5788,6 +6768,10 @@
    "nameEn": "Surskit",
    "identifier": "surskit",
    "generation": 3,
+   "types": [
+    "むし",
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "むし"
@@ -5808,6 +6792,10 @@
    "nameEn": "Masquerain",
    "identifier": "masquerain",
    "generation": 3,
+   "types": [
+    "むし",
+    "ひこう"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "むし"
@@ -5828,6 +6816,9 @@
    "nameEn": "Shroomish",
    "identifier": "shroomish",
    "generation": 3,
+   "types": [
+    "くさ"
+   ],
    "eggGroups": [
     "ようせい",
     "しょくぶつ"
@@ -5848,6 +6839,10 @@
    "nameEn": "Breloom",
    "identifier": "breloom",
    "generation": 3,
+   "types": [
+    "くさ",
+    "かくとう"
+   ],
    "eggGroups": [
     "ようせい",
     "しょくぶつ"
@@ -5868,6 +6863,9 @@
    "nameEn": "Slakoth",
    "identifier": "slakoth",
    "generation": 3,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -5887,6 +6885,9 @@
    "nameEn": "Vigoroth",
    "identifier": "vigoroth",
    "generation": 3,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -5906,6 +6907,9 @@
    "nameEn": "Slaking",
    "identifier": "slaking",
    "generation": 3,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -5925,6 +6929,10 @@
    "nameEn": "Nincada",
    "identifier": "nincada",
    "generation": 3,
+   "types": [
+    "むし",
+    "じめん"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -5944,6 +6952,10 @@
    "nameEn": "Ninjask",
    "identifier": "ninjask",
    "generation": 3,
+   "types": [
+    "むし",
+    "ひこう"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -5963,6 +6975,10 @@
    "nameEn": "Shedinja",
    "identifier": "shedinja",
    "generation": 3,
+   "types": [
+    "むし",
+    "ゴースト"
+   ],
    "eggGroups": [
     "こうぶつ"
    ],
@@ -5982,6 +6998,9 @@
    "nameEn": "Whismur",
    "identifier": "whismur",
    "generation": 3,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "かいじゅう",
     "りくじょう"
@@ -6002,6 +7021,9 @@
    "nameEn": "Loudred",
    "identifier": "loudred",
    "generation": 3,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "かいじゅう",
     "りくじょう"
@@ -6022,6 +7044,9 @@
    "nameEn": "Exploud",
    "identifier": "exploud",
    "generation": 3,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "かいじゅう",
     "りくじょう"
@@ -6042,6 +7067,9 @@
    "nameEn": "Makuhita",
    "identifier": "makuhita",
    "generation": 3,
+   "types": [
+    "かくとう"
+   ],
    "eggGroups": [
     "ひとがた"
    ],
@@ -6061,6 +7089,9 @@
    "nameEn": "Hariyama",
    "identifier": "hariyama",
    "generation": 3,
+   "types": [
+    "かくとう"
+   ],
    "eggGroups": [
     "ひとがた"
    ],
@@ -6080,6 +7111,10 @@
    "nameEn": "Azurill",
    "identifier": "azurill",
    "generation": 3,
+   "types": [
+    "ノーマル",
+    "フェアリー"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -6100,6 +7135,9 @@
    "nameEn": "Nosepass",
    "identifier": "nosepass",
    "generation": 3,
+   "types": [
+    "いわ"
+   ],
    "eggGroups": [
     "こうぶつ"
    ],
@@ -6120,6 +7158,9 @@
    "nameEn": "Skitty",
    "identifier": "skitty",
    "generation": 3,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "りくじょう",
     "ようせい"
@@ -6139,6 +7180,9 @@
    "nameEn": "Delcatty",
    "identifier": "delcatty",
    "generation": 3,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "りくじょう",
     "ようせい"
@@ -6158,6 +7202,10 @@
    "nameEn": "Sableye",
    "identifier": "sableye",
    "generation": 3,
+   "types": [
+    "あく",
+    "ゴースト"
+   ],
    "eggGroups": [
     "ひとがた"
    ],
@@ -6179,6 +7227,10 @@
    "nameEn": "Mawile",
    "identifier": "mawile",
    "generation": 3,
+   "types": [
+    "はがね",
+    "フェアリー"
+   ],
    "eggGroups": [
     "りくじょう",
     "ようせい"
@@ -6200,6 +7252,10 @@
    "nameEn": "Aron",
    "identifier": "aron",
    "generation": 3,
+   "types": [
+    "はがね",
+    "いわ"
+   ],
    "eggGroups": [
     "かいじゅう"
    ],
@@ -6220,6 +7276,10 @@
    "nameEn": "Lairon",
    "identifier": "lairon",
    "generation": 3,
+   "types": [
+    "はがね",
+    "いわ"
+   ],
    "eggGroups": [
     "かいじゅう"
    ],
@@ -6240,6 +7300,10 @@
    "nameEn": "Aggron",
    "identifier": "aggron",
    "generation": 3,
+   "types": [
+    "はがね",
+    "いわ"
+   ],
    "eggGroups": [
     "かいじゅう"
    ],
@@ -6260,6 +7324,10 @@
    "nameEn": "Meditite",
    "identifier": "meditite",
    "generation": 3,
+   "types": [
+    "かくとう",
+    "エスパー"
+   ],
    "eggGroups": [
     "ひとがた"
    ],
@@ -6280,6 +7348,10 @@
    "nameEn": "Medicham",
    "identifier": "medicham",
    "generation": 3,
+   "types": [
+    "かくとう",
+    "エスパー"
+   ],
    "eggGroups": [
     "ひとがた"
    ],
@@ -6300,6 +7372,9 @@
    "nameEn": "Electrike",
    "identifier": "electrike",
    "generation": 3,
+   "types": [
+    "でんき"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -6320,6 +7395,9 @@
    "nameEn": "Manectric",
    "identifier": "manectric",
    "generation": 3,
+   "types": [
+    "でんき"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -6340,6 +7418,9 @@
    "nameEn": "Plusle",
    "identifier": "plusle",
    "generation": 3,
+   "types": [
+    "でんき"
+   ],
    "eggGroups": [
     "ようせい"
    ],
@@ -6359,6 +7440,9 @@
    "nameEn": "Minun",
    "identifier": "minun",
    "generation": 3,
+   "types": [
+    "でんき"
+   ],
    "eggGroups": [
     "ようせい"
    ],
@@ -6378,6 +7462,9 @@
    "nameEn": "Volbeat",
    "identifier": "volbeat",
    "generation": 3,
+   "types": [
+    "むし"
+   ],
    "eggGroups": [
     "むし",
     "ひとがた"
@@ -6398,6 +7485,9 @@
    "nameEn": "Illumise",
    "identifier": "illumise",
    "generation": 3,
+   "types": [
+    "むし"
+   ],
    "eggGroups": [
     "むし",
     "ひとがた"
@@ -6418,6 +7508,10 @@
    "nameEn": "Roselia",
    "identifier": "roselia",
    "generation": 3,
+   "types": [
+    "くさ",
+    "どく"
+   ],
    "eggGroups": [
     "ようせい",
     "しょくぶつ"
@@ -6440,6 +7534,9 @@
    "nameEn": "Gulpin",
    "identifier": "gulpin",
    "generation": 3,
+   "types": [
+    "どく"
+   ],
    "eggGroups": [
     "ふていけい"
    ],
@@ -6460,6 +7557,9 @@
    "nameEn": "Swalot",
    "identifier": "swalot",
    "generation": 3,
+   "types": [
+    "どく"
+   ],
    "eggGroups": [
     "ふていけい"
    ],
@@ -6480,6 +7580,10 @@
    "nameEn": "Carvanha",
    "identifier": "carvanha",
    "generation": 3,
+   "types": [
+    "みず",
+    "あく"
+   ],
    "eggGroups": [
     "すいちゅう２"
    ],
@@ -6500,6 +7604,10 @@
    "nameEn": "Sharpedo",
    "identifier": "sharpedo",
    "generation": 3,
+   "types": [
+    "みず",
+    "あく"
+   ],
    "eggGroups": [
     "すいちゅう２"
    ],
@@ -6520,6 +7628,9 @@
    "nameEn": "Wailmer",
    "identifier": "wailmer",
    "generation": 3,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "りくじょう",
     "すいちゅう２"
@@ -6540,6 +7651,9 @@
    "nameEn": "Wailord",
    "identifier": "wailord",
    "generation": 3,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "りくじょう",
     "すいちゅう２"
@@ -6560,6 +7674,10 @@
    "nameEn": "Numel",
    "identifier": "numel",
    "generation": 3,
+   "types": [
+    "ほのお",
+    "じめん"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -6580,6 +7698,10 @@
    "nameEn": "Camerupt",
    "identifier": "camerupt",
    "generation": 3,
+   "types": [
+    "ほのお",
+    "じめん"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -6600,6 +7722,9 @@
    "nameEn": "Torkoal",
    "identifier": "torkoal",
    "generation": 3,
+   "types": [
+    "ほのお"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -6620,6 +7745,9 @@
    "nameEn": "Spoink",
    "identifier": "spoink",
    "generation": 3,
+   "types": [
+    "エスパー"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -6640,6 +7768,9 @@
    "nameEn": "Grumpig",
    "identifier": "grumpig",
    "generation": 3,
+   "types": [
+    "エスパー"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -6660,6 +7791,9 @@
    "nameEn": "Spinda",
    "identifier": "spinda",
    "generation": 3,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "りくじょう",
     "ひとがた"
@@ -6679,6 +7813,9 @@
    "nameEn": "Trapinch",
    "identifier": "trapinch",
    "generation": 3,
+   "types": [
+    "じめん"
+   ],
    "eggGroups": [
     "むし",
     "ドラゴン"
@@ -6700,6 +7837,10 @@
    "nameEn": "Vibrava",
    "identifier": "vibrava",
    "generation": 3,
+   "types": [
+    "じめん",
+    "ドラゴン"
+   ],
    "eggGroups": [
     "むし",
     "ドラゴン"
@@ -6721,6 +7862,10 @@
    "nameEn": "Flygon",
    "identifier": "flygon",
    "generation": 3,
+   "types": [
+    "じめん",
+    "ドラゴン"
+   ],
    "eggGroups": [
     "むし",
     "ドラゴン"
@@ -6742,6 +7887,9 @@
    "nameEn": "Cacnea",
    "identifier": "cacnea",
    "generation": 3,
+   "types": [
+    "くさ"
+   ],
    "eggGroups": [
     "しょくぶつ",
     "ひとがた"
@@ -6762,6 +7910,10 @@
    "nameEn": "Cacturne",
    "identifier": "cacturne",
    "generation": 3,
+   "types": [
+    "くさ",
+    "あく"
+   ],
    "eggGroups": [
     "しょくぶつ",
     "ひとがた"
@@ -6782,6 +7934,10 @@
    "nameEn": "Swablu",
    "identifier": "swablu",
    "generation": 3,
+   "types": [
+    "ノーマル",
+    "ひこう"
+   ],
    "eggGroups": [
     "ひこう",
     "ドラゴン"
@@ -6804,6 +7960,10 @@
    "nameEn": "Altaria",
    "identifier": "altaria",
    "generation": 3,
+   "types": [
+    "ドラゴン",
+    "ひこう"
+   ],
    "eggGroups": [
     "ひこう",
     "ドラゴン"
@@ -6826,6 +7986,9 @@
    "nameEn": "Zangoose",
    "identifier": "zangoose",
    "generation": 3,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -6846,6 +8009,9 @@
    "nameEn": "Seviper",
    "identifier": "seviper",
    "generation": 3,
+   "types": [
+    "どく"
+   ],
    "eggGroups": [
     "りくじょう",
     "ドラゴン"
@@ -6867,6 +8033,10 @@
    "nameEn": "Lunatone",
    "identifier": "lunatone",
    "generation": 3,
+   "types": [
+    "いわ",
+    "エスパー"
+   ],
    "eggGroups": [
     "こうぶつ"
    ],
@@ -6886,6 +8056,10 @@
    "nameEn": "Solrock",
    "identifier": "solrock",
    "generation": 3,
+   "types": [
+    "いわ",
+    "エスパー"
+   ],
    "eggGroups": [
     "こうぶつ"
    ],
@@ -6905,6 +8079,10 @@
    "nameEn": "Barboach",
    "identifier": "barboach",
    "generation": 3,
+   "types": [
+    "みず",
+    "じめん"
+   ],
    "eggGroups": [
     "すいちゅう２"
    ],
@@ -6926,6 +8104,10 @@
    "nameEn": "Whiscash",
    "identifier": "whiscash",
    "generation": 3,
+   "types": [
+    "みず",
+    "じめん"
+   ],
    "eggGroups": [
     "すいちゅう２"
    ],
@@ -6947,6 +8129,9 @@
    "nameEn": "Corphish",
    "identifier": "corphish",
    "generation": 3,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "すいちゅう３"
@@ -6968,6 +8153,10 @@
    "nameEn": "Crawdaunt",
    "identifier": "crawdaunt",
    "generation": 3,
+   "types": [
+    "みず",
+    "あく"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "すいちゅう３"
@@ -6989,6 +8178,10 @@
    "nameEn": "Baltoy",
    "identifier": "baltoy",
    "generation": 3,
+   "types": [
+    "じめん",
+    "エスパー"
+   ],
    "eggGroups": [
     "こうぶつ"
    ],
@@ -7008,6 +8201,10 @@
    "nameEn": "Claydol",
    "identifier": "claydol",
    "generation": 3,
+   "types": [
+    "じめん",
+    "エスパー"
+   ],
    "eggGroups": [
     "こうぶつ"
    ],
@@ -7027,6 +8224,10 @@
    "nameEn": "Lileep",
    "identifier": "lileep",
    "generation": 3,
+   "types": [
+    "いわ",
+    "くさ"
+   ],
    "eggGroups": [
     "すいちゅう３"
    ],
@@ -7046,6 +8247,10 @@
    "nameEn": "Cradily",
    "identifier": "cradily",
    "generation": 3,
+   "types": [
+    "いわ",
+    "くさ"
+   ],
    "eggGroups": [
     "すいちゅう３"
    ],
@@ -7065,6 +8270,10 @@
    "nameEn": "Anorith",
    "identifier": "anorith",
    "generation": 3,
+   "types": [
+    "いわ",
+    "むし"
+   ],
    "eggGroups": [
     "すいちゅう３"
    ],
@@ -7084,6 +8293,10 @@
    "nameEn": "Armaldo",
    "identifier": "armaldo",
    "generation": 3,
+   "types": [
+    "いわ",
+    "むし"
+   ],
    "eggGroups": [
     "すいちゅう３"
    ],
@@ -7103,6 +8316,9 @@
    "nameEn": "Feebas",
    "identifier": "feebas",
    "generation": 3,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "ドラゴン"
@@ -7125,6 +8341,9 @@
    "nameEn": "Milotic",
    "identifier": "milotic",
    "generation": 3,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "ドラゴン"
@@ -7147,6 +8366,9 @@
    "nameEn": "Castform",
    "identifier": "castform",
    "generation": 3,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "ようせい",
     "ふていけい"
@@ -7166,6 +8388,9 @@
    "nameEn": "Kecleon",
    "identifier": "kecleon",
    "generation": 3,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -7185,6 +8410,9 @@
    "nameEn": "Shuppet",
    "identifier": "shuppet",
    "generation": 3,
+   "types": [
+    "ゴースト"
+   ],
    "eggGroups": [
     "ふていけい"
    ],
@@ -7205,6 +8433,9 @@
    "nameEn": "Banette",
    "identifier": "banette",
    "generation": 3,
+   "types": [
+    "ゴースト"
+   ],
    "eggGroups": [
     "ふていけい"
    ],
@@ -7225,6 +8456,9 @@
    "nameEn": "Duskull",
    "identifier": "duskull",
    "generation": 3,
+   "types": [
+    "ゴースト"
+   ],
    "eggGroups": [
     "ふていけい"
    ],
@@ -7246,6 +8480,9 @@
    "nameEn": "Dusclops",
    "identifier": "dusclops",
    "generation": 3,
+   "types": [
+    "ゴースト"
+   ],
    "eggGroups": [
     "ふていけい"
    ],
@@ -7267,6 +8504,10 @@
    "nameEn": "Tropius",
    "identifier": "tropius",
    "generation": 3,
+   "types": [
+    "くさ",
+    "ひこう"
+   ],
    "eggGroups": [
     "かいじゅう",
     "しょくぶつ"
@@ -7287,6 +8528,9 @@
    "nameEn": "Chimecho",
    "identifier": "chimecho",
    "generation": 3,
+   "types": [
+    "エスパー"
+   ],
    "eggGroups": [
     "ふていけい"
    ],
@@ -7308,6 +8552,9 @@
    "nameEn": "Absol",
    "identifier": "absol",
    "generation": 3,
+   "types": [
+    "あく"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -7328,6 +8575,9 @@
    "nameEn": "Wynaut",
    "identifier": "wynaut",
    "generation": 3,
+   "types": [
+    "エスパー"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -7347,6 +8597,9 @@
    "nameEn": "Snorunt",
    "identifier": "snorunt",
    "generation": 3,
+   "types": [
+    "こおり"
+   ],
    "eggGroups": [
     "ようせい",
     "こうぶつ"
@@ -7370,6 +8623,9 @@
    "nameEn": "Glalie",
    "identifier": "glalie",
    "generation": 3,
+   "types": [
+    "こおり"
+   ],
    "eggGroups": [
     "ようせい",
     "こうぶつ"
@@ -7393,6 +8649,10 @@
    "nameEn": "Spheal",
    "identifier": "spheal",
    "generation": 3,
+   "types": [
+    "こおり",
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "りくじょう"
@@ -7414,6 +8674,10 @@
    "nameEn": "Sealeo",
    "identifier": "sealeo",
    "generation": 3,
+   "types": [
+    "こおり",
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "りくじょう"
@@ -7435,6 +8699,10 @@
    "nameEn": "Walrein",
    "identifier": "walrein",
    "generation": 3,
+   "types": [
+    "こおり",
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "りくじょう"
@@ -7456,6 +8724,9 @@
    "nameEn": "Clamperl",
    "identifier": "clamperl",
    "generation": 3,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう１"
    ],
@@ -7474,6 +8745,9 @@
    "nameEn": "Huntail",
    "identifier": "huntail",
    "generation": 3,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう１"
    ],
@@ -7492,6 +8766,9 @@
    "nameEn": "Gorebyss",
    "identifier": "gorebyss",
    "generation": 3,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう１"
    ],
@@ -7510,6 +8787,10 @@
    "nameEn": "Relicanth",
    "identifier": "relicanth",
    "generation": 3,
+   "types": [
+    "みず",
+    "いわ"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "すいちゅう２"
@@ -7530,6 +8811,9 @@
    "nameEn": "Luvdisc",
    "identifier": "luvdisc",
    "generation": 3,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう２"
    ],
@@ -7549,6 +8833,9 @@
    "nameEn": "Bagon",
    "identifier": "bagon",
    "generation": 3,
+   "types": [
+    "ドラゴン"
+   ],
    "eggGroups": [
     "ドラゴン"
    ],
@@ -7570,6 +8857,9 @@
    "nameEn": "Shelgon",
    "identifier": "shelgon",
    "generation": 3,
+   "types": [
+    "ドラゴン"
+   ],
    "eggGroups": [
     "ドラゴン"
    ],
@@ -7591,6 +8881,10 @@
    "nameEn": "Salamence",
    "identifier": "salamence",
    "generation": 3,
+   "types": [
+    "ドラゴン",
+    "ひこう"
+   ],
    "eggGroups": [
     "ドラゴン"
    ],
@@ -7612,6 +8906,10 @@
    "nameEn": "Beldum",
    "identifier": "beldum",
    "generation": 3,
+   "types": [
+    "はがね",
+    "エスパー"
+   ],
    "eggGroups": [
     "こうぶつ"
    ],
@@ -7633,6 +8931,10 @@
    "nameEn": "Metang",
    "identifier": "metang",
    "generation": 3,
+   "types": [
+    "はがね",
+    "エスパー"
+   ],
    "eggGroups": [
     "こうぶつ"
    ],
@@ -7654,6 +8956,10 @@
    "nameEn": "Metagross",
    "identifier": "metagross",
    "generation": 3,
+   "types": [
+    "はがね",
+    "エスパー"
+   ],
    "eggGroups": [
     "こうぶつ"
    ],
@@ -7675,6 +8981,9 @@
    "nameEn": "Regirock",
    "identifier": "regirock",
    "generation": 3,
+   "types": [
+    "いわ"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -7695,6 +9004,9 @@
    "nameEn": "Regice",
    "identifier": "regice",
    "generation": 3,
+   "types": [
+    "こおり"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -7715,6 +9027,9 @@
    "nameEn": "Registeel",
    "identifier": "registeel",
    "generation": 3,
+   "types": [
+    "はがね"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -7735,6 +9050,10 @@
    "nameEn": "Latias",
    "identifier": "latias",
    "generation": 3,
+   "types": [
+    "ドラゴン",
+    "エスパー"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -7756,6 +9075,10 @@
    "nameEn": "Latios",
    "identifier": "latios",
    "generation": 3,
+   "types": [
+    "ドラゴン",
+    "エスパー"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -7777,6 +9100,9 @@
    "nameEn": "Kyogre",
    "identifier": "kyogre",
    "generation": 3,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -7798,6 +9124,9 @@
    "nameEn": "Groudon",
    "identifier": "groudon",
    "generation": 3,
+   "types": [
+    "じめん"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -7819,6 +9148,10 @@
    "nameEn": "Rayquaza",
    "identifier": "rayquaza",
    "generation": 3,
+   "types": [
+    "ドラゴン",
+    "ひこう"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -7840,6 +9173,10 @@
    "nameEn": "Jirachi",
    "identifier": "jirachi",
    "generation": 3,
+   "types": [
+    "はがね",
+    "エスパー"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -7860,6 +9197,9 @@
    "nameEn": "Deoxys",
    "identifier": "deoxys",
    "generation": 3,
+   "types": [
+    "エスパー"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -7879,6 +9219,9 @@
    "nameEn": "Turtwig",
    "identifier": "turtwig",
    "generation": 4,
+   "types": [
+    "くさ"
+   ],
    "eggGroups": [
     "かいじゅう",
     "しょくぶつ"
@@ -7900,6 +9243,9 @@
    "nameEn": "Grotle",
    "identifier": "grotle",
    "generation": 4,
+   "types": [
+    "くさ"
+   ],
    "eggGroups": [
     "かいじゅう",
     "しょくぶつ"
@@ -7921,6 +9267,10 @@
    "nameEn": "Torterra",
    "identifier": "torterra",
    "generation": 4,
+   "types": [
+    "くさ",
+    "じめん"
+   ],
    "eggGroups": [
     "かいじゅう",
     "しょくぶつ"
@@ -7942,6 +9292,9 @@
    "nameEn": "Chimchar",
    "identifier": "chimchar",
    "generation": 4,
+   "types": [
+    "ほのお"
+   ],
    "eggGroups": [
     "りくじょう",
     "ひとがた"
@@ -7963,6 +9316,10 @@
    "nameEn": "Monferno",
    "identifier": "monferno",
    "generation": 4,
+   "types": [
+    "ほのお",
+    "かくとう"
+   ],
    "eggGroups": [
     "りくじょう",
     "ひとがた"
@@ -7984,6 +9341,10 @@
    "nameEn": "Infernape",
    "identifier": "infernape",
    "generation": 4,
+   "types": [
+    "ほのお",
+    "かくとう"
+   ],
    "eggGroups": [
     "りくじょう",
     "ひとがた"
@@ -8005,6 +9366,9 @@
    "nameEn": "Piplup",
    "identifier": "piplup",
    "generation": 4,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "りくじょう"
@@ -8026,6 +9390,9 @@
    "nameEn": "Prinplup",
    "identifier": "prinplup",
    "generation": 4,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "りくじょう"
@@ -8047,6 +9414,10 @@
    "nameEn": "Empoleon",
    "identifier": "empoleon",
    "generation": 4,
+   "types": [
+    "みず",
+    "はがね"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "りくじょう"
@@ -8068,6 +9439,10 @@
    "nameEn": "Starly",
    "identifier": "starly",
    "generation": 4,
+   "types": [
+    "ノーマル",
+    "ひこう"
+   ],
    "eggGroups": [
     "ひこう"
    ],
@@ -8089,6 +9464,10 @@
    "nameEn": "Staravia",
    "identifier": "staravia",
    "generation": 4,
+   "types": [
+    "ノーマル",
+    "ひこう"
+   ],
    "eggGroups": [
     "ひこう"
    ],
@@ -8110,6 +9489,10 @@
    "nameEn": "Staraptor",
    "identifier": "staraptor",
    "generation": 4,
+   "types": [
+    "ノーマル",
+    "ひこう"
+   ],
    "eggGroups": [
     "ひこう"
    ],
@@ -8131,6 +9514,9 @@
    "nameEn": "Bidoof",
    "identifier": "bidoof",
    "generation": 4,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "りくじょう"
@@ -8151,6 +9537,10 @@
    "nameEn": "Bibarel",
    "identifier": "bibarel",
    "generation": 4,
+   "types": [
+    "ノーマル",
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "りくじょう"
@@ -8171,6 +9561,9 @@
    "nameEn": "Kricketot",
    "identifier": "kricketot",
    "generation": 4,
+   "types": [
+    "むし"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -8191,6 +9584,9 @@
    "nameEn": "Kricketune",
    "identifier": "kricketune",
    "generation": 4,
+   "types": [
+    "むし"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -8211,6 +9607,9 @@
    "nameEn": "Shinx",
    "identifier": "shinx",
    "generation": 4,
+   "types": [
+    "でんき"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -8232,6 +9631,9 @@
    "nameEn": "Luxio",
    "identifier": "luxio",
    "generation": 4,
+   "types": [
+    "でんき"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -8253,6 +9655,9 @@
    "nameEn": "Luxray",
    "identifier": "luxray",
    "generation": 4,
+   "types": [
+    "でんき"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -8274,6 +9679,10 @@
    "nameEn": "Budew",
    "identifier": "budew",
    "generation": 4,
+   "types": [
+    "くさ",
+    "どく"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -8295,6 +9704,10 @@
    "nameEn": "Roserade",
    "identifier": "roserade",
    "generation": 4,
+   "types": [
+    "くさ",
+    "どく"
+   ],
    "eggGroups": [
     "ようせい",
     "しょくぶつ"
@@ -8317,6 +9730,9 @@
    "nameEn": "Cranidos",
    "identifier": "cranidos",
    "generation": 4,
+   "types": [
+    "いわ"
+   ],
    "eggGroups": [
     "かいじゅう"
    ],
@@ -8337,6 +9753,9 @@
    "nameEn": "Rampardos",
    "identifier": "rampardos",
    "generation": 4,
+   "types": [
+    "いわ"
+   ],
    "eggGroups": [
     "かいじゅう"
    ],
@@ -8357,6 +9776,10 @@
    "nameEn": "Shieldon",
    "identifier": "shieldon",
    "generation": 4,
+   "types": [
+    "いわ",
+    "はがね"
+   ],
    "eggGroups": [
     "かいじゅう"
    ],
@@ -8377,6 +9800,10 @@
    "nameEn": "Bastiodon",
    "identifier": "bastiodon",
    "generation": 4,
+   "types": [
+    "いわ",
+    "はがね"
+   ],
    "eggGroups": [
     "かいじゅう"
    ],
@@ -8397,6 +9824,9 @@
    "nameEn": "Burmy",
    "identifier": "burmy",
    "generation": 4,
+   "types": [
+    "むし"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -8416,6 +9846,10 @@
    "nameEn": "Wormadam",
    "identifier": "wormadam",
    "generation": 4,
+   "types": [
+    "むし",
+    "くさ"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -8435,6 +9869,10 @@
    "nameEn": "Mothim",
    "identifier": "mothim",
    "generation": 4,
+   "types": [
+    "むし",
+    "ひこう"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -8454,6 +9892,10 @@
    "nameEn": "Combee",
    "identifier": "combee",
    "generation": 4,
+   "types": [
+    "むし",
+    "ひこう"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -8475,6 +9917,10 @@
    "nameEn": "Vespiquen",
    "identifier": "vespiquen",
    "generation": 4,
+   "types": [
+    "むし",
+    "ひこう"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -8496,6 +9942,9 @@
    "nameEn": "Pachirisu",
    "identifier": "pachirisu",
    "generation": 4,
+   "types": [
+    "でんき"
+   ],
    "eggGroups": [
     "りくじょう",
     "ようせい"
@@ -8517,6 +9966,9 @@
    "nameEn": "Buizel",
    "identifier": "buizel",
    "generation": 4,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "りくじょう"
@@ -8538,6 +9990,9 @@
    "nameEn": "Floatzel",
    "identifier": "floatzel",
    "generation": 4,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "りくじょう"
@@ -8559,6 +10014,9 @@
    "nameEn": "Cherubi",
    "identifier": "cherubi",
    "generation": 4,
+   "types": [
+    "くさ"
+   ],
    "eggGroups": [
     "ようせい",
     "しょくぶつ"
@@ -8580,6 +10038,9 @@
    "nameEn": "Cherrim",
    "identifier": "cherrim",
    "generation": 4,
+   "types": [
+    "くさ"
+   ],
    "eggGroups": [
     "ようせい",
     "しょくぶつ"
@@ -8601,6 +10062,9 @@
    "nameEn": "Shellos",
    "identifier": "shellos",
    "generation": 4,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "ふていけい"
@@ -8623,6 +10087,10 @@
    "nameEn": "Gastrodon",
    "identifier": "gastrodon",
    "generation": 4,
+   "types": [
+    "みず",
+    "じめん"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "ふていけい"
@@ -8645,6 +10113,9 @@
    "nameEn": "Ambipom",
    "identifier": "ambipom",
    "generation": 4,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -8665,6 +10136,10 @@
    "nameEn": "Drifloon",
    "identifier": "drifloon",
    "generation": 4,
+   "types": [
+    "ゴースト",
+    "ひこう"
+   ],
    "eggGroups": [
     "ふていけい"
    ],
@@ -8686,6 +10161,10 @@
    "nameEn": "Drifblim",
    "identifier": "drifblim",
    "generation": 4,
+   "types": [
+    "ゴースト",
+    "ひこう"
+   ],
    "eggGroups": [
     "ふていけい"
    ],
@@ -8707,6 +10186,9 @@
    "nameEn": "Buneary",
    "identifier": "buneary",
    "generation": 4,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "りくじょう",
     "ひとがた"
@@ -8729,6 +10211,9 @@
    "nameEn": "Lopunny",
    "identifier": "lopunny",
    "generation": 4,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "りくじょう",
     "ひとがた"
@@ -8751,6 +10236,9 @@
    "nameEn": "Mismagius",
    "identifier": "mismagius",
    "generation": 4,
+   "types": [
+    "ゴースト"
+   ],
    "eggGroups": [
     "ふていけい"
    ],
@@ -8771,6 +10259,10 @@
    "nameEn": "Honchkrow",
    "identifier": "honchkrow",
    "generation": 4,
+   "types": [
+    "あく",
+    "ひこう"
+   ],
    "eggGroups": [
     "ひこう"
    ],
@@ -8791,6 +10283,9 @@
    "nameEn": "Glameow",
    "identifier": "glameow",
    "generation": 4,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -8810,6 +10305,9 @@
    "nameEn": "Purugly",
    "identifier": "purugly",
    "generation": 4,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -8829,6 +10327,9 @@
    "nameEn": "Chingling",
    "identifier": "chingling",
    "generation": 4,
+   "types": [
+    "エスパー"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -8850,6 +10351,10 @@
    "nameEn": "Stunky",
    "identifier": "stunky",
    "generation": 4,
+   "types": [
+    "どく",
+    "あく"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -8871,6 +10376,10 @@
    "nameEn": "Skuntank",
    "identifier": "skuntank",
    "generation": 4,
+   "types": [
+    "どく",
+    "あく"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -8892,6 +10401,10 @@
    "nameEn": "Bronzor",
    "identifier": "bronzor",
    "generation": 4,
+   "types": [
+    "はがね",
+    "エスパー"
+   ],
    "eggGroups": [
     "こうぶつ"
    ],
@@ -8913,6 +10426,10 @@
    "nameEn": "Bronzong",
    "identifier": "bronzong",
    "generation": 4,
+   "types": [
+    "はがね",
+    "エスパー"
+   ],
    "eggGroups": [
     "こうぶつ"
    ],
@@ -8934,6 +10451,9 @@
    "nameEn": "Bonsly",
    "identifier": "bonsly",
    "generation": 4,
+   "types": [
+    "いわ"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -8955,6 +10475,10 @@
    "nameEn": "Mime Jr.",
    "identifier": "mime-jr",
    "generation": 4,
+   "types": [
+    "エスパー",
+    "フェアリー"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -8976,6 +10500,9 @@
    "nameEn": "Happiny",
    "identifier": "happiny",
    "generation": 4,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -8997,6 +10524,10 @@
    "nameEn": "Chatot",
    "identifier": "chatot",
    "generation": 4,
+   "types": [
+    "ノーマル",
+    "ひこう"
+   ],
    "eggGroups": [
     "ひこう"
    ],
@@ -9016,6 +10547,10 @@
    "nameEn": "Spiritomb",
    "identifier": "spiritomb",
    "generation": 4,
+   "types": [
+    "ゴースト",
+    "あく"
+   ],
    "eggGroups": [
     "ふていけい"
    ],
@@ -9037,6 +10572,10 @@
    "nameEn": "Gible",
    "identifier": "gible",
    "generation": 4,
+   "types": [
+    "ドラゴン",
+    "じめん"
+   ],
    "eggGroups": [
     "かいじゅう",
     "ドラゴン"
@@ -9060,6 +10599,10 @@
    "nameEn": "Gabite",
    "identifier": "gabite",
    "generation": 4,
+   "types": [
+    "ドラゴン",
+    "じめん"
+   ],
    "eggGroups": [
     "かいじゅう",
     "ドラゴン"
@@ -9083,6 +10626,10 @@
    "nameEn": "Garchomp",
    "identifier": "garchomp",
    "generation": 4,
+   "types": [
+    "ドラゴン",
+    "じめん"
+   ],
    "eggGroups": [
     "かいじゅう",
     "ドラゴン"
@@ -9106,6 +10653,9 @@
    "nameEn": "Munchlax",
    "identifier": "munchlax",
    "generation": 4,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -9127,6 +10677,9 @@
    "nameEn": "Riolu",
    "identifier": "riolu",
    "generation": 4,
+   "types": [
+    "かくとう"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -9149,6 +10702,10 @@
    "nameEn": "Lucario",
    "identifier": "lucario",
    "generation": 4,
+   "types": [
+    "かくとう",
+    "はがね"
+   ],
    "eggGroups": [
     "りくじょう",
     "ひとがた"
@@ -9172,6 +10729,9 @@
    "nameEn": "Hippopotas",
    "identifier": "hippopotas",
    "generation": 4,
+   "types": [
+    "じめん"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -9194,6 +10754,9 @@
    "nameEn": "Hippowdon",
    "identifier": "hippowdon",
    "generation": 4,
+   "types": [
+    "じめん"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -9216,6 +10779,10 @@
    "nameEn": "Skorupi",
    "identifier": "skorupi",
    "generation": 4,
+   "types": [
+    "どく",
+    "むし"
+   ],
    "eggGroups": [
     "むし",
     "すいちゅう３"
@@ -9237,6 +10804,10 @@
    "nameEn": "Drapion",
    "identifier": "drapion",
    "generation": 4,
+   "types": [
+    "どく",
+    "あく"
+   ],
    "eggGroups": [
     "むし",
     "すいちゅう３"
@@ -9258,6 +10829,10 @@
    "nameEn": "Croagunk",
    "identifier": "croagunk",
    "generation": 4,
+   "types": [
+    "どく",
+    "かくとう"
+   ],
    "eggGroups": [
     "ひとがた"
    ],
@@ -9279,6 +10854,10 @@
    "nameEn": "Toxicroak",
    "identifier": "toxicroak",
    "generation": 4,
+   "types": [
+    "どく",
+    "かくとう"
+   ],
    "eggGroups": [
     "ひとがた"
    ],
@@ -9300,6 +10879,9 @@
    "nameEn": "Carnivine",
    "identifier": "carnivine",
    "generation": 4,
+   "types": [
+    "くさ"
+   ],
    "eggGroups": [
     "しょくぶつ"
    ],
@@ -9319,6 +10901,9 @@
    "nameEn": "Finneon",
    "identifier": "finneon",
    "generation": 4,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう２"
    ],
@@ -9339,6 +10924,9 @@
    "nameEn": "Lumineon",
    "identifier": "lumineon",
    "generation": 4,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう２"
    ],
@@ -9359,6 +10947,10 @@
    "nameEn": "Mantyke",
    "identifier": "mantyke",
    "generation": 4,
+   "types": [
+    "みず",
+    "ひこう"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -9379,6 +10971,10 @@
    "nameEn": "Snover",
    "identifier": "snover",
    "generation": 4,
+   "types": [
+    "くさ",
+    "こおり"
+   ],
    "eggGroups": [
     "かいじゅう",
     "しょくぶつ"
@@ -9402,6 +10998,10 @@
    "nameEn": "Abomasnow",
    "identifier": "abomasnow",
    "generation": 4,
+   "types": [
+    "くさ",
+    "こおり"
+   ],
    "eggGroups": [
     "かいじゅう",
     "しょくぶつ"
@@ -9425,6 +11025,10 @@
    "nameEn": "Weavile",
    "identifier": "weavile",
    "generation": 4,
+   "types": [
+    "あく",
+    "こおり"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -9446,6 +11050,10 @@
    "nameEn": "Magnezone",
    "identifier": "magnezone",
    "generation": 4,
+   "types": [
+    "でんき",
+    "はがね"
+   ],
    "eggGroups": [
     "こうぶつ"
    ],
@@ -9467,6 +11075,9 @@
    "nameEn": "Lickilicky",
    "identifier": "lickilicky",
    "generation": 4,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "かいじゅう"
    ],
@@ -9487,6 +11098,10 @@
    "nameEn": "Rhyperior",
    "identifier": "rhyperior",
    "generation": 4,
+   "types": [
+    "じめん",
+    "いわ"
+   ],
    "eggGroups": [
     "かいじゅう",
     "りくじょう"
@@ -9509,6 +11124,9 @@
    "nameEn": "Tangrowth",
    "identifier": "tangrowth",
    "generation": 4,
+   "types": [
+    "くさ"
+   ],
    "eggGroups": [
     "しょくぶつ"
    ],
@@ -9529,6 +11147,9 @@
    "nameEn": "Electivire",
    "identifier": "electivire",
    "generation": 4,
+   "types": [
+    "でんき"
+   ],
    "eggGroups": [
     "ひとがた"
    ],
@@ -9550,6 +11171,9 @@
    "nameEn": "Magmortar",
    "identifier": "magmortar",
    "generation": 4,
+   "types": [
+    "ほのお"
+   ],
    "eggGroups": [
     "ひとがた"
    ],
@@ -9571,6 +11195,10 @@
    "nameEn": "Togekiss",
    "identifier": "togekiss",
    "generation": 4,
+   "types": [
+    "フェアリー",
+    "ひこう"
+   ],
    "eggGroups": [
     "ひこう",
     "ようせい"
@@ -9592,6 +11220,10 @@
    "nameEn": "Yanmega",
    "identifier": "yanmega",
    "generation": 4,
+   "types": [
+    "むし",
+    "ひこう"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -9612,6 +11244,9 @@
    "nameEn": "Leafeon",
    "identifier": "leafeon",
    "generation": 4,
+   "types": [
+    "くさ"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -9634,6 +11269,9 @@
    "nameEn": "Glaceon",
    "identifier": "glaceon",
    "generation": 4,
+   "types": [
+    "こおり"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -9656,6 +11294,10 @@
    "nameEn": "Gliscor",
    "identifier": "gliscor",
    "generation": 4,
+   "types": [
+    "じめん",
+    "ひこう"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -9676,6 +11318,10 @@
    "nameEn": "Mamoswine",
    "identifier": "mamoswine",
    "generation": 4,
+   "types": [
+    "こおり",
+    "じめん"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -9697,6 +11343,9 @@
    "nameEn": "Porygon-Z",
    "identifier": "porygon-z",
    "generation": 4,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "こうぶつ"
    ],
@@ -9719,6 +11368,10 @@
    "nameEn": "Gallade",
    "identifier": "gallade",
    "generation": 4,
+   "types": [
+    "エスパー",
+    "かくとう"
+   ],
    "eggGroups": [
     "ひとがた",
     "ふていけい"
@@ -9742,6 +11395,10 @@
    "nameEn": "Probopass",
    "identifier": "probopass",
    "generation": 4,
+   "types": [
+    "いわ",
+    "はがね"
+   ],
    "eggGroups": [
     "こうぶつ"
    ],
@@ -9762,6 +11419,9 @@
    "nameEn": "Dusknoir",
    "identifier": "dusknoir",
    "generation": 4,
+   "types": [
+    "ゴースト"
+   ],
    "eggGroups": [
     "ふていけい"
    ],
@@ -9783,6 +11443,10 @@
    "nameEn": "Froslass",
    "identifier": "froslass",
    "generation": 4,
+   "types": [
+    "こおり",
+    "ゴースト"
+   ],
    "eggGroups": [
     "ようせい",
     "こうぶつ"
@@ -9806,6 +11470,10 @@
    "nameEn": "Rotom",
    "identifier": "rotom",
    "generation": 4,
+   "types": [
+    "でんき",
+    "ゴースト"
+   ],
    "eggGroups": [
     "ふていけい"
    ],
@@ -9828,6 +11496,9 @@
    "nameEn": "Uxie",
    "identifier": "uxie",
    "generation": 4,
+   "types": [
+    "エスパー"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -9849,6 +11520,9 @@
    "nameEn": "Mesprit",
    "identifier": "mesprit",
    "generation": 4,
+   "types": [
+    "エスパー"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -9870,6 +11544,9 @@
    "nameEn": "Azelf",
    "identifier": "azelf",
    "generation": 4,
+   "types": [
+    "エスパー"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -9891,6 +11568,10 @@
    "nameEn": "Dialga",
    "identifier": "dialga",
    "generation": 4,
+   "types": [
+    "はがね",
+    "ドラゴン"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -9912,6 +11593,10 @@
    "nameEn": "Palkia",
    "identifier": "palkia",
    "generation": 4,
+   "types": [
+    "みず",
+    "ドラゴン"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -9933,6 +11618,10 @@
    "nameEn": "Heatran",
    "identifier": "heatran",
    "generation": 4,
+   "types": [
+    "ほのお",
+    "はがね"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -9955,6 +11644,9 @@
    "nameEn": "Regigigas",
    "identifier": "regigigas",
    "generation": 4,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -9976,6 +11668,10 @@
    "nameEn": "Giratina",
    "identifier": "giratina",
    "generation": 4,
+   "types": [
+    "ゴースト",
+    "ドラゴン"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -9997,6 +11693,9 @@
    "nameEn": "Cresselia",
    "identifier": "cresselia",
    "generation": 4,
+   "types": [
+    "エスパー"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -10018,6 +11717,9 @@
    "nameEn": "Phione",
    "identifier": "phione",
    "generation": 4,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "ようせい"
@@ -10039,6 +11741,9 @@
    "nameEn": "Manaphy",
    "identifier": "manaphy",
    "generation": 4,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "ようせい"
@@ -10060,6 +11765,9 @@
    "nameEn": "Darkrai",
    "identifier": "darkrai",
    "generation": 4,
+   "types": [
+    "あく"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -10081,6 +11789,9 @@
    "nameEn": "Shaymin",
    "identifier": "shaymin",
    "generation": 4,
+   "types": [
+    "くさ"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -10101,6 +11812,9 @@
    "nameEn": "Arceus",
    "identifier": "arceus",
    "generation": 4,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -10121,6 +11835,10 @@
    "nameEn": "Victini",
    "identifier": "victini",
    "generation": 5,
+   "types": [
+    "エスパー",
+    "ほのお"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -10139,6 +11857,9 @@
    "nameEn": "Snivy",
    "identifier": "snivy",
    "generation": 5,
+   "types": [
+    "くさ"
+   ],
    "eggGroups": [
     "りくじょう",
     "しょくぶつ"
@@ -10158,6 +11879,9 @@
    "nameEn": "Servine",
    "identifier": "servine",
    "generation": 5,
+   "types": [
+    "くさ"
+   ],
    "eggGroups": [
     "りくじょう",
     "しょくぶつ"
@@ -10177,6 +11901,9 @@
    "nameEn": "Serperior",
    "identifier": "serperior",
    "generation": 5,
+   "types": [
+    "くさ"
+   ],
    "eggGroups": [
     "りくじょう",
     "しょくぶつ"
@@ -10196,6 +11923,9 @@
    "nameEn": "Tepig",
    "identifier": "tepig",
    "generation": 5,
+   "types": [
+    "ほのお"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -10215,6 +11945,10 @@
    "nameEn": "Pignite",
    "identifier": "pignite",
    "generation": 5,
+   "types": [
+    "ほのお",
+    "かくとう"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -10234,6 +11968,10 @@
    "nameEn": "Emboar",
    "identifier": "emboar",
    "generation": 5,
+   "types": [
+    "ほのお",
+    "かくとう"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -10253,6 +11991,9 @@
    "nameEn": "Oshawott",
    "identifier": "oshawott",
    "generation": 5,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -10272,6 +12013,9 @@
    "nameEn": "Dewott",
    "identifier": "dewott",
    "generation": 5,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -10291,6 +12035,9 @@
    "nameEn": "Samurott",
    "identifier": "samurott",
    "generation": 5,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -10310,6 +12057,9 @@
    "nameEn": "Patrat",
    "identifier": "patrat",
    "generation": 5,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -10328,6 +12078,9 @@
    "nameEn": "Watchog",
    "identifier": "watchog",
    "generation": 5,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -10346,6 +12099,9 @@
    "nameEn": "Lillipup",
    "identifier": "lillipup",
    "generation": 5,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -10364,6 +12120,9 @@
    "nameEn": "Herdier",
    "identifier": "herdier",
    "generation": 5,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -10382,6 +12141,9 @@
    "nameEn": "Stoutland",
    "identifier": "stoutland",
    "generation": 5,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -10400,6 +12162,9 @@
    "nameEn": "Purrloin",
    "identifier": "purrloin",
    "generation": 5,
+   "types": [
+    "あく"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -10419,6 +12184,9 @@
    "nameEn": "Liepard",
    "identifier": "liepard",
    "generation": 5,
+   "types": [
+    "あく"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -10438,6 +12206,9 @@
    "nameEn": "Pansage",
    "identifier": "pansage",
    "generation": 5,
+   "types": [
+    "くさ"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -10456,6 +12227,9 @@
    "nameEn": "Simisage",
    "identifier": "simisage",
    "generation": 5,
+   "types": [
+    "くさ"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -10474,6 +12248,9 @@
    "nameEn": "Pansear",
    "identifier": "pansear",
    "generation": 5,
+   "types": [
+    "ほのお"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -10492,6 +12269,9 @@
    "nameEn": "Simisear",
    "identifier": "simisear",
    "generation": 5,
+   "types": [
+    "ほのお"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -10510,6 +12290,9 @@
    "nameEn": "Panpour",
    "identifier": "panpour",
    "generation": 5,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -10528,6 +12311,9 @@
    "nameEn": "Simipour",
    "identifier": "simipour",
    "generation": 5,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -10546,6 +12332,9 @@
    "nameEn": "Munna",
    "identifier": "munna",
    "generation": 5,
+   "types": [
+    "エスパー"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -10565,6 +12354,9 @@
    "nameEn": "Musharna",
    "identifier": "musharna",
    "generation": 5,
+   "types": [
+    "エスパー"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -10584,6 +12376,10 @@
    "nameEn": "Pidove",
    "identifier": "pidove",
    "generation": 5,
+   "types": [
+    "ノーマル",
+    "ひこう"
+   ],
    "eggGroups": [
     "ひこう"
    ],
@@ -10602,6 +12398,10 @@
    "nameEn": "Tranquill",
    "identifier": "tranquill",
    "generation": 5,
+   "types": [
+    "ノーマル",
+    "ひこう"
+   ],
    "eggGroups": [
     "ひこう"
    ],
@@ -10620,6 +12420,10 @@
    "nameEn": "Unfezant",
    "identifier": "unfezant",
    "generation": 5,
+   "types": [
+    "ノーマル",
+    "ひこう"
+   ],
    "eggGroups": [
     "ひこう"
    ],
@@ -10638,6 +12442,9 @@
    "nameEn": "Blitzle",
    "identifier": "blitzle",
    "generation": 5,
+   "types": [
+    "でんき"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -10656,6 +12463,9 @@
    "nameEn": "Zebstrika",
    "identifier": "zebstrika",
    "generation": 5,
+   "types": [
+    "でんき"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -10674,6 +12484,9 @@
    "nameEn": "Roggenrola",
    "identifier": "roggenrola",
    "generation": 5,
+   "types": [
+    "いわ"
+   ],
    "eggGroups": [
     "こうぶつ"
    ],
@@ -10692,6 +12505,9 @@
    "nameEn": "Boldore",
    "identifier": "boldore",
    "generation": 5,
+   "types": [
+    "いわ"
+   ],
    "eggGroups": [
     "こうぶつ"
    ],
@@ -10710,6 +12526,9 @@
    "nameEn": "Gigalith",
    "identifier": "gigalith",
    "generation": 5,
+   "types": [
+    "いわ"
+   ],
    "eggGroups": [
     "こうぶつ"
    ],
@@ -10728,6 +12547,10 @@
    "nameEn": "Woobat",
    "identifier": "woobat",
    "generation": 5,
+   "types": [
+    "エスパー",
+    "ひこう"
+   ],
    "eggGroups": [
     "りくじょう",
     "ひこう"
@@ -10747,6 +12570,10 @@
    "nameEn": "Swoobat",
    "identifier": "swoobat",
    "generation": 5,
+   "types": [
+    "エスパー",
+    "ひこう"
+   ],
    "eggGroups": [
     "りくじょう",
     "ひこう"
@@ -10766,6 +12593,9 @@
    "nameEn": "Drilbur",
    "identifier": "drilbur",
    "generation": 5,
+   "types": [
+    "じめん"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -10786,6 +12616,10 @@
    "nameEn": "Excadrill",
    "identifier": "excadrill",
    "generation": 5,
+   "types": [
+    "じめん",
+    "はがね"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -10806,6 +12640,9 @@
    "nameEn": "Audino",
    "identifier": "audino",
    "generation": 5,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "ようせい"
    ],
@@ -10825,6 +12662,9 @@
    "nameEn": "Timburr",
    "identifier": "timburr",
    "generation": 5,
+   "types": [
+    "かくとう"
+   ],
    "eggGroups": [
     "ひとがた"
    ],
@@ -10844,6 +12684,9 @@
    "nameEn": "Gurdurr",
    "identifier": "gurdurr",
    "generation": 5,
+   "types": [
+    "かくとう"
+   ],
    "eggGroups": [
     "ひとがた"
    ],
@@ -10863,6 +12706,9 @@
    "nameEn": "Conkeldurr",
    "identifier": "conkeldurr",
    "generation": 5,
+   "types": [
+    "かくとう"
+   ],
    "eggGroups": [
     "ひとがた"
    ],
@@ -10882,6 +12728,9 @@
    "nameEn": "Tympole",
    "identifier": "tympole",
    "generation": 5,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう１"
    ],
@@ -10900,6 +12749,10 @@
    "nameEn": "Palpitoad",
    "identifier": "palpitoad",
    "generation": 5,
+   "types": [
+    "みず",
+    "じめん"
+   ],
    "eggGroups": [
     "すいちゅう１"
    ],
@@ -10918,6 +12771,10 @@
    "nameEn": "Seismitoad",
    "identifier": "seismitoad",
    "generation": 5,
+   "types": [
+    "みず",
+    "じめん"
+   ],
    "eggGroups": [
     "すいちゅう１"
    ],
@@ -10936,6 +12793,9 @@
    "nameEn": "Throh",
    "identifier": "throh",
    "generation": 5,
+   "types": [
+    "かくとう"
+   ],
    "eggGroups": [
     "ひとがた"
    ],
@@ -10955,6 +12815,9 @@
    "nameEn": "Sawk",
    "identifier": "sawk",
    "generation": 5,
+   "types": [
+    "かくとう"
+   ],
    "eggGroups": [
     "ひとがた"
    ],
@@ -10974,6 +12837,10 @@
    "nameEn": "Sewaddle",
    "identifier": "sewaddle",
    "generation": 5,
+   "types": [
+    "むし",
+    "くさ"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -10992,6 +12859,10 @@
    "nameEn": "Swadloon",
    "identifier": "swadloon",
    "generation": 5,
+   "types": [
+    "むし",
+    "くさ"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -11010,6 +12881,10 @@
    "nameEn": "Leavanny",
    "identifier": "leavanny",
    "generation": 5,
+   "types": [
+    "むし",
+    "くさ"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -11028,6 +12903,10 @@
    "nameEn": "Venipede",
    "identifier": "venipede",
    "generation": 5,
+   "types": [
+    "むし",
+    "どく"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -11047,6 +12926,10 @@
    "nameEn": "Whirlipede",
    "identifier": "whirlipede",
    "generation": 5,
+   "types": [
+    "むし",
+    "どく"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -11066,6 +12949,10 @@
    "nameEn": "Scolipede",
    "identifier": "scolipede",
    "generation": 5,
+   "types": [
+    "むし",
+    "どく"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -11085,6 +12972,10 @@
    "nameEn": "Cottonee",
    "identifier": "cottonee",
    "generation": 5,
+   "types": [
+    "くさ",
+    "フェアリー"
+   ],
    "eggGroups": [
     "しょくぶつ",
     "ようせい"
@@ -11105,6 +12996,10 @@
    "nameEn": "Whimsicott",
    "identifier": "whimsicott",
    "generation": 5,
+   "types": [
+    "くさ",
+    "フェアリー"
+   ],
    "eggGroups": [
     "しょくぶつ",
     "ようせい"
@@ -11125,6 +13020,9 @@
    "nameEn": "Petilil",
    "identifier": "petilil",
    "generation": 5,
+   "types": [
+    "くさ"
+   ],
    "eggGroups": [
     "しょくぶつ"
    ],
@@ -11145,6 +13043,9 @@
    "nameEn": "Lilligant",
    "identifier": "lilligant",
    "generation": 5,
+   "types": [
+    "くさ"
+   ],
    "eggGroups": [
     "しょくぶつ"
    ],
@@ -11165,6 +13066,9 @@
    "nameEn": "Basculin",
    "identifier": "basculin",
    "generation": 5,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう２"
    ],
@@ -11185,6 +13089,10 @@
    "nameEn": "Sandile",
    "identifier": "sandile",
    "generation": 5,
+   "types": [
+    "じめん",
+    "あく"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -11205,6 +13113,10 @@
    "nameEn": "Krokorok",
    "identifier": "krokorok",
    "generation": 5,
+   "types": [
+    "じめん",
+    "あく"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -11225,6 +13137,10 @@
    "nameEn": "Krookodile",
    "identifier": "krookodile",
    "generation": 5,
+   "types": [
+    "じめん",
+    "あく"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -11245,6 +13161,9 @@
    "nameEn": "Darumaka",
    "identifier": "darumaka",
    "generation": 5,
+   "types": [
+    "ほのお"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -11263,6 +13182,9 @@
    "nameEn": "Darmanitan",
    "identifier": "darmanitan",
    "generation": 5,
+   "types": [
+    "ほのお"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -11281,6 +13203,9 @@
    "nameEn": "Maractus",
    "identifier": "maractus",
    "generation": 5,
+   "types": [
+    "くさ"
+   ],
    "eggGroups": [
     "しょくぶつ"
    ],
@@ -11299,6 +13224,10 @@
    "nameEn": "Dwebble",
    "identifier": "dwebble",
    "generation": 5,
+   "types": [
+    "むし",
+    "いわ"
+   ],
    "eggGroups": [
     "むし",
     "こうぶつ"
@@ -11318,6 +13247,10 @@
    "nameEn": "Crustle",
    "identifier": "crustle",
    "generation": 5,
+   "types": [
+    "むし",
+    "いわ"
+   ],
    "eggGroups": [
     "むし",
     "こうぶつ"
@@ -11337,6 +13270,10 @@
    "nameEn": "Scraggy",
    "identifier": "scraggy",
    "generation": 5,
+   "types": [
+    "あく",
+    "かくとう"
+   ],
    "eggGroups": [
     "りくじょう",
     "ドラゴン"
@@ -11358,6 +13295,10 @@
    "nameEn": "Scrafty",
    "identifier": "scrafty",
    "generation": 5,
+   "types": [
+    "あく",
+    "かくとう"
+   ],
    "eggGroups": [
     "りくじょう",
     "ドラゴン"
@@ -11379,6 +13320,10 @@
    "nameEn": "Sigilyph",
    "identifier": "sigilyph",
    "generation": 5,
+   "types": [
+    "エスパー",
+    "ひこう"
+   ],
    "eggGroups": [
     "ひこう"
    ],
@@ -11397,6 +13342,9 @@
    "nameEn": "Yamask",
    "identifier": "yamask",
    "generation": 5,
+   "types": [
+    "ゴースト"
+   ],
    "eggGroups": [
     "こうぶつ",
     "ふていけい"
@@ -11417,6 +13365,9 @@
    "nameEn": "Cofagrigus",
    "identifier": "cofagrigus",
    "generation": 5,
+   "types": [
+    "ゴースト"
+   ],
    "eggGroups": [
     "こうぶつ",
     "ふていけい"
@@ -11437,6 +13388,10 @@
    "nameEn": "Tirtouga",
    "identifier": "tirtouga",
    "generation": 5,
+   "types": [
+    "みず",
+    "いわ"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "すいちゅう３"
@@ -11456,6 +13411,10 @@
    "nameEn": "Carracosta",
    "identifier": "carracosta",
    "generation": 5,
+   "types": [
+    "みず",
+    "いわ"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "すいちゅう３"
@@ -11475,6 +13434,10 @@
    "nameEn": "Archen",
    "identifier": "archen",
    "generation": 5,
+   "types": [
+    "いわ",
+    "ひこう"
+   ],
    "eggGroups": [
     "ひこう",
     "すいちゅう３"
@@ -11494,6 +13457,10 @@
    "nameEn": "Archeops",
    "identifier": "archeops",
    "generation": 5,
+   "types": [
+    "いわ",
+    "ひこう"
+   ],
    "eggGroups": [
     "ひこう",
     "すいちゅう３"
@@ -11513,6 +13480,9 @@
    "nameEn": "Trubbish",
    "identifier": "trubbish",
    "generation": 5,
+   "types": [
+    "どく"
+   ],
    "eggGroups": [
     "こうぶつ"
    ],
@@ -11532,6 +13502,9 @@
    "nameEn": "Garbodor",
    "identifier": "garbodor",
    "generation": 5,
+   "types": [
+    "どく"
+   ],
    "eggGroups": [
     "こうぶつ"
    ],
@@ -11551,6 +13524,9 @@
    "nameEn": "Zorua",
    "identifier": "zorua",
    "generation": 5,
+   "types": [
+    "あく"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -11571,6 +13547,9 @@
    "nameEn": "Zoroark",
    "identifier": "zoroark",
    "generation": 5,
+   "types": [
+    "あく"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -11591,6 +13570,9 @@
    "nameEn": "Minccino",
    "identifier": "minccino",
    "generation": 5,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -11610,6 +13592,9 @@
    "nameEn": "Cinccino",
    "identifier": "cinccino",
    "generation": 5,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -11629,6 +13614,9 @@
    "nameEn": "Gothita",
    "identifier": "gothita",
    "generation": 5,
+   "types": [
+    "エスパー"
+   ],
    "eggGroups": [
     "ひとがた"
    ],
@@ -11648,6 +13636,9 @@
    "nameEn": "Gothorita",
    "identifier": "gothorita",
    "generation": 5,
+   "types": [
+    "エスパー"
+   ],
    "eggGroups": [
     "ひとがた"
    ],
@@ -11667,6 +13658,9 @@
    "nameEn": "Gothitelle",
    "identifier": "gothitelle",
    "generation": 5,
+   "types": [
+    "エスパー"
+   ],
    "eggGroups": [
     "ひとがた"
    ],
@@ -11686,6 +13680,9 @@
    "nameEn": "Solosis",
    "identifier": "solosis",
    "generation": 5,
+   "types": [
+    "エスパー"
+   ],
    "eggGroups": [
     "ふていけい"
    ],
@@ -11705,6 +13702,9 @@
    "nameEn": "Duosion",
    "identifier": "duosion",
    "generation": 5,
+   "types": [
+    "エスパー"
+   ],
    "eggGroups": [
     "ふていけい"
    ],
@@ -11724,6 +13724,9 @@
    "nameEn": "Reuniclus",
    "identifier": "reuniclus",
    "generation": 5,
+   "types": [
+    "エスパー"
+   ],
    "eggGroups": [
     "ふていけい"
    ],
@@ -11743,6 +13746,10 @@
    "nameEn": "Ducklett",
    "identifier": "ducklett",
    "generation": 5,
+   "types": [
+    "みず",
+    "ひこう"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "ひこう"
@@ -11762,6 +13769,10 @@
    "nameEn": "Swanna",
    "identifier": "swanna",
    "generation": 5,
+   "types": [
+    "みず",
+    "ひこう"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "ひこう"
@@ -11781,6 +13792,9 @@
    "nameEn": "Vanillite",
    "identifier": "vanillite",
    "generation": 5,
+   "types": [
+    "こおり"
+   ],
    "eggGroups": [
     "こうぶつ"
    ],
@@ -11800,6 +13814,9 @@
    "nameEn": "Vanillish",
    "identifier": "vanillish",
    "generation": 5,
+   "types": [
+    "こおり"
+   ],
    "eggGroups": [
     "こうぶつ"
    ],
@@ -11819,6 +13836,9 @@
    "nameEn": "Vanilluxe",
    "identifier": "vanilluxe",
    "generation": 5,
+   "types": [
+    "こおり"
+   ],
    "eggGroups": [
     "こうぶつ"
    ],
@@ -11838,6 +13858,10 @@
    "nameEn": "Deerling",
    "identifier": "deerling",
    "generation": 5,
+   "types": [
+    "ノーマル",
+    "くさ"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -11856,6 +13880,10 @@
    "nameEn": "Sawsbuck",
    "identifier": "sawsbuck",
    "generation": 5,
+   "types": [
+    "ノーマル",
+    "くさ"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -11874,6 +13902,10 @@
    "nameEn": "Emolga",
    "identifier": "emolga",
    "generation": 5,
+   "types": [
+    "でんき",
+    "ひこう"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -11893,6 +13925,9 @@
    "nameEn": "Karrablast",
    "identifier": "karrablast",
    "generation": 5,
+   "types": [
+    "むし"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -11911,6 +13946,10 @@
    "nameEn": "Escavalier",
    "identifier": "escavalier",
    "generation": 5,
+   "types": [
+    "むし",
+    "はがね"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -11929,6 +13968,10 @@
    "nameEn": "Foongus",
    "identifier": "foongus",
    "generation": 5,
+   "types": [
+    "くさ",
+    "どく"
+   ],
    "eggGroups": [
     "しょくぶつ"
    ],
@@ -11949,6 +13992,10 @@
    "nameEn": "Amoonguss",
    "identifier": "amoonguss",
    "generation": 5,
+   "types": [
+    "くさ",
+    "どく"
+   ],
    "eggGroups": [
     "しょくぶつ"
    ],
@@ -11969,6 +14016,10 @@
    "nameEn": "Frillish",
    "identifier": "frillish",
    "generation": 5,
+   "types": [
+    "みず",
+    "ゴースト"
+   ],
    "eggGroups": [
     "ふていけい"
    ],
@@ -11987,6 +14038,10 @@
    "nameEn": "Jellicent",
    "identifier": "jellicent",
    "generation": 5,
+   "types": [
+    "みず",
+    "ゴースト"
+   ],
    "eggGroups": [
     "ふていけい"
    ],
@@ -12005,6 +14060,9 @@
    "nameEn": "Alomomola",
    "identifier": "alomomola",
    "generation": 5,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "すいちゅう２"
@@ -12024,6 +14082,10 @@
    "nameEn": "Joltik",
    "identifier": "joltik",
    "generation": 5,
+   "types": [
+    "むし",
+    "でんき"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -12043,6 +14105,10 @@
    "nameEn": "Galvantula",
    "identifier": "galvantula",
    "generation": 5,
+   "types": [
+    "むし",
+    "でんき"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -12062,6 +14128,10 @@
    "nameEn": "Ferroseed",
    "identifier": "ferroseed",
    "generation": 5,
+   "types": [
+    "くさ",
+    "はがね"
+   ],
    "eggGroups": [
     "しょくぶつ",
     "こうぶつ"
@@ -12081,6 +14151,10 @@
    "nameEn": "Ferrothorn",
    "identifier": "ferrothorn",
    "generation": 5,
+   "types": [
+    "くさ",
+    "はがね"
+   ],
    "eggGroups": [
     "しょくぶつ",
     "こうぶつ"
@@ -12100,6 +14174,9 @@
    "nameEn": "Klink",
    "identifier": "klink",
    "generation": 5,
+   "types": [
+    "はがね"
+   ],
    "eggGroups": [
     "こうぶつ"
    ],
@@ -12118,6 +14195,9 @@
    "nameEn": "Klang",
    "identifier": "klang",
    "generation": 5,
+   "types": [
+    "はがね"
+   ],
    "eggGroups": [
     "こうぶつ"
    ],
@@ -12136,6 +14216,9 @@
    "nameEn": "Klinklang",
    "identifier": "klinklang",
    "generation": 5,
+   "types": [
+    "はがね"
+   ],
    "eggGroups": [
     "こうぶつ"
    ],
@@ -12154,6 +14237,9 @@
    "nameEn": "Tynamo",
    "identifier": "tynamo",
    "generation": 5,
+   "types": [
+    "でんき"
+   ],
    "eggGroups": [
     "ふていけい"
    ],
@@ -12173,6 +14259,9 @@
    "nameEn": "Eelektrik",
    "identifier": "eelektrik",
    "generation": 5,
+   "types": [
+    "でんき"
+   ],
    "eggGroups": [
     "ふていけい"
    ],
@@ -12192,6 +14281,9 @@
    "nameEn": "Eelektross",
    "identifier": "eelektross",
    "generation": 5,
+   "types": [
+    "でんき"
+   ],
    "eggGroups": [
     "ふていけい"
    ],
@@ -12211,6 +14303,9 @@
    "nameEn": "Elgyem",
    "identifier": "elgyem",
    "generation": 5,
+   "types": [
+    "エスパー"
+   ],
    "eggGroups": [
     "ひとがた"
    ],
@@ -12229,6 +14324,9 @@
    "nameEn": "Beheeyem",
    "identifier": "beheeyem",
    "generation": 5,
+   "types": [
+    "エスパー"
+   ],
    "eggGroups": [
     "ひとがた"
    ],
@@ -12247,6 +14345,10 @@
    "nameEn": "Litwick",
    "identifier": "litwick",
    "generation": 5,
+   "types": [
+    "ゴースト",
+    "ほのお"
+   ],
    "eggGroups": [
     "ふていけい"
    ],
@@ -12267,6 +14369,10 @@
    "nameEn": "Lampent",
    "identifier": "lampent",
    "generation": 5,
+   "types": [
+    "ゴースト",
+    "ほのお"
+   ],
    "eggGroups": [
     "ふていけい"
    ],
@@ -12287,6 +14393,10 @@
    "nameEn": "Chandelure",
    "identifier": "chandelure",
    "generation": 5,
+   "types": [
+    "ゴースト",
+    "ほのお"
+   ],
    "eggGroups": [
     "ふていけい"
    ],
@@ -12307,6 +14417,9 @@
    "nameEn": "Axew",
    "identifier": "axew",
    "generation": 5,
+   "types": [
+    "ドラゴン"
+   ],
    "eggGroups": [
     "かいじゅう",
     "ドラゴン"
@@ -12327,6 +14440,9 @@
    "nameEn": "Fraxure",
    "identifier": "fraxure",
    "generation": 5,
+   "types": [
+    "ドラゴン"
+   ],
    "eggGroups": [
     "かいじゅう",
     "ドラゴン"
@@ -12347,6 +14463,9 @@
    "nameEn": "Haxorus",
    "identifier": "haxorus",
    "generation": 5,
+   "types": [
+    "ドラゴン"
+   ],
    "eggGroups": [
     "かいじゅう",
     "ドラゴン"
@@ -12367,6 +14486,9 @@
    "nameEn": "Cubchoo",
    "identifier": "cubchoo",
    "generation": 5,
+   "types": [
+    "こおり"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -12386,6 +14508,9 @@
    "nameEn": "Beartic",
    "identifier": "beartic",
    "generation": 5,
+   "types": [
+    "こおり"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -12405,6 +14530,9 @@
    "nameEn": "Cryogonal",
    "identifier": "cryogonal",
    "generation": 5,
+   "types": [
+    "こおり"
+   ],
    "eggGroups": [
     "こうぶつ"
    ],
@@ -12425,6 +14553,9 @@
    "nameEn": "Shelmet",
    "identifier": "shelmet",
    "generation": 5,
+   "types": [
+    "むし"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -12443,6 +14574,9 @@
    "nameEn": "Accelgor",
    "identifier": "accelgor",
    "generation": 5,
+   "types": [
+    "むし"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -12461,6 +14595,10 @@
    "nameEn": "Stunfisk",
    "identifier": "stunfisk",
    "generation": 5,
+   "types": [
+    "じめん",
+    "でんき"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "ふていけい"
@@ -12481,6 +14619,9 @@
    "nameEn": "Mienfoo",
    "identifier": "mienfoo",
    "generation": 5,
+   "types": [
+    "かくとう"
+   ],
    "eggGroups": [
     "りくじょう",
     "ひとがた"
@@ -12501,6 +14642,9 @@
    "nameEn": "Mienshao",
    "identifier": "mienshao",
    "generation": 5,
+   "types": [
+    "かくとう"
+   ],
    "eggGroups": [
     "りくじょう",
     "ひとがた"
@@ -12521,6 +14665,9 @@
    "nameEn": "Druddigon",
    "identifier": "druddigon",
    "generation": 5,
+   "types": [
+    "ドラゴン"
+   ],
    "eggGroups": [
     "ドラゴン",
     "かいじゅう"
@@ -12540,6 +14687,10 @@
    "nameEn": "Golett",
    "identifier": "golett",
    "generation": 5,
+   "types": [
+    "じめん",
+    "ゴースト"
+   ],
    "eggGroups": [
     "こうぶつ"
    ],
@@ -12560,6 +14711,10 @@
    "nameEn": "Golurk",
    "identifier": "golurk",
    "generation": 5,
+   "types": [
+    "じめん",
+    "ゴースト"
+   ],
    "eggGroups": [
     "こうぶつ"
    ],
@@ -12580,6 +14735,10 @@
    "nameEn": "Pawniard",
    "identifier": "pawniard",
    "generation": 5,
+   "types": [
+    "あく",
+    "はがね"
+   ],
    "eggGroups": [
     "ひとがた"
    ],
@@ -12599,6 +14758,10 @@
    "nameEn": "Bisharp",
    "identifier": "bisharp",
    "generation": 5,
+   "types": [
+    "あく",
+    "はがね"
+   ],
    "eggGroups": [
     "ひとがた"
    ],
@@ -12618,6 +14781,9 @@
    "nameEn": "Bouffalant",
    "identifier": "bouffalant",
    "generation": 5,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -12636,6 +14802,10 @@
    "nameEn": "Rufflet",
    "identifier": "rufflet",
    "generation": 5,
+   "types": [
+    "ノーマル",
+    "ひこう"
+   ],
    "eggGroups": [
     "ひこう"
    ],
@@ -12656,6 +14826,10 @@
    "nameEn": "Braviary",
    "identifier": "braviary",
    "generation": 5,
+   "types": [
+    "ノーマル",
+    "ひこう"
+   ],
    "eggGroups": [
     "ひこう"
    ],
@@ -12676,6 +14850,10 @@
    "nameEn": "Vullaby",
    "identifier": "vullaby",
    "generation": 5,
+   "types": [
+    "あく",
+    "ひこう"
+   ],
    "eggGroups": [
     "ひこう"
    ],
@@ -12695,6 +14873,10 @@
    "nameEn": "Mandibuzz",
    "identifier": "mandibuzz",
    "generation": 5,
+   "types": [
+    "あく",
+    "ひこう"
+   ],
    "eggGroups": [
     "ひこう"
    ],
@@ -12714,6 +14896,9 @@
    "nameEn": "Heatmor",
    "identifier": "heatmor",
    "generation": 5,
+   "types": [
+    "ほのお"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -12732,6 +14917,10 @@
    "nameEn": "Durant",
    "identifier": "durant",
    "generation": 5,
+   "types": [
+    "むし",
+    "はがね"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -12750,6 +14939,10 @@
    "nameEn": "Deino",
    "identifier": "deino",
    "generation": 5,
+   "types": [
+    "あく",
+    "ドラゴン"
+   ],
    "eggGroups": [
     "ドラゴン"
    ],
@@ -12769,6 +14962,10 @@
    "nameEn": "Zweilous",
    "identifier": "zweilous",
    "generation": 5,
+   "types": [
+    "あく",
+    "ドラゴン"
+   ],
    "eggGroups": [
     "ドラゴン"
    ],
@@ -12788,6 +14985,10 @@
    "nameEn": "Hydreigon",
    "identifier": "hydreigon",
    "generation": 5,
+   "types": [
+    "あく",
+    "ドラゴン"
+   ],
    "eggGroups": [
     "ドラゴン"
    ],
@@ -12807,6 +15008,10 @@
    "nameEn": "Larvesta",
    "identifier": "larvesta",
    "generation": 5,
+   "types": [
+    "むし",
+    "ほのお"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -12826,6 +15031,10 @@
    "nameEn": "Volcarona",
    "identifier": "volcarona",
    "generation": 5,
+   "types": [
+    "むし",
+    "ほのお"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -12845,6 +15054,10 @@
    "nameEn": "Cobalion",
    "identifier": "cobalion",
    "generation": 5,
+   "types": [
+    "はがね",
+    "かくとう"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -12865,6 +15078,10 @@
    "nameEn": "Terrakion",
    "identifier": "terrakion",
    "generation": 5,
+   "types": [
+    "いわ",
+    "かくとう"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -12885,6 +15102,10 @@
    "nameEn": "Virizion",
    "identifier": "virizion",
    "generation": 5,
+   "types": [
+    "くさ",
+    "かくとう"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -12905,6 +15126,9 @@
    "nameEn": "Tornadus",
    "identifier": "tornadus",
    "generation": 5,
+   "types": [
+    "ひこう"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -12925,6 +15149,10 @@
    "nameEn": "Thundurus",
    "identifier": "thundurus",
    "generation": 5,
+   "types": [
+    "でんき",
+    "ひこう"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -12945,6 +15173,10 @@
    "nameEn": "Reshiram",
    "identifier": "reshiram",
    "generation": 5,
+   "types": [
+    "ドラゴン",
+    "ほのお"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -12964,6 +15196,10 @@
    "nameEn": "Zekrom",
    "identifier": "zekrom",
    "generation": 5,
+   "types": [
+    "ドラゴン",
+    "でんき"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -12983,6 +15219,10 @@
    "nameEn": "Landorus",
    "identifier": "landorus",
    "generation": 5,
+   "types": [
+    "じめん",
+    "ひこう"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -13003,6 +15243,10 @@
    "nameEn": "Kyurem",
    "identifier": "kyurem",
    "generation": 5,
+   "types": [
+    "ドラゴン",
+    "こおり"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -13022,6 +15266,10 @@
    "nameEn": "Keldeo",
    "identifier": "keldeo",
    "generation": 5,
+   "types": [
+    "みず",
+    "かくとう"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -13042,6 +15290,10 @@
    "nameEn": "Meloetta",
    "identifier": "meloetta",
    "generation": 5,
+   "types": [
+    "ノーマル",
+    "エスパー"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -13061,6 +15313,10 @@
    "nameEn": "Genesect",
    "identifier": "genesect",
    "generation": 5,
+   "types": [
+    "むし",
+    "はがね"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -13080,6 +15336,9 @@
    "nameEn": "Chespin",
    "identifier": "chespin",
    "generation": 6,
+   "types": [
+    "くさ"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -13099,6 +15358,9 @@
    "nameEn": "Quilladin",
    "identifier": "quilladin",
    "generation": 6,
+   "types": [
+    "くさ"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -13118,6 +15380,10 @@
    "nameEn": "Chesnaught",
    "identifier": "chesnaught",
    "generation": 6,
+   "types": [
+    "くさ",
+    "かくとう"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -13137,6 +15403,9 @@
    "nameEn": "Fennekin",
    "identifier": "fennekin",
    "generation": 6,
+   "types": [
+    "ほのお"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -13156,6 +15425,9 @@
    "nameEn": "Braixen",
    "identifier": "braixen",
    "generation": 6,
+   "types": [
+    "ほのお"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -13175,6 +15447,10 @@
    "nameEn": "Delphox",
    "identifier": "delphox",
    "generation": 6,
+   "types": [
+    "ほのお",
+    "エスパー"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -13194,6 +15470,9 @@
    "nameEn": "Froakie",
    "identifier": "froakie",
    "generation": 6,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう１"
    ],
@@ -13213,6 +15492,9 @@
    "nameEn": "Frogadier",
    "identifier": "frogadier",
    "generation": 6,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう１"
    ],
@@ -13232,6 +15514,10 @@
    "nameEn": "Greninja",
    "identifier": "greninja",
    "generation": 6,
+   "types": [
+    "みず",
+    "あく"
+   ],
    "eggGroups": [
     "すいちゅう１"
    ],
@@ -13251,6 +15537,9 @@
    "nameEn": "Bunnelby",
    "identifier": "bunnelby",
    "generation": 6,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -13270,6 +15559,10 @@
    "nameEn": "Diggersby",
    "identifier": "diggersby",
    "generation": 6,
+   "types": [
+    "ノーマル",
+    "じめん"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -13289,6 +15582,10 @@
    "nameEn": "Fletchling",
    "identifier": "fletchling",
    "generation": 6,
+   "types": [
+    "ノーマル",
+    "ひこう"
+   ],
    "eggGroups": [
     "ひこう"
    ],
@@ -13309,6 +15606,10 @@
    "nameEn": "Fletchinder",
    "identifier": "fletchinder",
    "generation": 6,
+   "types": [
+    "ほのお",
+    "ひこう"
+   ],
    "eggGroups": [
     "ひこう"
    ],
@@ -13329,6 +15630,10 @@
    "nameEn": "Talonflame",
    "identifier": "talonflame",
    "generation": 6,
+   "types": [
+    "ほのお",
+    "ひこう"
+   ],
    "eggGroups": [
     "ひこう"
    ],
@@ -13349,6 +15654,9 @@
    "nameEn": "Scatterbug",
    "identifier": "scatterbug",
    "generation": 6,
+   "types": [
+    "むし"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -13368,6 +15676,9 @@
    "nameEn": "Spewpa",
    "identifier": "spewpa",
    "generation": 6,
+   "types": [
+    "むし"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -13387,6 +15698,10 @@
    "nameEn": "Vivillon",
    "identifier": "vivillon",
    "generation": 6,
+   "types": [
+    "むし",
+    "ひこう"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -13406,6 +15721,10 @@
    "nameEn": "Litleo",
    "identifier": "litleo",
    "generation": 6,
+   "types": [
+    "ほのお",
+    "ノーマル"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -13425,6 +15744,10 @@
    "nameEn": "Pyroar",
    "identifier": "pyroar",
    "generation": 6,
+   "types": [
+    "ほのお",
+    "ノーマル"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -13444,6 +15767,9 @@
    "nameEn": "Flabébé",
    "identifier": "flabebe",
    "generation": 6,
+   "types": [
+    "フェアリー"
+   ],
    "eggGroups": [
     "ようせい"
    ],
@@ -13463,6 +15789,9 @@
    "nameEn": "Floette",
    "identifier": "floette",
    "generation": 6,
+   "types": [
+    "フェアリー"
+   ],
    "eggGroups": [
     "ようせい"
    ],
@@ -13482,6 +15811,9 @@
    "nameEn": "Florges",
    "identifier": "florges",
    "generation": 6,
+   "types": [
+    "フェアリー"
+   ],
    "eggGroups": [
     "ようせい"
    ],
@@ -13501,6 +15833,9 @@
    "nameEn": "Skiddo",
    "identifier": "skiddo",
    "generation": 6,
+   "types": [
+    "くさ"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -13520,6 +15855,9 @@
    "nameEn": "Gogoat",
    "identifier": "gogoat",
    "generation": 6,
+   "types": [
+    "くさ"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -13539,6 +15877,9 @@
    "nameEn": "Pancham",
    "identifier": "pancham",
    "generation": 6,
+   "types": [
+    "かくとう"
+   ],
    "eggGroups": [
     "りくじょう",
     "ひとがた"
@@ -13559,6 +15900,10 @@
    "nameEn": "Pangoro",
    "identifier": "pangoro",
    "generation": 6,
+   "types": [
+    "かくとう",
+    "あく"
+   ],
    "eggGroups": [
     "りくじょう",
     "ひとがた"
@@ -13579,6 +15924,9 @@
    "nameEn": "Furfrou",
    "identifier": "furfrou",
    "generation": 6,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -13597,6 +15945,9 @@
    "nameEn": "Espurr",
    "identifier": "espurr",
    "generation": 6,
+   "types": [
+    "エスパー"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -13617,6 +15968,9 @@
    "nameEn": "Meowstic",
    "identifier": "meowstic",
    "generation": 6,
+   "types": [
+    "エスパー"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -13637,6 +15991,10 @@
    "nameEn": "Honedge",
    "identifier": "honedge",
    "generation": 6,
+   "types": [
+    "はがね",
+    "ゴースト"
+   ],
    "eggGroups": [
     "こうぶつ"
    ],
@@ -13656,6 +16014,10 @@
    "nameEn": "Doublade",
    "identifier": "doublade",
    "generation": 6,
+   "types": [
+    "はがね",
+    "ゴースト"
+   ],
    "eggGroups": [
     "こうぶつ"
    ],
@@ -13675,6 +16037,10 @@
    "nameEn": "Aegislash",
    "identifier": "aegislash",
    "generation": 6,
+   "types": [
+    "はがね",
+    "ゴースト"
+   ],
    "eggGroups": [
     "こうぶつ"
    ],
@@ -13694,6 +16060,9 @@
    "nameEn": "Spritzee",
    "identifier": "spritzee",
    "generation": 6,
+   "types": [
+    "フェアリー"
+   ],
    "eggGroups": [
     "ようせい"
    ],
@@ -13713,6 +16082,9 @@
    "nameEn": "Aromatisse",
    "identifier": "aromatisse",
    "generation": 6,
+   "types": [
+    "フェアリー"
+   ],
    "eggGroups": [
     "ようせい"
    ],
@@ -13732,6 +16104,9 @@
    "nameEn": "Swirlix",
    "identifier": "swirlix",
    "generation": 6,
+   "types": [
+    "フェアリー"
+   ],
    "eggGroups": [
     "ようせい"
    ],
@@ -13751,6 +16126,9 @@
    "nameEn": "Slurpuff",
    "identifier": "slurpuff",
    "generation": 6,
+   "types": [
+    "フェアリー"
+   ],
    "eggGroups": [
     "ようせい"
    ],
@@ -13770,6 +16148,10 @@
    "nameEn": "Inkay",
    "identifier": "inkay",
    "generation": 6,
+   "types": [
+    "あく",
+    "エスパー"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "すいちゅう２"
@@ -13791,6 +16173,10 @@
    "nameEn": "Malamar",
    "identifier": "malamar",
    "generation": 6,
+   "types": [
+    "あく",
+    "エスパー"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "すいちゅう２"
@@ -13812,6 +16198,10 @@
    "nameEn": "Binacle",
    "identifier": "binacle",
    "generation": 6,
+   "types": [
+    "いわ",
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう３"
    ],
@@ -13831,6 +16221,10 @@
    "nameEn": "Barbaracle",
    "identifier": "barbaracle",
    "generation": 6,
+   "types": [
+    "いわ",
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう３"
    ],
@@ -13850,6 +16244,10 @@
    "nameEn": "Skrelp",
    "identifier": "skrelp",
    "generation": 6,
+   "types": [
+    "どく",
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "ドラゴン"
@@ -13871,6 +16269,10 @@
    "nameEn": "Dragalge",
    "identifier": "dragalge",
    "generation": 6,
+   "types": [
+    "どく",
+    "ドラゴン"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "ドラゴン"
@@ -13892,6 +16294,9 @@
    "nameEn": "Clauncher",
    "identifier": "clauncher",
    "generation": 6,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "すいちゅう３"
@@ -13913,6 +16318,9 @@
    "nameEn": "Clawitzer",
    "identifier": "clawitzer",
    "generation": 6,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "すいちゅう３"
@@ -13934,6 +16342,10 @@
    "nameEn": "Helioptile",
    "identifier": "helioptile",
    "generation": 6,
+   "types": [
+    "でんき",
+    "ノーマル"
+   ],
    "eggGroups": [
     "かいじゅう",
     "ドラゴン"
@@ -13954,6 +16366,10 @@
    "nameEn": "Heliolisk",
    "identifier": "heliolisk",
    "generation": 6,
+   "types": [
+    "でんき",
+    "ノーマル"
+   ],
    "eggGroups": [
     "かいじゅう",
     "ドラゴン"
@@ -13974,6 +16390,10 @@
    "nameEn": "Tyrunt",
    "identifier": "tyrunt",
    "generation": 6,
+   "types": [
+    "いわ",
+    "ドラゴン"
+   ],
    "eggGroups": [
     "かいじゅう",
     "ドラゴン"
@@ -13994,6 +16414,10 @@
    "nameEn": "Tyrantrum",
    "identifier": "tyrantrum",
    "generation": 6,
+   "types": [
+    "いわ",
+    "ドラゴン"
+   ],
    "eggGroups": [
     "かいじゅう",
     "ドラゴン"
@@ -14014,6 +16438,10 @@
    "nameEn": "Amaura",
    "identifier": "amaura",
    "generation": 6,
+   "types": [
+    "いわ",
+    "こおり"
+   ],
    "eggGroups": [
     "かいじゅう"
    ],
@@ -14033,6 +16461,10 @@
    "nameEn": "Aurorus",
    "identifier": "aurorus",
    "generation": 6,
+   "types": [
+    "いわ",
+    "こおり"
+   ],
    "eggGroups": [
     "かいじゅう"
    ],
@@ -14052,6 +16484,9 @@
    "nameEn": "Sylveon",
    "identifier": "sylveon",
    "generation": 6,
+   "types": [
+    "フェアリー"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -14073,6 +16508,10 @@
    "nameEn": "Hawlucha",
    "identifier": "hawlucha",
    "generation": 6,
+   "types": [
+    "かくとう",
+    "ひこう"
+   ],
    "eggGroups": [
     "ひこう",
     "ひとがた"
@@ -14094,6 +16533,10 @@
    "nameEn": "Dedenne",
    "identifier": "dedenne",
    "generation": 6,
+   "types": [
+    "でんき",
+    "フェアリー"
+   ],
    "eggGroups": [
     "りくじょう",
     "ようせい"
@@ -14115,6 +16558,10 @@
    "nameEn": "Carbink",
    "identifier": "carbink",
    "generation": 6,
+   "types": [
+    "いわ",
+    "フェアリー"
+   ],
    "eggGroups": [
     "ようせい",
     "こうぶつ"
@@ -14136,6 +16583,9 @@
    "nameEn": "Goomy",
    "identifier": "goomy",
    "generation": 6,
+   "types": [
+    "ドラゴン"
+   ],
    "eggGroups": [
     "ドラゴン"
    ],
@@ -14157,6 +16607,9 @@
    "nameEn": "Sliggoo",
    "identifier": "sliggoo",
    "generation": 6,
+   "types": [
+    "ドラゴン"
+   ],
    "eggGroups": [
     "ドラゴン"
    ],
@@ -14178,6 +16631,9 @@
    "nameEn": "Goodra",
    "identifier": "goodra",
    "generation": 6,
+   "types": [
+    "ドラゴン"
+   ],
    "eggGroups": [
     "ドラゴン"
    ],
@@ -14199,6 +16655,10 @@
    "nameEn": "Klefki",
    "identifier": "klefki",
    "generation": 6,
+   "types": [
+    "はがね",
+    "フェアリー"
+   ],
    "eggGroups": [
     "こうぶつ"
    ],
@@ -14219,6 +16679,10 @@
    "nameEn": "Phantump",
    "identifier": "phantump",
    "generation": 6,
+   "types": [
+    "ゴースト",
+    "くさ"
+   ],
    "eggGroups": [
     "しょくぶつ",
     "ふていけい"
@@ -14240,6 +16704,10 @@
    "nameEn": "Trevenant",
    "identifier": "trevenant",
    "generation": 6,
+   "types": [
+    "ゴースト",
+    "くさ"
+   ],
    "eggGroups": [
     "しょくぶつ",
     "ふていけい"
@@ -14261,6 +16729,10 @@
    "nameEn": "Pumpkaboo",
    "identifier": "pumpkaboo",
    "generation": 6,
+   "types": [
+    "ゴースト",
+    "くさ"
+   ],
    "eggGroups": [
     "ふていけい"
    ],
@@ -14280,6 +16752,10 @@
    "nameEn": "Gourgeist",
    "identifier": "gourgeist",
    "generation": 6,
+   "types": [
+    "ゴースト",
+    "くさ"
+   ],
    "eggGroups": [
     "ふていけい"
    ],
@@ -14299,6 +16775,9 @@
    "nameEn": "Bergmite",
    "identifier": "bergmite",
    "generation": 6,
+   "types": [
+    "こおり"
+   ],
    "eggGroups": [
     "かいじゅう",
     "こうぶつ"
@@ -14321,6 +16800,9 @@
    "nameEn": "Avalugg",
    "identifier": "avalugg",
    "generation": 6,
+   "types": [
+    "こおり"
+   ],
    "eggGroups": [
     "かいじゅう",
     "こうぶつ"
@@ -14343,6 +16825,10 @@
    "nameEn": "Noibat",
    "identifier": "noibat",
    "generation": 6,
+   "types": [
+    "ひこう",
+    "ドラゴン"
+   ],
    "eggGroups": [
     "ひこう",
     "ドラゴン"
@@ -14364,6 +16850,10 @@
    "nameEn": "Noivern",
    "identifier": "noivern",
    "generation": 6,
+   "types": [
+    "ひこう",
+    "ドラゴン"
+   ],
    "eggGroups": [
     "ひこう",
     "ドラゴン"
@@ -14385,6 +16875,9 @@
    "nameEn": "Xerneas",
    "identifier": "xerneas",
    "generation": 6,
+   "types": [
+    "フェアリー"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -14404,6 +16897,10 @@
    "nameEn": "Yveltal",
    "identifier": "yveltal",
    "generation": 6,
+   "types": [
+    "あく",
+    "ひこう"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -14423,6 +16920,10 @@
    "nameEn": "Zygarde",
    "identifier": "zygarde",
    "generation": 6,
+   "types": [
+    "ドラゴン",
+    "じめん"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -14442,6 +16943,10 @@
    "nameEn": "Diancie",
    "identifier": "diancie",
    "generation": 6,
+   "types": [
+    "いわ",
+    "フェアリー"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -14462,6 +16967,10 @@
    "nameEn": "Hoopa",
    "identifier": "hoopa",
    "generation": 6,
+   "types": [
+    "エスパー",
+    "ゴースト"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -14481,6 +16990,10 @@
    "nameEn": "Volcanion",
    "identifier": "volcanion",
    "generation": 6,
+   "types": [
+    "ほのお",
+    "みず"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -14501,6 +17014,10 @@
    "nameEn": "Rowlet",
    "identifier": "rowlet",
    "generation": 7,
+   "types": [
+    "くさ",
+    "ひこう"
+   ],
    "eggGroups": [
     "ひこう"
    ],
@@ -14521,6 +17038,10 @@
    "nameEn": "Dartrix",
    "identifier": "dartrix",
    "generation": 7,
+   "types": [
+    "くさ",
+    "ひこう"
+   ],
    "eggGroups": [
     "ひこう"
    ],
@@ -14541,6 +17062,10 @@
    "nameEn": "Decidueye",
    "identifier": "decidueye",
    "generation": 7,
+   "types": [
+    "くさ",
+    "ゴースト"
+   ],
    "eggGroups": [
     "ひこう"
    ],
@@ -14561,6 +17086,9 @@
    "nameEn": "Litten",
    "identifier": "litten",
    "generation": 7,
+   "types": [
+    "ほのお"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -14580,6 +17108,9 @@
    "nameEn": "Torracat",
    "identifier": "torracat",
    "generation": 7,
+   "types": [
+    "ほのお"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -14599,6 +17130,10 @@
    "nameEn": "Incineroar",
    "identifier": "incineroar",
    "generation": 7,
+   "types": [
+    "ほのお",
+    "あく"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -14618,6 +17153,9 @@
    "nameEn": "Popplio",
    "identifier": "popplio",
    "generation": 7,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "りくじょう"
@@ -14638,6 +17176,9 @@
    "nameEn": "Brionne",
    "identifier": "brionne",
    "generation": 7,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "りくじょう"
@@ -14658,6 +17199,10 @@
    "nameEn": "Primarina",
    "identifier": "primarina",
    "generation": 7,
+   "types": [
+    "みず",
+    "フェアリー"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "りくじょう"
@@ -14678,6 +17223,10 @@
    "nameEn": "Pikipek",
    "identifier": "pikipek",
    "generation": 7,
+   "types": [
+    "ノーマル",
+    "ひこう"
+   ],
    "eggGroups": [
     "ひこう"
    ],
@@ -14696,6 +17245,10 @@
    "nameEn": "Trumbeak",
    "identifier": "trumbeak",
    "generation": 7,
+   "types": [
+    "ノーマル",
+    "ひこう"
+   ],
    "eggGroups": [
     "ひこう"
    ],
@@ -14714,6 +17267,10 @@
    "nameEn": "Toucannon",
    "identifier": "toucannon",
    "generation": 7,
+   "types": [
+    "ノーマル",
+    "ひこう"
+   ],
    "eggGroups": [
     "ひこう"
    ],
@@ -14732,6 +17289,9 @@
    "nameEn": "Yungoos",
    "identifier": "yungoos",
    "generation": 7,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -14750,6 +17310,9 @@
    "nameEn": "Gumshoos",
    "identifier": "gumshoos",
    "generation": 7,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -14768,6 +17331,9 @@
    "nameEn": "Grubbin",
    "identifier": "grubbin",
    "generation": 7,
+   "types": [
+    "むし"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -14787,6 +17353,10 @@
    "nameEn": "Charjabug",
    "identifier": "charjabug",
    "generation": 7,
+   "types": [
+    "むし",
+    "でんき"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -14806,6 +17376,10 @@
    "nameEn": "Vikavolt",
    "identifier": "vikavolt",
    "generation": 7,
+   "types": [
+    "むし",
+    "でんき"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -14825,6 +17399,9 @@
    "nameEn": "Crabrawler",
    "identifier": "crabrawler",
    "generation": 7,
+   "types": [
+    "かくとう"
+   ],
    "eggGroups": [
     "すいちゅう３"
    ],
@@ -14844,6 +17421,10 @@
    "nameEn": "Crabominable",
    "identifier": "crabominable",
    "generation": 7,
+   "types": [
+    "かくとう",
+    "こおり"
+   ],
    "eggGroups": [
     "すいちゅう３"
    ],
@@ -14863,6 +17444,10 @@
    "nameEn": "Oricorio",
    "identifier": "oricorio",
    "generation": 7,
+   "types": [
+    "ほのお",
+    "ひこう"
+   ],
    "eggGroups": [
     "ひこう"
    ],
@@ -14881,6 +17466,10 @@
    "nameEn": "Cutiefly",
    "identifier": "cutiefly",
    "generation": 7,
+   "types": [
+    "むし",
+    "フェアリー"
+   ],
    "eggGroups": [
     "むし",
     "ようせい"
@@ -14901,6 +17490,10 @@
    "nameEn": "Ribombee",
    "identifier": "ribombee",
    "generation": 7,
+   "types": [
+    "むし",
+    "フェアリー"
+   ],
    "eggGroups": [
     "むし",
     "ようせい"
@@ -14921,6 +17514,9 @@
    "nameEn": "Rockruff",
    "identifier": "rockruff",
    "generation": 7,
+   "types": [
+    "いわ"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -14940,6 +17536,9 @@
    "nameEn": "Lycanroc",
    "identifier": "lycanroc",
    "generation": 7,
+   "types": [
+    "いわ"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -14959,6 +17558,9 @@
    "nameEn": "Wishiwashi",
    "identifier": "wishiwashi",
    "generation": 7,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう２"
    ],
@@ -14977,6 +17579,10 @@
    "nameEn": "Mareanie",
    "identifier": "mareanie",
    "generation": 7,
+   "types": [
+    "どく",
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう１"
    ],
@@ -14996,6 +17602,10 @@
    "nameEn": "Toxapex",
    "identifier": "toxapex",
    "generation": 7,
+   "types": [
+    "どく",
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう１"
    ],
@@ -15015,6 +17625,9 @@
    "nameEn": "Mudbray",
    "identifier": "mudbray",
    "generation": 7,
+   "types": [
+    "じめん"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -15034,6 +17647,9 @@
    "nameEn": "Mudsdale",
    "identifier": "mudsdale",
    "generation": 7,
+   "types": [
+    "じめん"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -15053,6 +17669,10 @@
    "nameEn": "Dewpider",
    "identifier": "dewpider",
    "generation": 7,
+   "types": [
+    "みず",
+    "むし"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "むし"
@@ -15073,6 +17693,10 @@
    "nameEn": "Araquanid",
    "identifier": "araquanid",
    "generation": 7,
+   "types": [
+    "みず",
+    "むし"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "むし"
@@ -15093,6 +17717,9 @@
    "nameEn": "Fomantis",
    "identifier": "fomantis",
    "generation": 7,
+   "types": [
+    "くさ"
+   ],
    "eggGroups": [
     "しょくぶつ"
    ],
@@ -15112,6 +17739,9 @@
    "nameEn": "Lurantis",
    "identifier": "lurantis",
    "generation": 7,
+   "types": [
+    "くさ"
+   ],
    "eggGroups": [
     "しょくぶつ"
    ],
@@ -15131,6 +17761,10 @@
    "nameEn": "Morelull",
    "identifier": "morelull",
    "generation": 7,
+   "types": [
+    "くさ",
+    "フェアリー"
+   ],
    "eggGroups": [
     "しょくぶつ"
    ],
@@ -15149,6 +17783,10 @@
    "nameEn": "Shiinotic",
    "identifier": "shiinotic",
    "generation": 7,
+   "types": [
+    "くさ",
+    "フェアリー"
+   ],
    "eggGroups": [
     "しょくぶつ"
    ],
@@ -15167,6 +17805,10 @@
    "nameEn": "Salandit",
    "identifier": "salandit",
    "generation": 7,
+   "types": [
+    "どく",
+    "ほのお"
+   ],
    "eggGroups": [
     "かいじゅう",
     "ドラゴン"
@@ -15187,6 +17829,10 @@
    "nameEn": "Salazzle",
    "identifier": "salazzle",
    "generation": 7,
+   "types": [
+    "どく",
+    "ほのお"
+   ],
    "eggGroups": [
     "かいじゅう",
     "ドラゴン"
@@ -15207,6 +17853,10 @@
    "nameEn": "Stufful",
    "identifier": "stufful",
    "generation": 7,
+   "types": [
+    "ノーマル",
+    "かくとう"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -15225,6 +17875,10 @@
    "nameEn": "Bewear",
    "identifier": "bewear",
    "generation": 7,
+   "types": [
+    "ノーマル",
+    "かくとう"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -15243,6 +17897,9 @@
    "nameEn": "Bounsweet",
    "identifier": "bounsweet",
    "generation": 7,
+   "types": [
+    "くさ"
+   ],
    "eggGroups": [
     "しょくぶつ"
    ],
@@ -15262,6 +17919,9 @@
    "nameEn": "Steenee",
    "identifier": "steenee",
    "generation": 7,
+   "types": [
+    "くさ"
+   ],
    "eggGroups": [
     "しょくぶつ"
    ],
@@ -15281,6 +17941,9 @@
    "nameEn": "Tsareena",
    "identifier": "tsareena",
    "generation": 7,
+   "types": [
+    "くさ"
+   ],
    "eggGroups": [
     "しょくぶつ"
    ],
@@ -15300,6 +17963,9 @@
    "nameEn": "Comfey",
    "identifier": "comfey",
    "generation": 7,
+   "types": [
+    "フェアリー"
+   ],
    "eggGroups": [
     "しょくぶつ"
    ],
@@ -15319,6 +17985,10 @@
    "nameEn": "Oranguru",
    "identifier": "oranguru",
    "generation": 7,
+   "types": [
+    "ノーマル",
+    "エスパー"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -15338,6 +18008,9 @@
    "nameEn": "Passimian",
    "identifier": "passimian",
    "generation": 7,
+   "types": [
+    "かくとう"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -15357,6 +18030,10 @@
    "nameEn": "Wimpod",
    "identifier": "wimpod",
    "generation": 7,
+   "types": [
+    "むし",
+    "みず"
+   ],
    "eggGroups": [
     "むし",
     "すいちゅう３"
@@ -15377,6 +18054,10 @@
    "nameEn": "Golisopod",
    "identifier": "golisopod",
    "generation": 7,
+   "types": [
+    "むし",
+    "みず"
+   ],
    "eggGroups": [
     "むし",
     "すいちゅう３"
@@ -15397,6 +18078,10 @@
    "nameEn": "Sandygast",
    "identifier": "sandygast",
    "generation": 7,
+   "types": [
+    "ゴースト",
+    "じめん"
+   ],
    "eggGroups": [
     "ふていけい"
    ],
@@ -15417,6 +18102,10 @@
    "nameEn": "Palossand",
    "identifier": "palossand",
    "generation": 7,
+   "types": [
+    "ゴースト",
+    "じめん"
+   ],
    "eggGroups": [
     "ふていけい"
    ],
@@ -15437,6 +18126,9 @@
    "nameEn": "Pyukumuku",
    "identifier": "pyukumuku",
    "generation": 7,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう１"
    ],
@@ -15455,6 +18147,9 @@
    "nameEn": "Type: Null",
    "identifier": "type-null",
    "generation": 7,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -15473,6 +18168,9 @@
    "nameEn": "Silvally",
    "identifier": "silvally",
    "generation": 7,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -15491,6 +18189,10 @@
    "nameEn": "Minior",
    "identifier": "minior",
    "generation": 7,
+   "types": [
+    "いわ",
+    "ひこう"
+   ],
    "eggGroups": [
     "こうぶつ"
    ],
@@ -15509,6 +18211,9 @@
    "nameEn": "Komala",
    "identifier": "komala",
    "generation": 7,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -15527,6 +18232,10 @@
    "nameEn": "Turtonator",
    "identifier": "turtonator",
    "generation": 7,
+   "types": [
+    "ほのお",
+    "ドラゴン"
+   ],
    "eggGroups": [
     "かいじゅう",
     "ドラゴン"
@@ -15546,6 +18255,10 @@
    "nameEn": "Togedemaru",
    "identifier": "togedemaru",
    "generation": 7,
+   "types": [
+    "でんき",
+    "はがね"
+   ],
    "eggGroups": [
     "りくじょう",
     "ようせい"
@@ -15565,6 +18278,10 @@
    "nameEn": "Mimikyu",
    "identifier": "mimikyu",
    "generation": 7,
+   "types": [
+    "ゴースト",
+    "フェアリー"
+   ],
    "eggGroups": [
     "ふていけい"
    ],
@@ -15585,6 +18302,10 @@
    "nameEn": "Bruxish",
    "identifier": "bruxish",
    "generation": 7,
+   "types": [
+    "みず",
+    "エスパー"
+   ],
    "eggGroups": [
     "すいちゅう２"
    ],
@@ -15603,6 +18324,10 @@
    "nameEn": "Drampa",
    "identifier": "drampa",
    "generation": 7,
+   "types": [
+    "ノーマル",
+    "ドラゴン"
+   ],
    "eggGroups": [
     "かいじゅう",
     "ドラゴン"
@@ -15623,6 +18348,10 @@
    "nameEn": "Dhelmise",
    "identifier": "dhelmise",
    "generation": 7,
+   "types": [
+    "ゴースト",
+    "くさ"
+   ],
    "eggGroups": [
     "こうぶつ"
    ],
@@ -15641,6 +18370,9 @@
    "nameEn": "Jangmo-o",
    "identifier": "jangmo-o",
    "generation": 7,
+   "types": [
+    "ドラゴン"
+   ],
    "eggGroups": [
     "ドラゴン"
    ],
@@ -15660,6 +18392,10 @@
    "nameEn": "Hakamo-o",
    "identifier": "hakamo-o",
    "generation": 7,
+   "types": [
+    "ドラゴン",
+    "かくとう"
+   ],
    "eggGroups": [
     "ドラゴン"
    ],
@@ -15679,6 +18415,10 @@
    "nameEn": "Kommo-o",
    "identifier": "kommo-o",
    "generation": 7,
+   "types": [
+    "ドラゴン",
+    "かくとう"
+   ],
    "eggGroups": [
     "ドラゴン"
    ],
@@ -15698,6 +18438,10 @@
    "nameEn": "Tapu Koko",
    "identifier": "tapu-koko",
    "generation": 7,
+   "types": [
+    "でんき",
+    "フェアリー"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -15716,6 +18460,10 @@
    "nameEn": "Tapu Lele",
    "identifier": "tapu-lele",
    "generation": 7,
+   "types": [
+    "エスパー",
+    "フェアリー"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -15734,6 +18482,10 @@
    "nameEn": "Tapu Bulu",
    "identifier": "tapu-bulu",
    "generation": 7,
+   "types": [
+    "くさ",
+    "フェアリー"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -15752,6 +18504,10 @@
    "nameEn": "Tapu Fini",
    "identifier": "tapu-fini",
    "generation": 7,
+   "types": [
+    "みず",
+    "フェアリー"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -15770,6 +18526,9 @@
    "nameEn": "Cosmog",
    "identifier": "cosmog",
    "generation": 7,
+   "types": [
+    "エスパー"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -15789,6 +18548,9 @@
    "nameEn": "Cosmoem",
    "identifier": "cosmoem",
    "generation": 7,
+   "types": [
+    "エスパー"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -15808,6 +18570,10 @@
    "nameEn": "Solgaleo",
    "identifier": "solgaleo",
    "generation": 7,
+   "types": [
+    "エスパー",
+    "はがね"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -15827,6 +18593,10 @@
    "nameEn": "Lunala",
    "identifier": "lunala",
    "generation": 7,
+   "types": [
+    "エスパー",
+    "ゴースト"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -15846,6 +18616,10 @@
    "nameEn": "Nihilego",
    "identifier": "nihilego",
    "generation": 7,
+   "types": [
+    "いわ",
+    "どく"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -15864,6 +18638,10 @@
    "nameEn": "Buzzwole",
    "identifier": "buzzwole",
    "generation": 7,
+   "types": [
+    "むし",
+    "かくとう"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -15882,6 +18660,10 @@
    "nameEn": "Pheromosa",
    "identifier": "pheromosa",
    "generation": 7,
+   "types": [
+    "むし",
+    "かくとう"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -15900,6 +18682,9 @@
    "nameEn": "Xurkitree",
    "identifier": "xurkitree",
    "generation": 7,
+   "types": [
+    "でんき"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -15918,6 +18703,10 @@
    "nameEn": "Celesteela",
    "identifier": "celesteela",
    "generation": 7,
+   "types": [
+    "はがね",
+    "ひこう"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -15936,6 +18725,10 @@
    "nameEn": "Kartana",
    "identifier": "kartana",
    "generation": 7,
+   "types": [
+    "くさ",
+    "はがね"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -15954,6 +18747,10 @@
    "nameEn": "Guzzlord",
    "identifier": "guzzlord",
    "generation": 7,
+   "types": [
+    "あく",
+    "ドラゴン"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -15972,6 +18769,9 @@
    "nameEn": "Necrozma",
    "identifier": "necrozma",
    "generation": 7,
+   "types": [
+    "エスパー"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -15991,6 +18791,10 @@
    "nameEn": "Magearna",
    "identifier": "magearna",
    "generation": 7,
+   "types": [
+    "はがね",
+    "フェアリー"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -16011,6 +18815,10 @@
    "nameEn": "Marshadow",
    "identifier": "marshadow",
    "generation": 7,
+   "types": [
+    "かくとう",
+    "ゴースト"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -16030,6 +18838,9 @@
    "nameEn": "Poipole",
    "identifier": "poipole",
    "generation": 7,
+   "types": [
+    "どく"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -16048,6 +18859,10 @@
    "nameEn": "Naganadel",
    "identifier": "naganadel",
    "generation": 7,
+   "types": [
+    "どく",
+    "ドラゴン"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -16066,6 +18881,10 @@
    "nameEn": "Stakataka",
    "identifier": "stakataka",
    "generation": 7,
+   "types": [
+    "いわ",
+    "はがね"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -16084,6 +18903,10 @@
    "nameEn": "Blacephalon",
    "identifier": "blacephalon",
    "generation": 7,
+   "types": [
+    "ほのお",
+    "ゴースト"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -16102,6 +18925,9 @@
    "nameEn": "Zeraora",
    "identifier": "zeraora",
    "generation": 7,
+   "types": [
+    "でんき"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -16121,6 +18947,9 @@
    "nameEn": "Meltan",
    "identifier": "meltan",
    "generation": 7,
+   "types": [
+    "はがね"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -16140,6 +18969,9 @@
    "nameEn": "Melmetal",
    "identifier": "melmetal",
    "generation": 7,
+   "types": [
+    "はがね"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -16159,6 +18991,9 @@
    "nameEn": "Grookey",
    "identifier": "grookey",
    "generation": 8,
+   "types": [
+    "くさ"
+   ],
    "eggGroups": [
     "りくじょう",
     "しょくぶつ"
@@ -16179,6 +19014,9 @@
    "nameEn": "Thwackey",
    "identifier": "thwackey",
    "generation": 8,
+   "types": [
+    "くさ"
+   ],
    "eggGroups": [
     "りくじょう",
     "しょくぶつ"
@@ -16199,6 +19037,9 @@
    "nameEn": "Rillaboom",
    "identifier": "rillaboom",
    "generation": 8,
+   "types": [
+    "くさ"
+   ],
    "eggGroups": [
     "りくじょう",
     "しょくぶつ"
@@ -16219,6 +19060,9 @@
    "nameEn": "Scorbunny",
    "identifier": "scorbunny",
    "generation": 8,
+   "types": [
+    "ほのお"
+   ],
    "eggGroups": [
     "りくじょう",
     "ひとがた"
@@ -16239,6 +19083,9 @@
    "nameEn": "Raboot",
    "identifier": "raboot",
    "generation": 8,
+   "types": [
+    "ほのお"
+   ],
    "eggGroups": [
     "りくじょう",
     "ひとがた"
@@ -16259,6 +19106,9 @@
    "nameEn": "Cinderace",
    "identifier": "cinderace",
    "generation": 8,
+   "types": [
+    "ほのお"
+   ],
    "eggGroups": [
     "りくじょう",
     "ひとがた"
@@ -16279,6 +19129,9 @@
    "nameEn": "Sobble",
    "identifier": "sobble",
    "generation": 8,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "りくじょう"
@@ -16299,6 +19152,9 @@
    "nameEn": "Drizzile",
    "identifier": "drizzile",
    "generation": 8,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "りくじょう"
@@ -16319,6 +19175,9 @@
    "nameEn": "Inteleon",
    "identifier": "inteleon",
    "generation": 8,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "りくじょう"
@@ -16339,6 +19198,9 @@
    "nameEn": "Skwovet",
    "identifier": "skwovet",
    "generation": 8,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -16358,6 +19220,9 @@
    "nameEn": "Greedent",
    "identifier": "greedent",
    "generation": 8,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -16377,6 +19242,9 @@
    "nameEn": "Rookidee",
    "identifier": "rookidee",
    "generation": 8,
+   "types": [
+    "ひこう"
+   ],
    "eggGroups": [
     "ひこう"
    ],
@@ -16397,6 +19265,9 @@
    "nameEn": "Corvisquire",
    "identifier": "corvisquire",
    "generation": 8,
+   "types": [
+    "ひこう"
+   ],
    "eggGroups": [
     "ひこう"
    ],
@@ -16417,6 +19288,10 @@
    "nameEn": "Corviknight",
    "identifier": "corviknight",
    "generation": 8,
+   "types": [
+    "ひこう",
+    "はがね"
+   ],
    "eggGroups": [
     "ひこう"
    ],
@@ -16437,6 +19312,9 @@
    "nameEn": "Blipbug",
    "identifier": "blipbug",
    "generation": 8,
+   "types": [
+    "むし"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -16455,6 +19333,10 @@
    "nameEn": "Dottler",
    "identifier": "dottler",
    "generation": 8,
+   "types": [
+    "むし",
+    "エスパー"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -16473,6 +19355,10 @@
    "nameEn": "Orbeetle",
    "identifier": "orbeetle",
    "generation": 8,
+   "types": [
+    "むし",
+    "エスパー"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -16491,6 +19377,9 @@
    "nameEn": "Nickit",
    "identifier": "nickit",
    "generation": 8,
+   "types": [
+    "あく"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -16510,6 +19399,9 @@
    "nameEn": "Thievul",
    "identifier": "thievul",
    "generation": 8,
+   "types": [
+    "あく"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -16529,6 +19421,9 @@
    "nameEn": "Gossifleur",
    "identifier": "gossifleur",
    "generation": 8,
+   "types": [
+    "くさ"
+   ],
    "eggGroups": [
     "しょくぶつ"
    ],
@@ -16547,6 +19442,9 @@
    "nameEn": "Eldegoss",
    "identifier": "eldegoss",
    "generation": 8,
+   "types": [
+    "くさ"
+   ],
    "eggGroups": [
     "しょくぶつ"
    ],
@@ -16565,6 +19463,9 @@
    "nameEn": "Wooloo",
    "identifier": "wooloo",
    "generation": 8,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -16583,6 +19484,9 @@
    "nameEn": "Dubwool",
    "identifier": "dubwool",
    "generation": 8,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -16601,6 +19505,9 @@
    "nameEn": "Chewtle",
    "identifier": "chewtle",
    "generation": 8,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "かいじゅう",
     "すいちゅう１"
@@ -16621,6 +19528,10 @@
    "nameEn": "Drednaw",
    "identifier": "drednaw",
    "generation": 8,
+   "types": [
+    "みず",
+    "いわ"
+   ],
    "eggGroups": [
     "かいじゅう",
     "すいちゅう１"
@@ -16641,6 +19552,9 @@
    "nameEn": "Yamper",
    "identifier": "yamper",
    "generation": 8,
+   "types": [
+    "でんき"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -16659,6 +19573,9 @@
    "nameEn": "Boltund",
    "identifier": "boltund",
    "generation": 8,
+   "types": [
+    "でんき"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -16677,6 +19594,9 @@
    "nameEn": "Rolycoly",
    "identifier": "rolycoly",
    "generation": 8,
+   "types": [
+    "いわ"
+   ],
    "eggGroups": [
     "こうぶつ"
    ],
@@ -16696,6 +19616,10 @@
    "nameEn": "Carkol",
    "identifier": "carkol",
    "generation": 8,
+   "types": [
+    "いわ",
+    "ほのお"
+   ],
    "eggGroups": [
     "こうぶつ"
    ],
@@ -16715,6 +19639,10 @@
    "nameEn": "Coalossal",
    "identifier": "coalossal",
    "generation": 8,
+   "types": [
+    "いわ",
+    "ほのお"
+   ],
    "eggGroups": [
     "こうぶつ"
    ],
@@ -16734,6 +19662,10 @@
    "nameEn": "Applin",
    "identifier": "applin",
    "generation": 8,
+   "types": [
+    "くさ",
+    "ドラゴン"
+   ],
    "eggGroups": [
     "しょくぶつ",
     "ドラゴン"
@@ -16754,6 +19686,10 @@
    "nameEn": "Flapple",
    "identifier": "flapple",
    "generation": 8,
+   "types": [
+    "くさ",
+    "ドラゴン"
+   ],
    "eggGroups": [
     "しょくぶつ",
     "ドラゴン"
@@ -16774,6 +19710,10 @@
    "nameEn": "Appletun",
    "identifier": "appletun",
    "generation": 8,
+   "types": [
+    "くさ",
+    "ドラゴン"
+   ],
    "eggGroups": [
     "しょくぶつ",
     "ドラゴン"
@@ -16794,6 +19734,9 @@
    "nameEn": "Silicobra",
    "identifier": "silicobra",
    "generation": 8,
+   "types": [
+    "じめん"
+   ],
    "eggGroups": [
     "りくじょう",
     "ドラゴン"
@@ -16814,6 +19757,9 @@
    "nameEn": "Sandaconda",
    "identifier": "sandaconda",
    "generation": 8,
+   "types": [
+    "じめん"
+   ],
    "eggGroups": [
     "りくじょう",
     "ドラゴン"
@@ -16834,6 +19780,10 @@
    "nameEn": "Cramorant",
    "identifier": "cramorant",
    "generation": 8,
+   "types": [
+    "ひこう",
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "ひこう"
@@ -16854,6 +19804,9 @@
    "nameEn": "Arrokuda",
    "identifier": "arrokuda",
    "generation": 8,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう２"
    ],
@@ -16873,6 +19826,9 @@
    "nameEn": "Barraskewda",
    "identifier": "barraskewda",
    "generation": 8,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう２"
    ],
@@ -16892,6 +19848,10 @@
    "nameEn": "Toxel",
    "identifier": "toxel",
    "generation": 8,
+   "types": [
+    "でんき",
+    "どく"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -16912,6 +19872,10 @@
    "nameEn": "Toxtricity",
    "identifier": "toxtricity",
    "generation": 8,
+   "types": [
+    "でんき",
+    "どく"
+   ],
    "eggGroups": [
     "ひとがた"
    ],
@@ -16932,6 +19896,10 @@
    "nameEn": "Sizzlipede",
    "identifier": "sizzlipede",
    "generation": 8,
+   "types": [
+    "ほのお",
+    "むし"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -16950,6 +19918,10 @@
    "nameEn": "Centiskorch",
    "identifier": "centiskorch",
    "generation": 8,
+   "types": [
+    "ほのお",
+    "むし"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -16968,6 +19940,9 @@
    "nameEn": "Clobbopus",
    "identifier": "clobbopus",
    "generation": 8,
+   "types": [
+    "かくとう"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "ひとがた"
@@ -16988,6 +19963,9 @@
    "nameEn": "Grapploct",
    "identifier": "grapploct",
    "generation": 8,
+   "types": [
+    "かくとう"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "ひとがた"
@@ -17008,6 +19986,9 @@
    "nameEn": "Sinistea",
    "identifier": "sinistea",
    "generation": 8,
+   "types": [
+    "ゴースト"
+   ],
    "eggGroups": [
     "こうぶつ",
     "ふていけい"
@@ -17028,6 +20009,9 @@
    "nameEn": "Polteageist",
    "identifier": "polteageist",
    "generation": 8,
+   "types": [
+    "ゴースト"
+   ],
    "eggGroups": [
     "こうぶつ",
     "ふていけい"
@@ -17048,6 +20032,9 @@
    "nameEn": "Hatenna",
    "identifier": "hatenna",
    "generation": 8,
+   "types": [
+    "エスパー"
+   ],
    "eggGroups": [
     "ようせい"
    ],
@@ -17067,6 +20054,9 @@
    "nameEn": "Hattrem",
    "identifier": "hattrem",
    "generation": 8,
+   "types": [
+    "エスパー"
+   ],
    "eggGroups": [
     "ようせい"
    ],
@@ -17086,6 +20076,10 @@
    "nameEn": "Hatterene",
    "identifier": "hatterene",
    "generation": 8,
+   "types": [
+    "エスパー",
+    "フェアリー"
+   ],
    "eggGroups": [
     "ようせい"
    ],
@@ -17105,6 +20099,10 @@
    "nameEn": "Impidimp",
    "identifier": "impidimp",
    "generation": 8,
+   "types": [
+    "あく",
+    "フェアリー"
+   ],
    "eggGroups": [
     "ようせい",
     "ひとがた"
@@ -17125,6 +20123,10 @@
    "nameEn": "Morgrem",
    "identifier": "morgrem",
    "generation": 8,
+   "types": [
+    "あく",
+    "フェアリー"
+   ],
    "eggGroups": [
     "ようせい",
     "ひとがた"
@@ -17145,6 +20147,10 @@
    "nameEn": "Grimmsnarl",
    "identifier": "grimmsnarl",
    "generation": 8,
+   "types": [
+    "あく",
+    "フェアリー"
+   ],
    "eggGroups": [
     "ようせい",
     "ひとがた"
@@ -17165,6 +20171,10 @@
    "nameEn": "Obstagoon",
    "identifier": "obstagoon",
    "generation": 8,
+   "types": [
+    "あく",
+    "ノーマル"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -17183,6 +20193,9 @@
    "nameEn": "Perrserker",
    "identifier": "perrserker",
    "generation": 8,
+   "types": [
+    "はがね"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -17203,6 +20216,9 @@
    "nameEn": "Cursola",
    "identifier": "cursola",
    "generation": 8,
+   "types": [
+    "ゴースト"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "すいちゅう３"
@@ -17222,6 +20238,9 @@
    "nameEn": "Sirfetch’d",
    "identifier": "sirfetchd",
    "generation": 8,
+   "types": [
+    "かくとう"
+   ],
    "eggGroups": [
     "ひこう",
     "りくじょう"
@@ -17242,6 +20261,10 @@
    "nameEn": "Mr. Rime",
    "identifier": "mr-rime",
    "generation": 8,
+   "types": [
+    "こおり",
+    "エスパー"
+   ],
    "eggGroups": [
     "ひとがた"
    ],
@@ -17261,6 +20284,10 @@
    "nameEn": "Runerigus",
    "identifier": "runerigus",
    "generation": 8,
+   "types": [
+    "じめん",
+    "ゴースト"
+   ],
    "eggGroups": [
     "こうぶつ",
     "ふていけい"
@@ -17281,6 +20308,9 @@
    "nameEn": "Milcery",
    "identifier": "milcery",
    "generation": 8,
+   "types": [
+    "フェアリー"
+   ],
    "eggGroups": [
     "ようせい",
     "ふていけい"
@@ -17301,6 +20331,9 @@
    "nameEn": "Alcremie",
    "identifier": "alcremie",
    "generation": 8,
+   "types": [
+    "フェアリー"
+   ],
    "eggGroups": [
     "ようせい",
     "ふていけい"
@@ -17321,6 +20354,9 @@
    "nameEn": "Falinks",
    "identifier": "falinks",
    "generation": 8,
+   "types": [
+    "かくとう"
+   ],
    "eggGroups": [
     "ようせい",
     "こうぶつ"
@@ -17342,6 +20378,9 @@
    "nameEn": "Pincurchin",
    "identifier": "pincurchin",
    "generation": 8,
+   "types": [
+    "でんき"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "ふていけい"
@@ -17362,6 +20401,10 @@
    "nameEn": "Snom",
    "identifier": "snom",
    "generation": 8,
+   "types": [
+    "こおり",
+    "むし"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -17381,6 +20424,10 @@
    "nameEn": "Frosmoth",
    "identifier": "frosmoth",
    "generation": 8,
+   "types": [
+    "こおり",
+    "むし"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -17400,6 +20447,9 @@
    "nameEn": "Stonjourner",
    "identifier": "stonjourner",
    "generation": 8,
+   "types": [
+    "いわ"
+   ],
    "eggGroups": [
     "こうぶつ"
    ],
@@ -17419,6 +20469,9 @@
    "nameEn": "Eiscue",
    "identifier": "eiscue",
    "generation": 8,
+   "types": [
+    "こおり"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "りくじょう"
@@ -17439,6 +20492,10 @@
    "nameEn": "Indeedee",
    "identifier": "indeedee",
    "generation": 8,
+   "types": [
+    "エスパー",
+    "ノーマル"
+   ],
    "eggGroups": [
     "ようせい"
    ],
@@ -17459,6 +20516,10 @@
    "nameEn": "Morpeko",
    "identifier": "morpeko",
    "generation": 8,
+   "types": [
+    "でんき",
+    "あく"
+   ],
    "eggGroups": [
     "りくじょう",
     "ようせい"
@@ -17480,6 +20541,9 @@
    "nameEn": "Cufant",
    "identifier": "cufant",
    "generation": 8,
+   "types": [
+    "はがね"
+   ],
    "eggGroups": [
     "りくじょう",
     "こうぶつ"
@@ -17500,6 +20564,9 @@
    "nameEn": "Copperajah",
    "identifier": "copperajah",
    "generation": 8,
+   "types": [
+    "はがね"
+   ],
    "eggGroups": [
     "りくじょう",
     "こうぶつ"
@@ -17520,6 +20587,10 @@
    "nameEn": "Dracozolt",
    "identifier": "dracozolt",
    "generation": 8,
+   "types": [
+    "でんき",
+    "ドラゴン"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -17538,6 +20609,10 @@
    "nameEn": "Arctozolt",
    "identifier": "arctozolt",
    "generation": 8,
+   "types": [
+    "でんき",
+    "こおり"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -17556,6 +20631,10 @@
    "nameEn": "Dracovish",
    "identifier": "dracovish",
    "generation": 8,
+   "types": [
+    "みず",
+    "ドラゴン"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -17574,6 +20653,10 @@
    "nameEn": "Arctovish",
    "identifier": "arctovish",
    "generation": 8,
+   "types": [
+    "みず",
+    "こおり"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -17592,6 +20675,10 @@
    "nameEn": "Duraludon",
    "identifier": "duraludon",
    "generation": 8,
+   "types": [
+    "はがね",
+    "ドラゴン"
+   ],
    "eggGroups": [
     "こうぶつ",
     "ドラゴン"
@@ -17612,6 +20699,10 @@
    "nameEn": "Dreepy",
    "identifier": "dreepy",
    "generation": 8,
+   "types": [
+    "ドラゴン",
+    "ゴースト"
+   ],
    "eggGroups": [
     "ふていけい",
     "ドラゴン"
@@ -17632,6 +20723,10 @@
    "nameEn": "Drakloak",
    "identifier": "drakloak",
    "generation": 8,
+   "types": [
+    "ドラゴン",
+    "ゴースト"
+   ],
    "eggGroups": [
     "ふていけい",
     "ドラゴン"
@@ -17652,6 +20747,10 @@
    "nameEn": "Dragapult",
    "identifier": "dragapult",
    "generation": 8,
+   "types": [
+    "ドラゴン",
+    "ゴースト"
+   ],
    "eggGroups": [
     "ふていけい",
     "ドラゴン"
@@ -17672,6 +20771,9 @@
    "nameEn": "Zacian",
    "identifier": "zacian",
    "generation": 8,
+   "types": [
+    "フェアリー"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -17691,6 +20793,9 @@
    "nameEn": "Zamazenta",
    "identifier": "zamazenta",
    "generation": 8,
+   "types": [
+    "かくとう"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -17710,6 +20815,10 @@
    "nameEn": "Eternatus",
    "identifier": "eternatus",
    "generation": 8,
+   "types": [
+    "どく",
+    "ドラゴン"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -17729,6 +20838,9 @@
    "nameEn": "Kubfu",
    "identifier": "kubfu",
    "generation": 8,
+   "types": [
+    "かくとう"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -17748,6 +20860,10 @@
    "nameEn": "Urshifu",
    "identifier": "urshifu",
    "generation": 8,
+   "types": [
+    "かくとう",
+    "あく"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -17767,6 +20883,10 @@
    "nameEn": "Zarude",
    "identifier": "zarude",
    "generation": 8,
+   "types": [
+    "あく",
+    "くさ"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -17786,6 +20906,9 @@
    "nameEn": "Regieleki",
    "identifier": "regieleki",
    "generation": 8,
+   "types": [
+    "でんき"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -17805,6 +20928,9 @@
    "nameEn": "Regidrago",
    "identifier": "regidrago",
    "generation": 8,
+   "types": [
+    "ドラゴン"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -17824,6 +20950,9 @@
    "nameEn": "Glastrier",
    "identifier": "glastrier",
    "generation": 8,
+   "types": [
+    "こおり"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -17843,6 +20972,9 @@
    "nameEn": "Spectrier",
    "identifier": "spectrier",
    "generation": 8,
+   "types": [
+    "ゴースト"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -17862,6 +20994,10 @@
    "nameEn": "Calyrex",
    "identifier": "calyrex",
    "generation": 8,
+   "types": [
+    "エスパー",
+    "くさ"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -17881,6 +21017,10 @@
    "nameEn": "Wyrdeer",
    "identifier": "wyrdeer",
    "generation": 8,
+   "types": [
+    "ノーマル",
+    "エスパー"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -17900,6 +21040,10 @@
    "nameEn": "Kleavor",
    "identifier": "kleavor",
    "generation": 8,
+   "types": [
+    "むし",
+    "いわ"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -17920,6 +21064,10 @@
    "nameEn": "Ursaluna",
    "identifier": "ursaluna",
    "generation": 8,
+   "types": [
+    "じめん",
+    "ノーマル"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -17939,6 +21087,10 @@
    "nameEn": "Basculegion",
    "identifier": "basculegion",
    "generation": 8,
+   "types": [
+    "みず",
+    "ゴースト"
+   ],
    "eggGroups": [
     "すいちゅう２"
    ],
@@ -17958,6 +21110,10 @@
    "nameEn": "Sneasler",
    "identifier": "sneasler",
    "generation": 8,
+   "types": [
+    "かくとう",
+    "どく"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -17977,6 +21133,10 @@
    "nameEn": "Overqwil",
    "identifier": "overqwil",
    "generation": 8,
+   "types": [
+    "あく",
+    "どく"
+   ],
    "eggGroups": [
     "すいちゅう２"
    ],
@@ -17997,6 +21157,10 @@
    "nameEn": "Enamorus",
    "identifier": "enamorus",
    "generation": 8,
+   "types": [
+    "フェアリー",
+    "ひこう"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -18016,6 +21180,9 @@
    "nameEn": "Sprigatito",
    "identifier": "sprigatito",
    "generation": 9,
+   "types": [
+    "くさ"
+   ],
    "eggGroups": [
     "りくじょう",
     "しょくぶつ"
@@ -18035,6 +21202,9 @@
    "nameEn": "Floragato",
    "identifier": "floragato",
    "generation": 9,
+   "types": [
+    "くさ"
+   ],
    "eggGroups": [
     "りくじょう",
     "しょくぶつ"
@@ -18054,6 +21224,10 @@
    "nameEn": "Meowscarada",
    "identifier": "meowscarada",
    "generation": 9,
+   "types": [
+    "くさ",
+    "あく"
+   ],
    "eggGroups": [
     "りくじょう",
     "しょくぶつ"
@@ -18073,6 +21247,9 @@
    "nameEn": "Fuecoco",
    "identifier": "fuecoco",
    "generation": 9,
+   "types": [
+    "ほのお"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -18091,6 +21268,9 @@
    "nameEn": "Crocalor",
    "identifier": "crocalor",
    "generation": 9,
+   "types": [
+    "ほのお"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -18109,6 +21289,10 @@
    "nameEn": "Skeledirge",
    "identifier": "skeledirge",
    "generation": 9,
+   "types": [
+    "ほのお",
+    "ゴースト"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -18127,6 +21311,9 @@
    "nameEn": "Quaxly",
    "identifier": "quaxly",
    "generation": 9,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "ひこう",
     "すいちゅう１"
@@ -18146,6 +21333,9 @@
    "nameEn": "Quaxwell",
    "identifier": "quaxwell",
    "generation": 9,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "ひこう",
     "すいちゅう１"
@@ -18165,6 +21355,10 @@
    "nameEn": "Quaquaval",
    "identifier": "quaquaval",
    "generation": 9,
+   "types": [
+    "みず",
+    "かくとう"
+   ],
    "eggGroups": [
     "ひこう",
     "すいちゅう１"
@@ -18184,6 +21378,9 @@
    "nameEn": "Lechonk",
    "identifier": "lechonk",
    "generation": 9,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -18202,6 +21399,9 @@
    "nameEn": "Oinkologne",
    "identifier": "oinkologne",
    "generation": 9,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -18220,6 +21420,9 @@
    "nameEn": "Tarountula",
    "identifier": "tarountula",
    "generation": 9,
+   "types": [
+    "むし"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -18238,6 +21441,9 @@
    "nameEn": "Spidops",
    "identifier": "spidops",
    "generation": 9,
+   "types": [
+    "むし"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -18256,6 +21462,9 @@
    "nameEn": "Nymble",
    "identifier": "nymble",
    "generation": 9,
+   "types": [
+    "むし"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -18274,6 +21483,10 @@
    "nameEn": "Lokix",
    "identifier": "lokix",
    "generation": 9,
+   "types": [
+    "むし",
+    "あく"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -18292,6 +21505,9 @@
    "nameEn": "Pawmi",
    "identifier": "pawmi",
    "generation": 9,
+   "types": [
+    "でんき"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -18310,6 +21526,10 @@
    "nameEn": "Pawmo",
    "identifier": "pawmo",
    "generation": 9,
+   "types": [
+    "でんき",
+    "かくとう"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -18328,6 +21548,10 @@
    "nameEn": "Pawmot",
    "identifier": "pawmot",
    "generation": 9,
+   "types": [
+    "でんき",
+    "かくとう"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -18346,6 +21570,9 @@
    "nameEn": "Tandemaus",
    "identifier": "tandemaus",
    "generation": 9,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "りくじょう",
     "ようせい"
@@ -18365,6 +21592,9 @@
    "nameEn": "Maushold",
    "identifier": "maushold",
    "generation": 9,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "りくじょう",
     "ようせい"
@@ -18384,6 +21614,9 @@
    "nameEn": "Fidough",
    "identifier": "fidough",
    "generation": 9,
+   "types": [
+    "フェアリー"
+   ],
    "eggGroups": [
     "りくじょう",
     "こうぶつ"
@@ -18404,6 +21637,9 @@
    "nameEn": "Dachsbun",
    "identifier": "dachsbun",
    "generation": 9,
+   "types": [
+    "フェアリー"
+   ],
    "eggGroups": [
     "りくじょう",
     "こうぶつ"
@@ -18424,6 +21660,10 @@
    "nameEn": "Smoliv",
    "identifier": "smoliv",
    "generation": 9,
+   "types": [
+    "くさ",
+    "ノーマル"
+   ],
    "eggGroups": [
     "しょくぶつ"
    ],
@@ -18442,6 +21682,10 @@
    "nameEn": "Dolliv",
    "identifier": "dolliv",
    "generation": 9,
+   "types": [
+    "くさ",
+    "ノーマル"
+   ],
    "eggGroups": [
     "しょくぶつ"
    ],
@@ -18460,6 +21704,10 @@
    "nameEn": "Arboliva",
    "identifier": "arboliva",
    "generation": 9,
+   "types": [
+    "くさ",
+    "ノーマル"
+   ],
    "eggGroups": [
     "しょくぶつ"
    ],
@@ -18478,6 +21726,10 @@
    "nameEn": "Squawkabilly",
    "identifier": "squawkabilly",
    "generation": 9,
+   "types": [
+    "ノーマル",
+    "ひこう"
+   ],
    "eggGroups": [
     "ひこう"
    ],
@@ -18497,6 +21749,9 @@
    "nameEn": "Nacli",
    "identifier": "nacli",
    "generation": 9,
+   "types": [
+    "いわ"
+   ],
    "eggGroups": [
     "こうぶつ"
    ],
@@ -18516,6 +21771,9 @@
    "nameEn": "Naclstack",
    "identifier": "naclstack",
    "generation": 9,
+   "types": [
+    "いわ"
+   ],
    "eggGroups": [
     "こうぶつ"
    ],
@@ -18535,6 +21793,9 @@
    "nameEn": "Garganacl",
    "identifier": "garganacl",
    "generation": 9,
+   "types": [
+    "いわ"
+   ],
    "eggGroups": [
     "こうぶつ"
    ],
@@ -18554,6 +21815,9 @@
    "nameEn": "Charcadet",
    "identifier": "charcadet",
    "generation": 9,
+   "types": [
+    "ほのお"
+   ],
    "eggGroups": [
     "ひとがた"
    ],
@@ -18573,6 +21837,10 @@
    "nameEn": "Armarouge",
    "identifier": "armarouge",
    "generation": 9,
+   "types": [
+    "ほのお",
+    "エスパー"
+   ],
    "eggGroups": [
     "ひとがた"
    ],
@@ -18592,6 +21860,10 @@
    "nameEn": "Ceruledge",
    "identifier": "ceruledge",
    "generation": 9,
+   "types": [
+    "ほのお",
+    "ゴースト"
+   ],
    "eggGroups": [
     "ひとがた"
    ],
@@ -18611,6 +21883,9 @@
    "nameEn": "Tadbulb",
    "identifier": "tadbulb",
    "generation": 9,
+   "types": [
+    "でんき"
+   ],
    "eggGroups": [
     "すいちゅう１"
    ],
@@ -18629,6 +21904,9 @@
    "nameEn": "Bellibolt",
    "identifier": "bellibolt",
    "generation": 9,
+   "types": [
+    "でんき"
+   ],
    "eggGroups": [
     "すいちゅう１"
    ],
@@ -18647,6 +21925,10 @@
    "nameEn": "Wattrel",
    "identifier": "wattrel",
    "generation": 9,
+   "types": [
+    "でんき",
+    "ひこう"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "ひこう"
@@ -18666,6 +21948,10 @@
    "nameEn": "Kilowattrel",
    "identifier": "kilowattrel",
    "generation": 9,
+   "types": [
+    "でんき",
+    "ひこう"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "ひこう"
@@ -18685,6 +21971,9 @@
    "nameEn": "Maschiff",
    "identifier": "maschiff",
    "generation": 9,
+   "types": [
+    "あく"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -18704,6 +21993,9 @@
    "nameEn": "Mabosstiff",
    "identifier": "mabosstiff",
    "generation": 9,
+   "types": [
+    "あく"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -18723,6 +22015,10 @@
    "nameEn": "Shroodle",
    "identifier": "shroodle",
    "generation": 9,
+   "types": [
+    "どく",
+    "ノーマル"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -18742,6 +22038,10 @@
    "nameEn": "Grafaiai",
    "identifier": "grafaiai",
    "generation": 9,
+   "types": [
+    "どく",
+    "ノーマル"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -18761,6 +22061,10 @@
    "nameEn": "Bramblin",
    "identifier": "bramblin",
    "generation": 9,
+   "types": [
+    "くさ",
+    "ゴースト"
+   ],
    "eggGroups": [
     "しょくぶつ"
    ],
@@ -18779,6 +22083,10 @@
    "nameEn": "Brambleghast",
    "identifier": "brambleghast",
    "generation": 9,
+   "types": [
+    "くさ",
+    "ゴースト"
+   ],
    "eggGroups": [
     "しょくぶつ"
    ],
@@ -18797,6 +22105,10 @@
    "nameEn": "Toedscool",
    "identifier": "toedscool",
    "generation": 9,
+   "types": [
+    "じめん",
+    "くさ"
+   ],
    "eggGroups": [
     "しょくぶつ"
    ],
@@ -18815,6 +22127,10 @@
    "nameEn": "Toedscruel",
    "identifier": "toedscruel",
    "generation": 9,
+   "types": [
+    "じめん",
+    "くさ"
+   ],
    "eggGroups": [
     "しょくぶつ"
    ],
@@ -18833,6 +22149,9 @@
    "nameEn": "Klawf",
    "identifier": "klawf",
    "generation": 9,
+   "types": [
+    "いわ"
+   ],
    "eggGroups": [
     "すいちゅう３"
    ],
@@ -18851,6 +22170,9 @@
    "nameEn": "Capsakid",
    "identifier": "capsakid",
    "generation": 9,
+   "types": [
+    "くさ"
+   ],
    "eggGroups": [
     "しょくぶつ"
    ],
@@ -18870,6 +22192,10 @@
    "nameEn": "Scovillain",
    "identifier": "scovillain",
    "generation": 9,
+   "types": [
+    "くさ",
+    "ほのお"
+   ],
    "eggGroups": [
     "しょくぶつ"
    ],
@@ -18889,6 +22215,9 @@
    "nameEn": "Rellor",
    "identifier": "rellor",
    "generation": 9,
+   "types": [
+    "むし"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -18907,6 +22236,10 @@
    "nameEn": "Rabsca",
    "identifier": "rabsca",
    "generation": 9,
+   "types": [
+    "むし",
+    "エスパー"
+   ],
    "eggGroups": [
     "むし"
    ],
@@ -18925,6 +22258,9 @@
    "nameEn": "Flittle",
    "identifier": "flittle",
    "generation": 9,
+   "types": [
+    "エスパー"
+   ],
    "eggGroups": [
     "ひこう"
    ],
@@ -18943,6 +22279,9 @@
    "nameEn": "Espathra",
    "identifier": "espathra",
    "generation": 9,
+   "types": [
+    "エスパー"
+   ],
    "eggGroups": [
     "ひこう"
    ],
@@ -18961,6 +22300,10 @@
    "nameEn": "Tinkatink",
    "identifier": "tinkatink",
    "generation": 9,
+   "types": [
+    "フェアリー",
+    "はがね"
+   ],
    "eggGroups": [
     "ようせい"
    ],
@@ -18980,6 +22323,10 @@
    "nameEn": "Tinkatuff",
    "identifier": "tinkatuff",
    "generation": 9,
+   "types": [
+    "フェアリー",
+    "はがね"
+   ],
    "eggGroups": [
     "ようせい"
    ],
@@ -18999,6 +22346,10 @@
    "nameEn": "Tinkaton",
    "identifier": "tinkaton",
    "generation": 9,
+   "types": [
+    "フェアリー",
+    "はがね"
+   ],
    "eggGroups": [
     "ようせい"
    ],
@@ -19018,6 +22369,9 @@
    "nameEn": "Wiglett",
    "identifier": "wiglett",
    "generation": 9,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう３"
    ],
@@ -19036,6 +22390,9 @@
    "nameEn": "Wugtrio",
    "identifier": "wugtrio",
    "generation": 9,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう３"
    ],
@@ -19054,6 +22411,10 @@
    "nameEn": "Bombirdier",
    "identifier": "bombirdier",
    "generation": 9,
+   "types": [
+    "ひこう",
+    "あく"
+   ],
    "eggGroups": [
     "ひこう"
    ],
@@ -19072,6 +22433,9 @@
    "nameEn": "Finizen",
    "identifier": "finizen",
    "generation": 9,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "りくじょう",
     "すいちゅう２"
@@ -19091,6 +22455,9 @@
    "nameEn": "Palafin",
    "identifier": "palafin",
    "generation": 9,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "りくじょう",
     "すいちゅう２"
@@ -19110,6 +22477,10 @@
    "nameEn": "Varoom",
    "identifier": "varoom",
    "generation": 9,
+   "types": [
+    "はがね",
+    "どく"
+   ],
    "eggGroups": [
     "こうぶつ"
    ],
@@ -19128,6 +22499,10 @@
    "nameEn": "Revavroom",
    "identifier": "revavroom",
    "generation": 9,
+   "types": [
+    "はがね",
+    "どく"
+   ],
    "eggGroups": [
     "こうぶつ"
    ],
@@ -19146,6 +22521,10 @@
    "nameEn": "Cyclizar",
    "identifier": "cyclizar",
    "generation": 9,
+   "types": [
+    "ドラゴン",
+    "ノーマル"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -19165,6 +22544,9 @@
    "nameEn": "Orthworm",
    "identifier": "orthworm",
    "generation": 9,
+   "types": [
+    "はがね"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -19183,6 +22565,10 @@
    "nameEn": "Glimmet",
    "identifier": "glimmet",
    "generation": 9,
+   "types": [
+    "いわ",
+    "どく"
+   ],
    "eggGroups": [
     "こうぶつ"
    ],
@@ -19202,6 +22588,10 @@
    "nameEn": "Glimmora",
    "identifier": "glimmora",
    "generation": 9,
+   "types": [
+    "いわ",
+    "どく"
+   ],
    "eggGroups": [
     "こうぶつ"
    ],
@@ -19221,6 +22611,9 @@
    "nameEn": "Greavard",
    "identifier": "greavard",
    "generation": 9,
+   "types": [
+    "ゴースト"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -19240,6 +22633,9 @@
    "nameEn": "Houndstone",
    "identifier": "houndstone",
    "generation": 9,
+   "types": [
+    "ゴースト"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -19259,6 +22655,10 @@
    "nameEn": "Flamigo",
    "identifier": "flamigo",
    "generation": 9,
+   "types": [
+    "ひこう",
+    "かくとう"
+   ],
    "eggGroups": [
     "ひこう"
    ],
@@ -19278,6 +22678,9 @@
    "nameEn": "Cetoddle",
    "identifier": "cetoddle",
    "generation": 9,
+   "types": [
+    "こおり"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -19296,6 +22699,9 @@
    "nameEn": "Cetitan",
    "identifier": "cetitan",
    "generation": 9,
+   "types": [
+    "こおり"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -19314,6 +22720,10 @@
    "nameEn": "Veluza",
    "identifier": "veluza",
    "generation": 9,
+   "types": [
+    "みず",
+    "エスパー"
+   ],
    "eggGroups": [
     "すいちゅう２"
    ],
@@ -19332,6 +22742,9 @@
    "nameEn": "Dondozo",
    "identifier": "dondozo",
    "generation": 9,
+   "types": [
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう２"
    ],
@@ -19351,6 +22764,10 @@
    "nameEn": "Tatsugiri",
    "identifier": "tatsugiri",
    "generation": 9,
+   "types": [
+    "ドラゴン",
+    "みず"
+   ],
    "eggGroups": [
     "すいちゅう２"
    ],
@@ -19370,6 +22787,10 @@
    "nameEn": "Annihilape",
    "identifier": "annihilape",
    "generation": 9,
+   "types": [
+    "かくとう",
+    "ゴースト"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -19389,6 +22810,10 @@
    "nameEn": "Clodsire",
    "identifier": "clodsire",
    "generation": 9,
+   "types": [
+    "どく",
+    "じめん"
+   ],
    "eggGroups": [
     "すいちゅう１",
     "りくじょう"
@@ -19408,6 +22833,10 @@
    "nameEn": "Farigiraf",
    "identifier": "farigiraf",
    "generation": 9,
+   "types": [
+    "ノーマル",
+    "エスパー"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -19426,6 +22855,9 @@
    "nameEn": "Dudunsparce",
    "identifier": "dudunsparce",
    "generation": 9,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "りくじょう"
    ],
@@ -19444,6 +22876,10 @@
    "nameEn": "Kingambit",
    "identifier": "kingambit",
    "generation": 9,
+   "types": [
+    "あく",
+    "はがね"
+   ],
    "eggGroups": [
     "ひとがた"
    ],
@@ -19462,6 +22898,10 @@
    "nameEn": "Great Tusk",
    "identifier": "great-tusk",
    "generation": 9,
+   "types": [
+    "じめん",
+    "かくとう"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -19480,6 +22920,10 @@
    "nameEn": "Scream Tail",
    "identifier": "scream-tail",
    "generation": 9,
+   "types": [
+    "フェアリー",
+    "エスパー"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -19498,6 +22942,10 @@
    "nameEn": "Brute Bonnet",
    "identifier": "brute-bonnet",
    "generation": 9,
+   "types": [
+    "くさ",
+    "あく"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -19516,6 +22964,10 @@
    "nameEn": "Flutter Mane",
    "identifier": "flutter-mane",
    "generation": 9,
+   "types": [
+    "ゴースト",
+    "フェアリー"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -19534,6 +22986,10 @@
    "nameEn": "Slither Wing",
    "identifier": "slither-wing",
    "generation": 9,
+   "types": [
+    "むし",
+    "かくとう"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -19552,6 +23008,10 @@
    "nameEn": "Sandy Shocks",
    "identifier": "sandy-shocks",
    "generation": 9,
+   "types": [
+    "でんき",
+    "じめん"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -19570,6 +23030,10 @@
    "nameEn": "Iron Treads",
    "identifier": "iron-treads",
    "generation": 9,
+   "types": [
+    "じめん",
+    "はがね"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -19588,6 +23052,10 @@
    "nameEn": "Iron Bundle",
    "identifier": "iron-bundle",
    "generation": 9,
+   "types": [
+    "こおり",
+    "みず"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -19606,6 +23074,10 @@
    "nameEn": "Iron Hands",
    "identifier": "iron-hands",
    "generation": 9,
+   "types": [
+    "かくとう",
+    "でんき"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -19624,6 +23096,10 @@
    "nameEn": "Iron Jugulis",
    "identifier": "iron-jugulis",
    "generation": 9,
+   "types": [
+    "あく",
+    "ひこう"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -19642,6 +23118,10 @@
    "nameEn": "Iron Moth",
    "identifier": "iron-moth",
    "generation": 9,
+   "types": [
+    "ほのお",
+    "どく"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -19660,6 +23140,10 @@
    "nameEn": "Iron Thorns",
    "identifier": "iron-thorns",
    "generation": 9,
+   "types": [
+    "いわ",
+    "でんき"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -19678,6 +23162,10 @@
    "nameEn": "Frigibax",
    "identifier": "frigibax",
    "generation": 9,
+   "types": [
+    "ドラゴン",
+    "こおり"
+   ],
    "eggGroups": [
     "ドラゴン",
     "こうぶつ"
@@ -19698,6 +23186,10 @@
    "nameEn": "Arctibax",
    "identifier": "arctibax",
    "generation": 9,
+   "types": [
+    "ドラゴン",
+    "こおり"
+   ],
    "eggGroups": [
     "ドラゴン",
     "こうぶつ"
@@ -19718,6 +23210,10 @@
    "nameEn": "Baxcalibur",
    "identifier": "baxcalibur",
    "generation": 9,
+   "types": [
+    "ドラゴン",
+    "こおり"
+   ],
    "eggGroups": [
     "ドラゴン",
     "こうぶつ"
@@ -19738,6 +23234,9 @@
    "nameEn": "Gimmighoul",
    "identifier": "gimmighoul",
    "generation": 9,
+   "types": [
+    "ゴースト"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -19757,6 +23256,10 @@
    "nameEn": "Gholdengo",
    "identifier": "gholdengo",
    "generation": 9,
+   "types": [
+    "はがね",
+    "ゴースト"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -19776,6 +23279,10 @@
    "nameEn": "Wo-Chien",
    "identifier": "wo-chien",
    "generation": 9,
+   "types": [
+    "あく",
+    "くさ"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -19794,6 +23301,10 @@
    "nameEn": "Chien-Pao",
    "identifier": "chien-pao",
    "generation": 9,
+   "types": [
+    "あく",
+    "こおり"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -19812,6 +23323,10 @@
    "nameEn": "Ting-Lu",
    "identifier": "ting-lu",
    "generation": 9,
+   "types": [
+    "あく",
+    "じめん"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -19830,6 +23345,10 @@
    "nameEn": "Chi-Yu",
    "identifier": "chi-yu",
    "generation": 9,
+   "types": [
+    "あく",
+    "ほのお"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -19848,6 +23367,10 @@
    "nameEn": "Roaring Moon",
    "identifier": "roaring-moon",
    "generation": 9,
+   "types": [
+    "ドラゴン",
+    "あく"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -19866,6 +23389,10 @@
    "nameEn": "Iron Valiant",
    "identifier": "iron-valiant",
    "generation": 9,
+   "types": [
+    "フェアリー",
+    "かくとう"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -19884,6 +23411,10 @@
    "nameEn": "Koraidon",
    "identifier": "koraidon",
    "generation": 9,
+   "types": [
+    "かくとう",
+    "ドラゴン"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -19902,6 +23433,10 @@
    "nameEn": "Miraidon",
    "identifier": "miraidon",
    "generation": 9,
+   "types": [
+    "でんき",
+    "ドラゴン"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -19920,6 +23455,10 @@
    "nameEn": "Walking Wake",
    "identifier": "walking-wake",
    "generation": 9,
+   "types": [
+    "みず",
+    "ドラゴン"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -19938,6 +23477,10 @@
    "nameEn": "Iron Leaves",
    "identifier": "iron-leaves",
    "generation": 9,
+   "types": [
+    "くさ",
+    "エスパー"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -19956,6 +23499,10 @@
    "nameEn": "Dipplin",
    "identifier": "dipplin",
    "generation": 9,
+   "types": [
+    "くさ",
+    "ドラゴン"
+   ],
    "eggGroups": [
     "しょくぶつ",
     "ドラゴン"
@@ -19975,6 +23522,10 @@
    "nameEn": "Poltchageist",
    "identifier": "poltchageist",
    "generation": 9,
+   "types": [
+    "くさ",
+    "ゴースト"
+   ],
    "eggGroups": [
     "こうぶつ",
     "ふていけい"
@@ -19994,6 +23545,10 @@
    "nameEn": "Sinistcha",
    "identifier": "sinistcha",
    "generation": 9,
+   "types": [
+    "くさ",
+    "ゴースト"
+   ],
    "eggGroups": [
     "こうぶつ",
     "ふていけい"
@@ -20013,6 +23568,10 @@
    "nameEn": "Okidogi",
    "identifier": "okidogi",
    "generation": 9,
+   "types": [
+    "どく",
+    "かくとう"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -20031,6 +23590,10 @@
    "nameEn": "Munkidori",
    "identifier": "munkidori",
    "generation": 9,
+   "types": [
+    "どく",
+    "エスパー"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -20049,6 +23612,10 @@
    "nameEn": "Fezandipiti",
    "identifier": "fezandipiti",
    "generation": 9,
+   "types": [
+    "どく",
+    "フェアリー"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -20067,6 +23634,9 @@
    "nameEn": "Ogerpon",
    "identifier": "ogerpon",
    "generation": 9,
+   "types": [
+    "くさ"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -20085,6 +23655,10 @@
    "nameEn": "Archaludon",
    "identifier": "archaludon",
    "generation": 9,
+   "types": [
+    "はがね",
+    "ドラゴン"
+   ],
    "eggGroups": [
     "こうぶつ",
     "ドラゴン"
@@ -20104,6 +23678,10 @@
    "nameEn": "Hydrapple",
    "identifier": "hydrapple",
    "generation": 9,
+   "types": [
+    "くさ",
+    "ドラゴン"
+   ],
    "eggGroups": [
     "しょくぶつ",
     "ドラゴン"
@@ -20123,6 +23701,10 @@
    "nameEn": "Gouging Fire",
    "identifier": "gouging-fire",
    "generation": 9,
+   "types": [
+    "ほのお",
+    "ドラゴン"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -20141,6 +23723,10 @@
    "nameEn": "Raging Bolt",
    "identifier": "raging-bolt",
    "generation": 9,
+   "types": [
+    "でんき",
+    "ドラゴン"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -20159,6 +23745,10 @@
    "nameEn": "Iron Boulder",
    "identifier": "iron-boulder",
    "generation": 9,
+   "types": [
+    "いわ",
+    "エスパー"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -20177,6 +23767,10 @@
    "nameEn": "Iron Crown",
    "identifier": "iron-crown",
    "generation": 9,
+   "types": [
+    "はがね",
+    "エスパー"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -20195,6 +23789,9 @@
    "nameEn": "Terapagos",
    "identifier": "terapagos",
    "generation": 9,
+   "types": [
+    "ノーマル"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],
@@ -20213,6 +23810,10 @@
    "nameEn": "Pecharunt",
    "identifier": "pecharunt",
    "generation": 9,
+   "types": [
+    "どく",
+    "ゴースト"
+   ],
    "eggGroups": [
     "タマゴみはっけん"
    ],

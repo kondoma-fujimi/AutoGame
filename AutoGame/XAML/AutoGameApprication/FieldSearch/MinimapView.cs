@@ -104,6 +104,9 @@ namespace AutoGameApprication.FieldSearch
 
         private const double MinScore = 0.55;
 
+        /// <summary>比べる範囲の半径。ふちまで使うと、動いた時に外へ出る所が合わず、湖の上（陸がふちにだけ見える）でずれを小さく読む。</summary>
+        private const int Reach = 64;
+
         private readonly Mat _usable = new(Size, Size, MatType.CV_8UC1, Scalar.All(0));
         private Mat? _key;
         private Mat? _keyMask;
@@ -112,7 +115,7 @@ namespace AutoGameApprication.FieldSearch
         public MinimapOdometer()
         {
             var center = new Point(Half, Half);
-            Cv2.Circle(_usable, center, Half - 2, Scalar.All(255), -1);
+            Cv2.Circle(_usable, center, Reach, Scalar.All(255), -1);
             Cv2.Circle(_usable, center, 13, Scalar.All(0), -1);
             // 前を示す光の扇。
             Cv2.Ellipse(_usable, center, new Size(120, 120), -90, -33, 33, Scalar.All(0), -1);

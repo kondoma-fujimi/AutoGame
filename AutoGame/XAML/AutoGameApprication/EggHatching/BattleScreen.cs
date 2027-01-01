@@ -106,14 +106,14 @@ namespace AutoGameApprication.EggHatching
             return Cv2.CountNonZero(letters) >= place.Width * place.Height * 0.02;
         }
 
-        /// <summary>選ばれている行（黄色）か。</summary>
-        public static bool IsSelected(Mat frame, Rect area)
+        /// <summary>選ばれている行（黄色）か。昼の枯れ草も薄い黄色なので、ほかに手がかりがない時は saturation を 180 にする（行は約 217、草は約 124）。</summary>
+        public static bool IsSelected(Mat frame, Rect area, int saturation = 120)
         {
             using var row = new Mat(frame, area);
             using var hsv = new Mat();
             using var yellow = new Mat();
             Cv2.CvtColor(row, hsv, ColorConversionCodes.BGR2HSV);
-            Cv2.InRange(hsv, new Scalar(18, 120, 150), new Scalar(38, 255, 255), yellow);
+            Cv2.InRange(hsv, new Scalar(18, saturation, 150), new Scalar(38, 255, 255), yellow);
             return Cv2.CountNonZero(yellow) >= area.Width * area.Height * 0.5;
         }
     }

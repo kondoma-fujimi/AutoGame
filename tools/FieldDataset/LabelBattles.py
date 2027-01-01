@@ -4,8 +4,8 @@
 出力: crops/<名前>/*.jpg、labels.csv（画像・枠・名前・色）、check.jpg（人が確かめる一覧。左が戦闘の始まりの大写し、右が付けた枠）
 
 1. 既製の RF-DETR（COCO、追加の学習なし）で、画面の生き物らしい物を全部見つける。名前は信じず、場所だけ使う。
-2. 戦闘の始まりは相手だけが大写しになるので、その色を覚える。
-3. ぶつかる直前の画面で、プレイヤーの近くにいて、色がいちばん似た枠を相手とみなし、前の画面へたどる。
+2. 戦闘の始まりは相手だけが大写しになるので、その色と、AI の中の特徴（形や模様）を覚える。夜は色だけでは比べにくい。
+3. ぶつかる直前の画面で、プレイヤーの近くにいて、色と特徴がいちばん似た枠を相手とみなし、前の画面へたどる。
 名前があいまい、似た候補がほかにもある、プレイヤーと重なる、のどれかなら使わない。
 """
 import argparse, csv, os, sys
@@ -29,7 +29,7 @@ def read(path):
 def is_field(b):
     """右下のミニマップの真ん中の黄色い丸があるか（アプリの FieldScreen と同じ見方）。"""
     c = b[598:603, 1158:1163].reshape(-1, 3).mean(0)
-    return c[2] > 200 and c[1] > 150 and c[0] < 120
+    return c[2] > 200 and c[1] > 150 and c[0] < 60
 
 
 def has_battle_frame(b):
@@ -67,12 +67,39 @@ def similar(a, b):
     return float(np.minimum(a, b).sum())
 
 
+def same_object(a, b):
+    """重なっているか、片方がもう片方の中にあるか。"""
+    w, h = min(a[2], b[2]) - max(a[0], b[0]), min(a[3], b[3]) - max(a[1], b[1])
+    return w > 0 and h > 0 and w * h > .5 * min(area(a), area(b))
+
+
 class Finder:
     def __init__(self, root, weights):
         import torch
         from rfdetr import RFDETRSmall
         self.torch, self.root, self.images, self.boxes = torch, root, {}, {}
         self.model = RFDETRSmall(resolution=(576, 1024), pretrain_weights=weights)
+
+        self.net = self.model.model.model.cuda().eval()
+
+    def feature(self, b, box):
+        """枠の中の特徴。RF-DETR の土台（DINOv2）の出力を平均した、長さ 1 のベクトル。"""
+        part = b[int(box[1]):int(box[3]), int(box[0]):int(box[2])]
+        h, w = part.shape[:2]
+        n = max(h, w)
+        square = np.full((n, n, 3), 114, np.uint8)
+        square[(n - h) // 2:(n - h) // 2 + h, (n - w) // 2:(n - w) // 2 + w] = part
+        x = cv2.resize(square, (256, 256), interpolation=cv2.INTER_AREA)[..., ::-1] / 255.
+        x = ((x - [.485, .456, .406]) / [.229, .224, .225]).transpose(2, 0, 1)[None]
+        with self.torch.no_grad():
+            out = self.net.backbone[0].encoder(self.torch.tensor(x, dtype=self.torch.float32).cuda())
+        v = out[-1].float().mean((2, 3)).flatten().cpu().numpy()
+        return v / np.linalg.norm(v)
+
+    def score(self, f, box, ref):
+        """大写しの相手と似ている度合い。特徴は、ちがう物どうしでも 0.55〜0.75 になるので、0.7 を引いて足す。"""
+        color, mass = colors(self.images[f], box)
+        return similar(color, ref[0]) + 1.5 * (float(self.feature(self.images[f], box) @ ref[1]) - .7) if mass > .1 else -1
 
     def load(self, session, frames):
         """まとめて見つけておく。次の戦闘では前の画像は要らないので捨てる。"""
@@ -97,7 +124,7 @@ class Finder:
 
 
 def closeup(finder, first, last):
-    """相手の大写しの色。(平均の色, 見本の画像の番号, 枠)"""
+    """相手の大写し。((平均の色, 特徴), 見本の画像の番号, 枠)"""
     out = []
     for f in range(first + 5, last, 2):
         b = finder.images.get(f)
@@ -111,7 +138,22 @@ def closeup(finder, first, last):
             h, mass = colors(b, x)
             if mass > .15:
                 out.append((h, f, x))
-    return (np.mean([o[0] for o in out], 0), *out[len(out) // 2][1:]) if out else None
+    if not out:
+        return None
+    feature = np.mean([finder.feature(finder.images[f], x) for _, f, x in out], 0)
+    return (np.mean([o[0] for o in out], 0), feature / np.linalg.norm(feature)), *out[len(out) // 2][1:]
+
+
+def rides_along(finder, f, field, box):
+    """2〜3 秒前の画面でも、同じ所に同じ姿があるか。あれば、ぶつかった相手ではなく、乗っているライドポケモン。"""
+    for g in (field - 14, field - 12, field - 10):
+        b = finder.images.get(g)
+        if b is None or not is_field(b):
+            continue
+        v = finder.feature(finder.images[f], box)
+        if any(float(v @ finder.feature(b, x)) > .85 for x in finder.creatures(g) if iou(x, box) > .5):
+            return True
+    return False
 
 
 def contact(finder, field, ref):
@@ -121,20 +163,29 @@ def contact(finder, field, ref):
         if b is None or not is_field(b):
             continue
         px, py = finder.player(f)
-        found = []
+        found, unsure = [], []
         for x in finder.creatures(f):
             near = max(0, x[0] - px - 120, px - 120 - x[2]) < 160 and x[3] > 250
             if area(x) < 400 or not near:
                 continue
-            h, mass = colors(b, x)
+            score = finder.score(f, x, ref)
             over = x[0] < px < x[2] and x[1] < py < x[3]   # プレイヤーやライドポケモンを囲んでいるかもしれない
-            if mass > .1 and similar(h, ref) > (.75 if over else .5):
-                found.append((similar(h, ref), x))
+            if score > .5 and rides_along(finder, f, field, x):
+                continue
+            if score > (.85 if over else .5):
+                found.append((score, x))
+            elif score > .5:
+                unsure.append((score, x))
         found.sort(key=lambda t: -t[0])
         if not found:
             continue
-        rivals = [t for t in found[1:] if t[0] > found[0][0] - .1 and iou(t[1], found[0][1]) < .1]
-        return (f, found[0][1], found[0][0]) if not rivals else "似た候補がほかにもいる"
+        # 近くの小さい枠より、プレイヤーに重なった大きな相手のほうが本物のことがある。
+        if any(area(x) > 3 * area(found[0][1]) for _, x in unsure):
+            return "似た候補がほかにもいる"
+        rivals = [t for t in found[1:] if t[0] > found[0][0] - .15 and not same_object(t[1], found[0][1])]
+        # 同じ相手に枠がいくつも付くので、AI がいちばん自信のある枠を使う。
+        box = max((t[1] for t in found if iou(t[1], found[0][1]) > .3), key=lambda x: x[4])
+        return (f, box, found[0][0]) if not rivals else "似た候補がほかにもいる"
     return "近くに似た色の枠がない"
 
 
@@ -170,8 +221,8 @@ def main():
             size = max(last[2] - last[0], last[3] - last[1])
             near = [x for x in finder.creatures(g) if area(x) > 300 and not (x[0] < px < x[2] and x[1] < py < x[3]) and .25 < area(x) / area(last) < 4 and
                     (iou(x, last) > .2 or np.hypot(x[0] + x[2] - last[0] - last[2], x[1] + x[3] - last[1] - last[3]) / 2 < size * .8)]
-            best = max(((similar(colors(b, x)[0], ref[0]), x) for x in near), key=lambda t: t[0], default=(0, None))
-            if best[0] < .5:
+            best = max(((finder.score(g, x, ref[0]), x) for x in near), key=lambda t: t[0], default=(0, None))
+            if best[0] < .45:
                 break
             track.append((g, best[1], best[0]))
         folder = os.path.join(a.out, "crops", r["name"])

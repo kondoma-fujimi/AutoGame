@@ -26,6 +26,9 @@ namespace AutoGameApprication.PokemonData
         public string NameEn { get; set; } = string.Empty;
         public string Identifier { get; set; } = string.Empty;
         public int Generation { get; set; }
+        /// <summary>ふつうの姿のタイプ（「みず」など）。アローラのすがたなどの別の姿は、違うことがある。</summary>
+        public List<string> Types { get; set; } = new();
+
         public List<string> EggGroups { get; set; } = new();
 
         /// <summary>メスの割合（8 分の何か）。-1 は性別不明。</summary>

@@ -20,6 +20,7 @@
     <Compile Include="..\AutoGameApprication\FieldSearch\FieldWatcher.cs" Link="Shared\FieldWatcher.cs" />
     <Compile Include="..\AutoGameApprication\FieldSearch\MinimapView.cs" Link="Shared\MinimapView.cs" />
     <Compile Include="..\AutoGameApprication\FieldSearch\FieldTraveler.cs" Link="Shared\FieldTraveler.cs" />
+    <Compile Include="..\AutoGameApprication\FieldSearch\FieldTraveler.Flight.cs" Link="Shared\FieldTraveler.Flight.cs" />
     <!-- テラスタルの印と旗（MapTerastal）が、マップの操作（MapNavigator）と画面判定を使う -->
     <Compile Include="..\AutoGameApprication\Navigation\Map*.cs" Link="Shared\Navigation\%(Filename)%(Extension)" />
     <Compile Include="..\AutoGameApprication\Navigation\NavigationImages.cs" Link="Shared\Navigation\NavigationImages.cs" />
@@ -30,6 +31,7 @@
     <Compile Include="..\AutoGameApprication\EggHatching\BattleScreen.cs" Link="Shared\BattleScreen.cs" />
     <Compile Include="..\AutoGameApprication\Navigation\WindowsOcrLabelReader.cs" Link="Shared\WindowsOcrLabelReader.cs" />
     <Compile Include="..\AutoGameApprication\BlueberryQuests\QuestText.cs" Link="Shared\QuestText.cs" />
+    <Compile Include="..\AutoGameApprication\BlueberryQuests\QuestScreen.cs" Link="Shared\QuestScreen.cs" />
     <Compile Include="..\AutoGameApprication\BlueberryQuests\SpeciesReader.cs" Link="Shared\SpeciesReader.cs" />
     <Compile Include="..\AutoGameApprication\BlueberryQuests\EncounterWatcher.cs" Link="Shared\EncounterWatcher.cs" />
   </ItemGroup>

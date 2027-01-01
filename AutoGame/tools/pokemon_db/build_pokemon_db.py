@@ -12,6 +12,10 @@
 使い方:
     python build_pokemon_db.py            # GitHub から CSV を取得して生成
     python build_pokemon_db.py --csv-dir DIR   # 取得済みの CSV を使う
+    python build_pokemon_db.py --csv-dir DIR --types-only   # 今の pokemon_db.json のタイプだけを入れ直す（pokemon_types.csv だけで足りる）
+
+タイプは、ふつうの姿（pokemon_id が図鑑No. と同じもの）だけを入れる。アローラのすがたなどの別の姿は、タイプが違うことがある。
+利用条件は PokemonData/PokeAPI-LICENSE.txt を参照。
 """
 import argparse
 import csv
@@ -24,6 +28,10 @@ from datetime import date
 
 CSV_BASE = "https://raw.githubusercontent.com/PokeAPI/pokeapi/master/data/v2/csv/"
 SPRITE_URL = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/{dexNo}.png"
+
+# type_id の順（1〜18）
+TYPES = ["ノーマル", "かくとう", "ひこう", "どく", "じめん", "いわ", "むし", "ゴースト", "はがね",
+         "ほのお", "みず", "くさ", "でんき", "エスパー", "こおり", "ドラゴン", "あく", "フェアリー"]
 
 LANG_JA_HRKT = 1
 LANG_JA = 11
@@ -57,13 +65,47 @@ def read_csv(csv_dir, name):
         return list(csv.DictReader(io.StringIO(response.read().decode("utf-8"))))
 
 
+def read_types(csv_dir):
+    """図鑑No. -> タイプ名（1 つ目、2 つ目の順）"""
+    types = {}
+    for row in sorted(read_csv(csv_dir, "pokemon_types"), key=lambda r: int(r["slot"])):
+        types.setdefault(int(row["pokemon_id"]), []).append(TYPES[int(row["type_id"]) - 1])
+    return types
+
+
+def write_db(db, path):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(db, f, ensure_ascii=False, indent=1)
+        f.write("\n")
+
+
+def update_types(csv_dir, path):
+    with open(path, encoding="utf-8") as f:
+        db = json.load(f)
+    types = read_types(csv_dir)
+    entries = []
+    for entry in db["pokemon"]:
+        entry.pop("types", None)
+        items = list(entry.items())
+        at = [key for key, _ in items].index("eggGroups")
+        entries.append(dict(items[:at] + [("types", types[entry["dexNo"]])] + items[at:]))
+    db["pokemon"] = entries
+    write_db(db, path)
+    print(f"{len(entries)} 種にタイプを入れました: {path}", file=sys.stderr)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--csv-dir", help="取得済みの PokeAPI CSV があるフォルダー")
     default_out = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                "..", "..", "XAML", "AutoGameApprication", "PokemonData", "pokemon_db.json")
     parser.add_argument("--out", default=os.path.normpath(default_out))
+    parser.add_argument("--types-only", action="store_true", help="今の pokemon_db.json のタイプだけを入れ直す")
     args = parser.parse_args()
+    if args.types_only:
+        update_types(args.csv_dir, args.out)
+        return
 
     species = read_csv(args.csv_dir, "pokemon_species")
     names = read_csv(args.csv_dir, "pokemon_species_names")
@@ -103,6 +145,7 @@ def main():
         game_species[game["id"]] = ids
         print(f"{game['id']}: {len(ids)} 種", file=sys.stderr)
 
+    types = read_types(args.csv_dir)
     eggs = {}
     for row in egg_groups:
         eggs.setdefault(row["species_id"], []).append(egg_group_names.get(row["egg_group_id"], row["egg_group_id"]))
@@ -116,6 +159,7 @@ def main():
             "nameEn": name_by_lang.get((sid, LANG_EN), row["identifier"]),
             "identifier": row["identifier"],
             "generation": int(row["generation_id"]),
+            "types": types.get(int(sid), []),
             "eggGroups": eggs.get(sid, []),
             "genderRate": int(row["gender_rate"]),
             "hatchCounter": int(row["hatch_counter"]) if row["hatch_counter"] else 0,
@@ -132,10 +176,7 @@ def main():
         "games": [{"id": g["id"], "name": g["name"]} for g in GAMES],
         "pokemon": entries,
     }
-    os.makedirs(os.path.dirname(args.out), exist_ok=True)
-    with open(args.out, "w", encoding="utf-8", newline="\n") as f:
-        json.dump(db, f, ensure_ascii=False, indent=1)
-        f.write("\n")
+    write_db(db, args.out)
     print(f"{len(entries)} 種を書き出しました: {args.out}", file=sys.stderr)
 
 
