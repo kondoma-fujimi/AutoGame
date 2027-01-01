@@ -36,11 +36,14 @@ namespace AutoGameApprication.EggHatching
         public const string StopCommand = "停止";
         public const string NextCommand = "次";
         public const string StartCommand = "開始";
+        public const string UserCommand = "ユーザー";
         private const string HatchSubcommand = "孵化";
         private const string FieldSubcommand = "色違い探し";
         private const string PokemonOption = "ポケモン";
         private const string ParentOption = "親";
         private const string BallOption = "ボール";
+        private const string SoftwareOption = "ソフト";
+        private const string UserOption = "ユーザー";
 
         private readonly SemaphoreSlim _gate = new(1, 1);
         private DiscordSocketClient? _client;
@@ -233,6 +236,13 @@ namespace AutoGameApprication.EggHatching
                 .AddOption(PokemonOption, ApplicationCommandOptionType.String, "次に孵化させるポケモン（「取り消し」で予約を消す）", isRequired: true, isAutocomplete: true)
                 .AddOption(ParentOption, ApplicationCommandOptionType.String, "親にするポケモン（進化した後のポケモンを親にする時だけ）", isRequired: false, isAutocomplete: true)
                 .AddOption(BallBuilder())
+                .Build(),
+            new SlashCommandBuilder().WithName(UserCommand).WithDescription("ソフトを起動する Switch のユーザーを決める（何も選ばなければ、今の設定を見る）")
+                .AddOption(new SlashCommandOptionBuilder().WithName(SoftwareOption).WithDescription("どのソフトのユーザーか")
+                    .WithType(ApplicationCommandOptionType.String).WithRequired(false)
+                    .AddChoice(ConsoleUserSettings.HomeSoftware, ConsoleUserSettings.HomeSoftware)
+                    .AddChoice(ConsoleUserSettings.GameSoftware, ConsoleUserSettings.GameSoftware))
+                .AddOption(UserOption, ApplicationCommandOptionType.String, "ユーザーの名前か、選ぶ画面で左から何番目か（1〜8）", isRequired: false)
                 .Build()
         };
 
@@ -304,6 +314,7 @@ namespace AutoGameApprication.EggHatching
                 StopCommand => handler.StopAsync(),
                 StartCommand => handler.StartAsync(sub?.Name == FieldSubcommand, Option(PokemonOption), Option(ParentOption), Option(BallOption)),
                 NextCommand => handler.SetNextAsync(Option(PokemonOption) ?? string.Empty, Option(ParentOption), Option(BallOption)),
+                UserCommand => Task.FromResult(ConsoleUserSettings.SetFromDiscord(Option(SoftwareOption), Option(UserOption))),
                 _ => Task.FromResult("知らないコマンドです。")
             };
         }

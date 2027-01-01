@@ -22,6 +22,9 @@ namespace AutoGameApprication
             HourlyCheckBox.IsChecked = _settings.Hourly;
             MentionUserIdTextBox.Text = _settings.MentionUserId;
             BotEnabledCheckBox.IsChecked = _settings.BotEnabled;
+            ConsoleUserSettings users = ConsoleUserSettings.Load();
+            HomeUserTextBox.Text = users.Home;
+            GameUserTextBox.Text = users.Game;
             ShowSaved();
             _botStateTimer.Tick += (_, _) => ShowBotState();
             _botStateTimer.Start();
@@ -129,6 +132,11 @@ namespace AutoGameApprication
                 _settings.OnRetry = OnRetryCheckBox.IsChecked == true;
                 _settings.Hourly = HourlyCheckBox.IsChecked == true;
                 _settings.Save();
+                new ConsoleUserSettings
+                {
+                    Home = ConsoleUserSettings.Clean(HomeUserTextBox.Text) ?? string.Empty,
+                    Game = ConsoleUserSettings.Clean(GameUserTextBox.Text) ?? string.Empty
+                }.Save();
                 WebhookPasswordBox.Clear();
                 BotTokenPasswordBox.Clear();
                 _ = DiscordBot.Instance.RestartAsync();
