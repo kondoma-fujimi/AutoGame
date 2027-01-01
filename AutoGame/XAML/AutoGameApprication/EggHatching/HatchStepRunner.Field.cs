@@ -36,7 +36,7 @@ namespace AutoGameApprication.EggHatching
             {
                 StartPicnic(cancellationToken);
             }
-            catch (HatchStepException) when (ReadDialog(cancellationToken).Contains("ライド", StringComparison.Ordinal))
+            catch (HatchStepException) when (HasText(ReadDialog(cancellationToken), "ライド"))
             {
                 LeaveRide(cancellationToken);
                 StartPicnic(cancellationToken);
@@ -54,13 +54,13 @@ namespace AutoGameApprication.EggHatching
             for (var clock = Stopwatch.StartNew(); clock.ElapsedMilliseconds < 12000; Sleep(300, cancellationToken))
             {
                 string dialog = ReadDialog(cancellationToken);
-                if (dialog.Contains("ライド", StringComparison.Ordinal))
+                if (HasText(dialog, "ライド"))
                 {
                     LeaveRide(cancellationToken);
                     return;
                 }
 
-                if (dialog.Contains("できない", StringComparison.Ordinal))
+                if (HasText(dialog, "できない"))
                 {
                     // 「せまくて ピクニックは できないようだ」など。陸にいる。
                     Press(SwitchButton.A, 1200, "会話を閉じる", cancellationToken);
@@ -258,11 +258,14 @@ namespace AutoGameApprication.EggHatching
             return written;
         }
 
+        /// <summary>読んだ文字に word があるか。「レポート」が「レホート」と読まれることがあるので、濁点・半濁点と小さい文字の違いは無視する。</summary>
+        private static bool HasText(string text, string word) => HomeScreen.Key(text).Contains(HomeScreen.Key(word), StringComparison.Ordinal);
+
         private bool WaitDialog(string word, TimeSpan timeout, CancellationToken cancellationToken)
         {
             for (var clock = Stopwatch.StartNew(); clock.Elapsed < timeout; Sleep(200, cancellationToken))
             {
-                if (ReadDialog(cancellationToken).Contains(word, StringComparison.Ordinal))
+                if (HasText(ReadDialog(cancellationToken), word))
                 {
                     return true;
                 }

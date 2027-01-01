@@ -265,7 +265,7 @@ namespace AutoGameApprication.EggHatching
                 {
                     Press(SwitchButton.A, 1200, $"{found}を選ぶ", cancellationToken, confirm: false);
                     Press(SwitchButton.A, 1500, "「つかう」", cancellationToken, confirm: false);
-                    if (!ReadDialog(cancellationToken).Contains("ポケモン", StringComparison.Ordinal))
+                    if (!HasText(ReadDialog(cancellationToken), "ポケモン"))
                     {
                         break;
                     }
