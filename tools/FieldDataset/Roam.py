@@ -1,0 +1,204 @@
+"""記録中の画面を見ながら歩き、ポケモンにぶつかり、色違いでなければ逃げる。Roam.ps1 から使う。
+引数: 秒数 アプリのプロセス番号 記録の親フォルダ [checked]"""
+import os,sys,time,ctypes,glob,random,cv2,numpy as np,torch
+os.environ.setdefault("RF_HOME","D:/AutoGameAI/models")
+from rfdetr import RFDETRSmall
+sys.stdout.reconfigure(encoding="utf-8")
+PID,DS=int(sys.argv[2]),sys.argv[3]
+K=dict(U=[0x57],D=[0x53],L=[0x41],R=[0x44],CL=[0xBB],CR=[0xDD],A=[0x48],B=[0x4A],X=[0x4B],DU=[0x42],DD=[0x56])
+u=ctypes.windll.user32; held=set()
+def log(*a): print(time.strftime("%H:%M:%S"),*a,flush=True)
+def hwnd():
+    r=[]
+    @ctypes.WINFUNCTYPE(ctypes.c_bool,ctypes.c_void_p,ctypes.c_void_p)
+    def f(h,_):
+        p=ctypes.c_ulong(); u.GetWindowThreadProcessId(ctypes.c_void_p(h),ctypes.byref(p))
+        b=ctypes.create_unicode_buffer(99); u.GetWindowTextW(ctypes.c_void_p(h),b,99)
+        if p.value==PID and "Game Screen" in b.value: r.append(h)
+        return True
+    u.EnumWindows(f,None); return r[0]
+H=hwnd()
+def front():
+    u.GetForegroundWindow.restype=ctypes.c_void_p
+    p=ctypes.c_ulong(); u.GetWindowThreadProcessId(ctypes.c_void_p(u.GetForegroundWindow()),ctypes.byref(p)); return p.value==PID
+def hold(*names):
+    want={k for n in names for k in K[n]}
+    if want and not front(): want=set()
+    for k in held-want: u.keybd_event(k,0,2,0)
+    for k in want-held: u.keybd_event(k,0,0,0)
+    held.clear(); held.update(want)
+def tap(n,ms=120): hold(n); time.sleep(ms/1000); hold()
+class Stop(Exception): pass
+ses=max(glob.glob(DS+"/*"),key=os.path.getmtime)
+if time.time()-os.path.getmtime(ses+"/frames")>5: sys.exit("記録していません "+ses)
+log("記録",ses); last=-1
+def img(n): return cv2.imread(f"{ses}/frames/{n:06d}.jpg")
+def following(wait=3):
+    """飛ばさずに、次の 1 枚。"""
+    global last
+    t=time.time()
+    while not os.path.exists(f"{ses}/frames/{last+2:06d}.jpg"):
+        if time.time()-t>wait: raise Stop("画面が更新されない")
+        time.sleep(.02)
+    last+=1; b=img(last)
+    return b if b is not None else following(wait)
+def frame(wait=3):
+    global last
+    t=time.time()
+    while time.time()-t<wait:
+        n=max(int(e.name[:6]) for e in os.scandir(ses+"/frames"))-1 if last<0 else last+1
+        while os.path.exists(f"{ses}/frames/{n+2:06d}.jpg"): n+=1
+        if n>last and os.path.exists(f"{ses}/frames/{n+1:06d}.jpg"):
+            b=cv2.imread(f"{ses}/frames/{n:06d}.jpg")
+            if b is not None: last=n; return b
+        time.sleep(.02)
+    raise Stop("画面が更新されない")
+def field(b):
+    c=b[598:603,1158:1163].reshape(-1,3).mean(0); return c[2]>200 and c[1]>150 and c[0]<60
+def yel(b,x,y,w,h):
+    v=cv2.cvtColor(b[y:y+h,x:x+w],cv2.COLOR_BGR2HSV); return ((v[...,0]>=18)&(v[...,0]<=38)&(v[...,1]>=180)&(v[...,2]>=150)).mean()
+def star(b):
+    """星の、明るい黄色の割合。昼の枯れ草は色相 20〜30 で、星は 28〜38 なので、緑がかった黄色もある時だけ数える。"""
+    h=cv2.cvtColor(b,cv2.COLOR_BGR2HSV); q=(h[...,1]>60)&(h[...,2]>=235)
+    return ((h[...,0]>=12)&(h[...,0]<=32)&q).mean() if ((h[...,0]>=33)&(h[...,0]<=40)&q).mean()>=.0016 else 0
+def edge(b):
+    h=cv2.cvtColor(np.vstack([b[:2],b[-2:]]),cv2.COLOR_BGR2HSV); return ((h[...,0]>15)&(h[...,0]<35)&(h[...,1]>140)&(h[...,2]>140)).mean()>.15
+def menu(b): return yel(b,1050,470,90,40)>.5 or yel(b,1130,640,60,50)>.5
+def hp(b):
+    v=cv2.cvtColor(b[651:654,68:253],cv2.COLOR_BGR2HSV); return (((v[...,1]>=150)&(v[...,2]>=150)).mean(0)>.5).mean()
+yy,xx=np.mgrid[540:661,1100:1221]; RR=np.hypot(xx-1160,yy-600); TH=np.degrees(np.arctan2(xx-1160,600-yy))
+def outside(b):
+    """ミニマップの左・右・すぐまわりの、サバンナでない（灰色っぽい茶色のキャニオン、白い仕切り）割合。"""
+    h=cv2.cvtColor(b[540:661,1100:1221],cv2.COLOR_BGR2HSV); bad=(h[...,1]<72)
+    m=lambda q: float(bad[q].mean())
+    ring=(RR>12)&(RR<42)
+    return m(ring&(TH<-38)&(TH>-110)),m(ring&(TH>38)&(TH<110)),m((RR>11)&(RR<17)&(np.abs(TH)>38))
+battles=0
+def fight():
+    """逃げられない特性の相手（色違いでないと確かめた後だけ）を、3番目の技で倒す。"""
+    log("逃げられないので倒す",last)
+    for _ in range(5):
+        for _ in range(5):
+            b=frame()
+            if yel(b,1050,470,90,40)>.5: break
+            tap("DD"); frame(); frame()
+        tap("A"); time.sleep(1.2); tap("DD"); time.sleep(.4); tap("DD"); time.sleep(.5); tap("A"); t=time.time(); time.sleep(3)
+        while time.time()-t<30:
+            b=frame()
+            if field(b): log("倒した"); return True
+            if time.time()-t>6 and menu(b): break
+        else: break
+        if hp(b)<.3: raise Stop("HPが少ない")
+    raise Stop("倒せない")
+def battle(b,start):
+    """フィールドでなくなった所から。逃げ終わったら返る。"""
+    global battles
+    global last
+    hold(); best=0; intro=0; ended=False
+    # 始まりの星を見落とさないように、最後にフィールドだった画面までもどって、1 枚も飛ばさずに見る。
+    for n in range(last,max(-1,last-75),-1):
+        b=img(n)
+        if b is not None and field(b): break
+    else: raise Stop("始まりを見られなかったので、色違いでないと言い切れない")
+    start=last=n; b=following(); k=0
+    while True:
+        k+=1
+        if field(b): 
+            if k<8: return False
+            return True
+        if menu(b): break
+        if not ended:
+            if edge(b) and k>5: ended=True
+            elif k<20: best=max(best,star(b)); intro+=1
+        if best>=.003 : raise Stop(f"色違いの星かもしれない {best:.4f} 枚 {last}")
+        if k>150: raise Stop("戦闘でもフィールドでもない画面が続く")
+        b=following()
+    battles+=1; h=hp(b); log(f"戦闘{battles} 枚{start}-{last} 明るい黄 {best:.4f} ({intro}枚) HP {h:.2f}")
+    if intro<4: raise Stop("始まりを見られなかったので、色違いでないと言い切れない")
+    if h<.3: raise Stop("HPが少ない")
+    for _ in range(3): b=frame()   # 名前を読むための画面
+    return leave(b)
+def leave(b):
+    for n in range(4):
+        if n==2: return fight()
+        for _ in range(5):
+            if yel(b,1130,640,60,50)>.5: break
+            tap("DU"); frame(); frame(); b=frame()
+        else: 
+            if field(b): return True
+            continue
+        tap("A"); t=time.time()
+        while time.time()-t<12:
+            b=frame()
+            if field(b): log("にげた"); return True
+            if time.time()-t>4 and menu(b): break
+    raise Stop("にげられない")
+def main(sec,checked=False):
+    m=RFDETRSmall(resolution=(576,1024),pretrain_weights="D:/AutoGameAI/models/rf-detr-small.pth")
+    u.SetForegroundWindow(ctypes.c_void_p(H)); time.sleep(.3)
+    if not front(): raise Stop("アプリを前面にできない")
+    # 止まっている間はメニューを開いておく（その間はポケモンがぶつかってこない）。記録を始めてから閉じる。
+    b=frame()
+    if menu(b):
+        if not checked: raise Stop("もう戦闘が始まっている。色を目で確かめて、普通の色なら checked を付ける")
+        leave(b)
+    elif not field(b): tap("B"); time.sleep(1.5)
+    t0=time.time(); out=0; old=None; oldt=0; chase=0; ignore=0; turn=None; turnend=0; stuck=0; edgelog=0
+    while time.time()-t0<sec:
+        b=frame(); now=time.time()
+        if not front():
+            hold(); log("前面から外れた"); time.sleep(2); u.SetForegroundWindow(ctypes.c_void_p(H)); time.sleep(.3)
+            if not front(): raise Stop("アプリを前面にできない")
+        if not field(b):
+            hold(); out+=1
+            if out>=2:
+                if battle(b,last) : 
+                    d=random.choice(["CL","CR"]); hold("U",d); time.sleep(.9); hold("U"); time.sleep(1.2)
+                out=0; old=None; chase=0; turn=None
+            continue
+        out=0
+        with torch.autocast("cuda",torch.float16): p=m.predict(b[...,::-1].copy(),threshold=.15)
+        c=[]
+        for x,s,k in zip(p.xyxy,p.confidence,p.class_id):
+            x1,y1,x2,y2=map(float,x); w,h=x2-x1,y2-y1
+            if k in(1,27,62,15) or (x1>1000 and y1>470) or w*h<250 or w>900 or h>600: continue
+            if x1<660 and x2>620 and y2>600 and y1<560 and h>150: continue  # 自分
+            if y2<250: continue
+            c.append((h*(.3+s),x1,y1,x2,y2,float(s),int(k)))
+        move=["U"]
+        if c and now>ignore:
+            _,x1,y1,x2,y2,s,k=max(c); dx=(x1+x2)/2-640
+            if not chase: chase=now; log(f"枚{last} 見えた x{x1:.0f}-{x2:.0f} y{y1:.0f}-{y2:.0f} {s:.2f} 種{k}")
+            if abs(dx)>60: move.append("CR" if dx>0 else "CL"); pulse=min(.19,abs(dx)/640*.37)
+            else: pulse=0
+            hold(*move)
+            if pulse: time.sleep(pulse); hold("U")
+            if now-chase>14: ignore=now+6; chase=0; turn=random.choice(["CL","CR"]); turnend=now+1.0
+        else:
+            chase=0
+            if turn is None and random.random()<.06: turn=random.choice(["CL","CR"]); turnend=now+random.uniform(.2,.6)
+            if turn: move.append(turn)
+            if now>turnend: turn=None
+            hold(*move)
+        l,r,c0=outside(b)
+        if max(l,r)>.4:
+            d="CR" if l>r else "CL"; n=.7 if min(l,r)<.3 else 1.6
+            if now-edgelog>5: log(f"端に近い 左{l:.2f} 右{r:.2f} 足元{c0:.2f} 枚{last}"); edgelog=now
+            hold("U",d); time.sleep(n*max(l,r)); hold("U"); chase=0; ignore=time.time()+1.5; turn=None
+        g=cv2.resize(cv2.cvtColor(b[:420],cv2.COLOR_BGR2GRAY),(80,26)).astype(int)
+        if old is None: old,oldt=g,now
+        elif now-oldt>1.2:
+            if np.abs(g-old).mean()<3.5:
+                stuck+=1; log("進まない",last); hold("U","B"); time.sleep(.15); hold("U"); time.sleep(.5)
+                if stuck%2: turn=turn or random.choice(["CL","CR"]); hold("D"); time.sleep(.4); hold("U",turn); time.sleep(.8); hold("U"); turn=None; chase=0; ignore=time.time()+2
+            old,oldt=g,now
+if __name__=="__main__":
+    try: main(float(sys.argv[1]),"checked" in sys.argv); log("時間になった")
+    except Stop as e: log("止めた:",e)
+    finally:
+        hold()
+        try:
+            time.sleep(.3)
+            if field(frame()): tap("X"); time.sleep(1.5); frame()
+        except Stop: pass
+        log("戦闘",battles,"最後の枚",last)

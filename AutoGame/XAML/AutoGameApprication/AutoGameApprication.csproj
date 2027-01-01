@@ -23,7 +23,7 @@
     <None Include="VisionTemplates\**\*" CopyToOutputDirectory="PreserveNewest" />
     <None Include="GameTitles\*.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="GameTitles\images\*.png" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="PokemonData\*.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="PokemonData\*.json;PokemonData\PokeAPI-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!-- ポケモンのドット絵（96×96）。Icon\ドットimage の画像を exe に埋め込む。ファイル名は n25.png（フォルム違いは n25a.png など）。

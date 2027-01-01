@@ -12,6 +12,7 @@ namespace AutoGameApprication.BlueberryQuests
     {
         /// <summary>明るい黄色の割合。色違いのギャラドス（2 回）で 0.95% と 1.32%、普通の色の 64 回では最大 0.08%。</summary>
         private const double StarRatio = 0.003;
+        private const double LemonRatio = 0.0016;
 
         /// <summary>フィールドの画面が消えてから、相手の大写しが終わるまで。</summary>
         private const long IntroMilliseconds = 3600;
@@ -55,13 +56,25 @@ namespace AutoGameApprication.BlueberryQuests
             Brightest = Math.Max(Brightest, StarYellow(frame));
         }
 
+        /// <summary>
+        /// 明るい黄色の割合。昼のサバンナの枯れ草も明るい黄色（色相 20〜30）で画面いっぱいに出るので、
+        /// 星にだけある緑がかった黄色（色相 33〜40）が無い画面は 0 にする（星 0.003、枯れ草 0.0012 まで）。
+        /// </summary>
         private static double StarYellow(Mat frame)
         {
             using var hsv = new Mat();
             using var yellow = new Mat();
+            using var lemon = new Mat();
             Cv2.CvtColor(frame, hsv, ColorConversionCodes.BGR2HSV);
+            Cv2.InRange(hsv, new Scalar(33, 61, 235), new Scalar(40, 255, 255), lemon);
+            double pixels = frame.Width * frame.Height;
+            if (Cv2.CountNonZero(lemon) / pixels < LemonRatio)
+            {
+                return 0;
+            }
+
             Cv2.InRange(hsv, new Scalar(12, 61, 235), new Scalar(32, 255, 255), yellow);
-            return Cv2.CountNonZero(yellow) / (double)(frame.Width * frame.Height);
+            return Cv2.CountNonZero(yellow) / pixels;
         }
 
         /// <summary>こちらのポケモンが出る時に、画面の上下の端に引かれる黄色い線。</summary>
