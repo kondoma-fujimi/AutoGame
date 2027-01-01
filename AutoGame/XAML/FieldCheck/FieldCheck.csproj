@@ -24,6 +24,7 @@
     <Compile Include="..\AutoGameApprication\Navigation\MapLabels.cs" Link="Shared\MapLabels.cs" />
     <Compile Include="..\AutoGameApprication\Navigation\WindowsOcrLabelReader.cs" Link="Shared\WindowsOcrLabelReader.cs" />
     <Compile Include="..\AutoGameApprication\BlueberryQuests\QuestText.cs" Link="Shared\QuestText.cs" />
+    <Compile Include="..\AutoGameApprication\BlueberryQuests\QuestScreen.cs" Link="Shared\QuestScreen.cs" />
     <Compile Include="..\AutoGameApprication\BlueberryQuests\SpeciesReader.cs" Link="Shared\SpeciesReader.cs" />
     <Compile Include="..\AutoGameApprication\BlueberryQuests\EncounterWatcher.cs" Link="Shared\EncounterWatcher.cs" />
   </ItemGroup>

@@ -1,14 +1,20 @@
 using System.Text.Json;
 using AutoGameApprication.BlueberryQuests;
+using AutoGameApprication.Navigation;
+using OpenCvSharp;
 using static AutoGameApprication.BlueberryQuests.QuestKind;
 
 namespace FieldCheck;
 
-/// <summary>課題の文の読み分けを確かめる。ゲームの画面はまだ撮れていないので、文は想定のもの（読み違いも混ぜてある）。</summary>
+/// <summary>課題の文の読み分けを確かめる。先頭の 3 つは本物の画面の文（2027/1/1）。ほかは想定のもの（読み違いも混ぜてある）。</summary>
 internal static class QuestTextCheck
 {
     private static readonly (string Text, QuestKind Kind, string? Type, QuestArea Area, QuestState State, int? Count)[] Cases =
     [
+        ("テラスタルして 野生のポケモンを 倒そう！", TerastallizeAndDefeat, null, QuestArea.None, QuestState.None, null),
+        ("おまかせバトルで 10匹 倒そう！", AutoBattle, null, QuestArea.None, QuestState.None, 10),
+        ("あまかせバトルで10匹倒そう/", AutoBattle, null, QuestArea.None, QuestState.None, 10),
+        ("わざマシンを 作ろう！", MakeMachine, null, QuestArea.None, QuestState.None, null),
         ("ポケモンを 1匹 捕まえよう！", Catch, null, QuestArea.None, QuestState.None, 1),
         ("みずタイプの ポケモンを 1匹 捕まえよう！", Catch, "みず", QuestArea.None, QuestState.None, 1),
         ("みすタイフの ホケモンを 1匹 捕まえよう", Catch, "みず", QuestArea.None, QuestState.None, 1),
@@ -27,7 +33,6 @@ internal static class QuestTextCheck
         ("落ちている 道具を 10回 拾おう！", PickUpItems, null, QuestArea.None, QuestState.None, 10),
         ("500m 移動しよう！", Travel, null, QuestArea.None, QuestState.None, 500),
         ("ポケモンを 洗って あげよう！", WashPokemon, null, QuestArea.None, QuestState.None, null),
-        ("わざマシンを 作ろう！", MakeMachine, null, QuestArea.None, QuestState.None, null),
         ("具材を 3つ以上 使った サンドイッチを 作ろう！", Sandwich, null, QuestArea.None, QuestState.None, 3),
         ("ポケモンの タマゴを かえそう！", HatchEgg, null, QuestArea.None, QuestState.None, null),
         ("友達と いっしょに サバンナエリアで 写真を 撮ろう！", Group, null, QuestArea.Savanna, QuestState.None, null),
@@ -35,8 +40,15 @@ internal static class QuestTextCheck
         ("", Unknown, null, QuestArea.None, QuestState.None, null)
     ];
 
-    public static int Run(string database)
+    public static int Run(string database, string? screen)
     {
+        if (screen is not null)
+        {
+            using Mat frame = Cv2.ImDecode(File.ReadAllBytes(screen), ImreadModes.Color);
+            IReadOnlyList<Quest>? quests = QuestScreen.Read(frame, WindowsOcrLabelReader.Shared);
+            Console.WriteLine(quests is null ? "課題の一覧ではありません。" : string.Join(Environment.NewLine, quests));
+        }
+
         int wrong = 0;
         foreach (var item in Cases)
         {

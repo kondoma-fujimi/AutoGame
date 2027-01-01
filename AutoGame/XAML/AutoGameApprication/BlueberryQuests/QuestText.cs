@@ -73,7 +73,7 @@ namespace AutoGameApprication.BlueberryQuests
                 Has("サンドイッチ") ? QuestKind.Sandwich :
                 Has("わざマシン") ? QuestKind.MakeMachine :
                 Has("レイド") ? QuestKind.TeraRaid :
-                Has("おまかせ") ? QuestKind.AutoBattle :
+                Has("まかせバトル") ? QuestKind.AutoBattle :
                 Has("撮影", "写真", "撮ろう") ? QuestKind.Photo :
                 Has("タマゴ") ? QuestKind.HatchEgg :
                 Has("洗") ? QuestKind.WashPokemon :
