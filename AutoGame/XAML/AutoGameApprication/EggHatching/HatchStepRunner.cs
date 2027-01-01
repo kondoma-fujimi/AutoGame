@@ -50,6 +50,14 @@ namespace AutoGameApprication.EggHatching
         public override HatchFailureKind Kind => HatchFailureKind.Stop;
     }
 
+    /// <summary>戦闘の相手が、色違いだった（探しているポケモンとは別の種類のことが多い）。Message に、捕まえられたかを入れる。</summary>
+    public sealed class ShinyOpponentException : HatchStopException
+    {
+        public ShinyOpponentException(string message) : base(message)
+        {
+        }
+    }
+
     /// <summary>色違い候補を見つけたので止めたとき。</summary>
     public sealed class ShinyFoundException : HatchStopException
     {
@@ -2171,6 +2179,7 @@ namespace AutoGameApprication.EggHatching
 
             if (WantedPokemon is { } wanted)
             {
+                StopIfShiny(wanted, cancellationToken);
                 StopIfWanted(wanted, cancellationToken);
             }
 
