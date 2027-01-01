@@ -83,6 +83,13 @@ namespace AutoGameApprication.FieldSearch
                 }
                 catch (Exception exception) when (exception is NavigationException or HatchStepException and not HatchStopException)
                 {
+                    if (_steps.HandleStartingBattle(cancellationToken))
+                    {
+                        _log($"{count} 回目は途中で戦闘になったので、次の回へ進みます。失敗には数えません。");
+                        _inWater = true;
+                        continue;
+                    }
+
                     if (++failures >= FailureLimit)
                     {
                         throw new NavigationException($"{FailureLimit} 回続けてうまくいきませんでした。{exception.Message}");
@@ -99,7 +106,11 @@ namespace AutoGameApprication.FieldSearch
         }
 
         /// <summary>手持ちを上から names の順にそろえる。空なら今の手持ちのまま。</summary>
-        public void PrepareParty(IReadOnlyList<string> names, CancellationToken cancellationToken) => _steps.ArrangeParty(names, cancellationToken);
+        public void PrepareParty(IReadOnlyList<string> names, CancellationToken cancellationToken)
+        {
+            _steps.CloseLeftoverScreen(cancellationToken);
+            _steps.ArrangeParty(names, cancellationToken);
+        }
 
         public void Dispose() => _locator.Dispose();
 

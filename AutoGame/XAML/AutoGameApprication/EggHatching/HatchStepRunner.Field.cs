@@ -165,6 +165,37 @@ namespace AutoGameApprication.EggHatching
             return false;
         }
 
+        /// <summary>
+        /// フィールドの画面が消えている間、戦闘が始まるのかを待ち、戦闘なら HandleBattle と同じにして true。
+        /// 戦闘の始まりの演出の間は、コマンドがまだ出ていないため。フィールドが見えているか、時間内に始まらなければ false。
+        /// </summary>
+        public bool HandleStartingBattle(CancellationToken cancellationToken)
+        {
+            for (var clock = Stopwatch.StartNew(); clock.ElapsedMilliseconds < 12000; Sleep(300, cancellationToken))
+            {
+                if (EscapeIfInBattle(cancellationToken))
+                {
+                    return true;
+                }
+
+                if (WaitBrightField(300, cancellationToken))
+                {
+                    return false;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>ほかの画面（右から出る通知など）が開いたままなら、閉じてフィールドへ戻す。開いたままだと X が効かない。</summary>
+        public void CloseLeftoverScreen(CancellationToken cancellationToken)
+        {
+            if (!WaitBrightField(1000, cancellationToken))
+            {
+                ReturnToField(cancellationToken);
+            }
+        }
+
         /// <summary>途中で止まった時に、開いている画面を閉じてフィールドへ戻す。</summary>
         public void ReturnToField(CancellationToken cancellationToken)
         {
