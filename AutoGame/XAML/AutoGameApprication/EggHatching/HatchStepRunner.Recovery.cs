@@ -62,6 +62,11 @@ namespace AutoGameApprication.EggHatching
                 {
                     throw;
                 }
+                catch (BroughtFromHomeException)
+                {
+                    retries.Clear();
+                    state = GameState.FlyToTown;
+                }
                 catch (Exception exception) when (exception is HatchStepException or NavigationException)
                 {
                     HatchFailureKind kind = exception is HatchStepException step ? step.Kind : HatchFailureKind.Restart;

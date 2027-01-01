@@ -565,6 +565,11 @@ namespace AutoGameApprication.EggHatching
                     int inParty = FindParentInParty(parent, settledSlots, cancellationToken);
                     if (inParty < 0)
                     {
+                        if (S.SearchAllBoxes || anyUnknown)
+                        {
+                            BringParentFromHome(parent, cancellationToken);
+                        }
+
                         throw ParentMissing(
                             $"{parent.Label}「{parent.Describe}」がボックスにも手持ちにも見つかりません。" +
                             (parent.RequiredLanguage == NameLanguage.Unknown ? "" : "（国の指定に合う個体がいません。国を「指定なし」にすると、ほかの国の個体も使います）") +
@@ -713,6 +718,11 @@ namespace AutoGameApprication.EggHatching
                 (string nickname, string species) = ReadSelectedName(cell, cancellationToken);
                 NameLanguage language = PokemonNameMatcher.LanguageOf(nickname);
                 _log($"  {cell}: {PokemonNameMatcher.Display(nickname)} / {PokemonNameMatcher.Display(species)}（{PokemonNameMatcher.DisplayLanguage(language)}）");
+                if (_homeArrival is { } arrival && IsName(nickname, species, arrival.Name))
+                {
+                    LearnBallOfArrival(cell, cancellationToken);
+                }
+
                 ParentTarget? found = parents.FirstOrDefault(parent => !parent.Settled && IsName(nickname, species, parent.Name) && parent.Accepts(language) &&
                                                                           HasWantedBall(parent, cell.ToString(), cancellationToken));
                 if (found is not null)

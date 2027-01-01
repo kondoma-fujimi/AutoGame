@@ -189,7 +189,7 @@ namespace AutoGameApprication
                 throw new IOException($"スクリーンショットを保存できませんでした: {path}");
             }
 
-            MessageBox.Show(this, $"保存しました。\n{path}", "撮影", MessageBoxButton.OK, MessageBoxImage.Information);
+            // 確認の窓は出さない。閉じずに何度も撮ると、窓が重なってアプリが落ちる（2027-01-01 に実際に起きた）。
             AppLog.Write($"スクリーンショットを保存しました: {path}");
         }
 

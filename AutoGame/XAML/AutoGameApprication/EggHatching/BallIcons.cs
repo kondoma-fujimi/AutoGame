@@ -21,7 +21,12 @@ namespace AutoGameApprication.EggHatching
         /// <summary>2 番目に近い見本との差が、これより小さければ、どちらとも言わない。</summary>
         private const double MinMargin = 4;
 
+        /// <summary>HOME ではぼかして比べるので、見本どうしの差も縮む（一番近い組で 9 くらい）。</summary>
+        private const double MinHomeMargin = 2.5;
+
         private const int Inset = 6;
+
+        private static readonly Size BlurSize = new(5, 5);
 
         // マスターボールとプレシャスボールは、タマゴに受けつがれない（モンスターボールになる）ので、選べるようにはしない。
         private static readonly (string Name, string File)[] All =
@@ -75,7 +80,13 @@ namespace AutoGameApprication.EggHatching
         }
 
         /// <summary>HOME の画面（1280x720）から、カーソルのポケモンのボールを読む。見分けられなければ null。選べないボールの時は、その見本の名前を返す。</summary>
-        public static string? ReadInHome(Mat baseBgr, out double difference) => Nearest(baseBgr, HomeArea, HomeSamples.Value, out difference);
+        public static string? ReadInHome(Mat baseBgr, out double difference)
+        {
+            // 見本は 1920x1080 から切り出したもので、画面とは細かいにじみ方が違う。両方を少しぼかしてから比べる。
+            using var blurred = new Mat();
+            Cv2.GaussianBlur(baseBgr, blurred, BlurSize, 0);
+            return Nearest(blurred, HomeArea, HomeSamples.Value, out difference, MinHomeMargin);
+        }
 
         /// <summary>HOME でボールが分かっている子の、ゲームの画面のアイコンを見本として覚える。</summary>
         public static void LearnInGame(Mat baseBgr, string name)
@@ -100,7 +111,7 @@ namespace AutoGameApprication.EggHatching
         private static string LearnedFolder => Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AutoGame", "Balls");
 
-        private static string? Nearest(Mat baseBgr, Rect area, List<(string Name, Mat Icon)> samples, out double difference)
+        private static string? Nearest(Mat baseBgr, Rect area, List<(string Name, Mat Icon)> samples, out double difference, double margin = MinMargin)
         {
             difference = double.MaxValue;
             using var icon = new Mat(baseBgr, area);
@@ -113,7 +124,7 @@ namespace AutoGameApprication.EggHatching
             }
 
             difference = ranked[0].Difference;
-            bool clear = ranked.Count == 1 || ranked[1].Difference - difference >= MinMargin;
+            bool clear = ranked.Count == 1 || ranked[1].Difference - difference >= margin;
             return difference <= MaxDifference && clear ? ranked[0].Name : null;
         }
 
@@ -164,6 +175,7 @@ namespace AutoGameApprication.EggHatching
                     using Mat large = Cv2.ImDecode(png, ImreadModes.Color);
                     var icon = new Mat();
                     Cv2.Resize(large, icon, HomeArea.Size, 0, 0, InterpolationFlags.Area);
+                    Cv2.GaussianBlur(icon, icon, BlurSize, 0);
                     samples.Add((name, icon));
                 }
             }

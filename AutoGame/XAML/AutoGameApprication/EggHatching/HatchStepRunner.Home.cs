@@ -1,0 +1,650 @@
+using System.Diagnostics;
+using System.Text.RegularExpressions;
+using AutoGameApprication.Automation.Vision;
+using AutoGameApprication.Controller;
+using OpenCvSharp;
+
+namespace AutoGameApprication.EggHatching
+{
+    /// <summary>親をポケモン HOME から持ってきて、ゲームを起動し直したところ。町へ移動するところから続ける。</summary>
+    internal sealed class BroughtFromHomeException : Exception
+    {
+    }
+
+    // 親がゲームのボックスにいない時に、ポケモン HOME から 1 匹だけ持ってくる。
+    // レポートを書く → ゲームを終わる → HOME で探して空いているマスへ移す → 記録して終わる → ゲームを起動し直す、までを続けて行う。
+    // 画面の文字を確かめられなければ、次のボタンを押さずに止まる。HOME は「記録して終わる」まで、移したことを保存しない。
+    public sealed partial class HatchStepRunner
+    {
+        private const int ListPressWait = 200;
+        private const int MaxListRows = 250;
+        private const int MaxCandidates = 90;
+
+        /// <summary>HOME から持ってきた子を置いた所（ボールのアイコンを覚えるため）。</summary>
+        private (string Name, int Box, BoxPosition Cell, string? Ball)? _homeArrival;
+
+        /// <summary>この実行で、HOME を探した親（同じ親を何度も探しに行かない）。</summary>
+        private readonly HashSet<string> _searchedInHome = new();
+
+        /// <summary>
+        /// 親を HOME から持ってくる。持ってきたら BroughtFromHomeException、HOME にもいなければ ParentNotFoundException を投げる。
+        /// ユーザーが決まっていない時や、もう HOME を探した親の時は、何もせずに戻る。
+        /// </summary>
+        private void BringParentFromHome(ParentTarget parent, CancellationToken cancellationToken)
+        {
+            ConsoleUserSettings users = ConsoleUserSettings.Load();
+            string homeUser = users.UserOf(ConsoleUserSettings.HomeSoftware);
+            string gameUser = users.UserOf(users.Game);
+            if (homeUser.Length == 0 || gameUser.Length == 0)
+            {
+                _log($"HOME か{users.Game}のユーザーが決まっていないので、HOME は探しません（Discord の「/ユーザー」か、設定の画面で決められます）。");
+                return;
+            }
+
+            if (parent.RequiredLanguage != NameLanguage.Unknown || HomeScreen.InitialIndex(parent.Name) < 0 || !_searchedInHome.Add(parent.Describe))
+            {
+                return;
+            }
+
+            CloseToField(cancellationToken);
+            _log($"{parent.Label}「{parent.Describe}」がボックスにいないので、レポートを書いてから、ポケモン HOME を探します。");
+            WriteReportOrStop(cancellationToken);
+            bool found;
+            try
+            {
+                QuitSoftware(users.Game, cancellationToken);
+                string linkedName = StartSoftware(ConsoleUserSettings.HomeSoftware, homeUser, gameUser, cancellationToken);
+                OpenHomeBoxes(users.Game, linkedName, cancellationToken);
+                found = SelectInHome(parent, cancellationToken, out string? ball);
+                if (found)
+                {
+                    MoveToGame(parent, ball, cancellationToken);
+                }
+
+                LeaveHome(save: found, cancellationToken);
+                QuitSoftware(ConsoleUserSettings.HomeSoftware, cancellationToken);
+                StartSoftware(users.Game, gameUser, null, cancellationToken);
+                WaitHome(HomeScreen.GameTitle, "PRESS", 120, $"{users.Game}のタイトル", cancellationToken);
+                Press(SwitchButton.A, 3000, "ゲームを始める", cancellationToken);
+                if (!WaitBrightField(120_000, cancellationToken))
+                {
+                    throw new HatchStopException($"{users.Game}を起動し直しましたが、フィールドの画面になりません。");
+                }
+            }
+            catch (HatchStepException exception)
+            {
+                throw new HatchStopException($"ポケモン HOME から持ってくる途中で止まりました。{exception.Message}");
+            }
+
+            Sleep(2000, cancellationToken);
+            if (!found)
+            {
+                throw new ParentNotFoundException($"「{parent.Describe}」は、ゲームのボックスにもポケモン HOME にもいませんでした。ゲームは起動し直してあります。");
+            }
+
+            _parentSearchMisses = 0;
+            _log($"ポケモン HOME から「{parent.Describe}」を持ってきました。町へ移動するところから続けます。");
+            throw new BroughtFromHomeException();
+        }
+
+        // ------------------------------------------------------------------
+        // 本体のホーム画面
+        // ------------------------------------------------------------------
+
+        private void QuitSoftware(string software, CancellationToken cancellationToken)
+        {
+            Press(SwitchButton.Home, 2000, "本体のホーム画面を開く", cancellationToken);
+            WaitHome(HomeScreen.SoftwareName, software, 10, "本体のホーム画面", cancellationToken);
+            Press(SwitchButton.X, 1500, $"{software}を終わる", cancellationToken);
+            WaitHome(new Rect(560, 280, 620, 250), "終了する", 6, "ソフトを終わる確認", cancellationToken);
+            Press(SwitchButton.A, 5000, "「終了する」を選ぶ", cancellationToken);
+        }
+
+        /// <summary>ソフトを選び、ユーザーを選んで起動する。otherUser を渡すと、そのユーザーの名前を読んで返す。</summary>
+        private string StartSoftware(string software, string user, string? otherUser, CancellationToken cancellationToken)
+        {
+            for (int i = 0; ; i++)
+            {
+                if (HomeText(HomeScreen.SoftwareName, cancellationToken).Contains(HomeScreen.Key(software), StringComparison.Ordinal))
+                {
+                    break;
+                }
+
+                if (i >= 11)
+                {
+                    throw new HatchStepException($"本体のホーム画面に「{software}」が見つかりません。");
+                }
+
+                Press(SwitchButton.DpadRight, 700, "次のソフトへ", cancellationToken);
+            }
+
+            Press(SwitchButton.A, 2500, $"{software}を起動する", cancellationToken);
+            WaitHome(HomeScreen.WhoPlays, "ソフト", 15, "ユーザーを選ぶ画面", cancellationToken);
+            int target = FindUser(user, cancellationToken);
+            string otherName = string.Empty;
+            if (otherUser is not null)
+            {
+                otherName = HomeText(HomeScreen.UserName(FindUser(otherUser, cancellationToken)), cancellationToken);
+                if (otherName.Length == 0)
+                {
+                    throw new HatchStepException("ゲームのユーザーの名前を読めませんでした。");
+                }
+            }
+
+            for (int i = 0; ; i++)
+            {
+                int selected = SelectedUser(cancellationToken);
+                if (selected == target)
+                {
+                    break;
+                }
+
+                if (selected < 0 || i >= HomeScreen.UserCount * 2)
+                {
+                    throw new HatchStepException("ユーザーを選ぶ画面で、どのユーザーが選ばれているか分かりませんでした。");
+                }
+
+                Press(selected < target ? SwitchButton.DpadRight : SwitchButton.DpadLeft, 500, "ユーザーを選ぶ", cancellationToken);
+            }
+
+            Press(SwitchButton.A, 3000, "このユーザーで始める", cancellationToken);
+            return otherName;
+        }
+
+        private int SelectedUser(CancellationToken cancellationToken)
+        {
+            // 選ばれている印は明るさが変わるので、分からなければ少し待って読み直す。
+            for (int i = 0; i < 8; i++)
+            {
+                using (Mat frame = CaptureBase(cancellationToken))
+                {
+                    int selected = HomeScreen.SelectedUser(frame);
+                    if (selected >= 0)
+                    {
+                        return selected;
+                    }
+                }
+
+                Sleep(300, cancellationToken);
+            }
+
+            return -1;
+        }
+
+        /// <summary>設定のユーザー（何番目か、名前）が、画面で左から何番目か。ログにはユーザー名を出さない。</summary>
+        private int FindUser(string user, CancellationToken cancellationToken)
+        {
+            if (ConsoleUserSettings.PositionOf(user) is { } position)
+            {
+                return position < HomeScreen.UserCount ? position : throw new HatchStepException("決めてあるユーザーの番号が、画面の人数より多いです。");
+            }
+
+            List<int> matches = Enumerable.Range(0, HomeScreen.UserCount)
+                .Where(index => IsSameUser(HomeText(HomeScreen.UserName(index), cancellationToken), HomeScreen.Key(user)))
+                .ToList();
+            return matches.Count == 1
+                ? matches[0]
+                : throw new HatchStepException("決めてあるユーザーの名前が、画面で 1 人に決められませんでした。「/ユーザー」で、左から何番目かを決めてください。");
+        }
+
+        private static bool IsSameUser(string shown, string wanted) =>
+            shown.Length > 0 && wanted.Length > 0 && HomeScreen.Distance(shown, wanted) <= Math.Max(wanted.Length, shown.Length) / 4;
+
+        // ------------------------------------------------------------------
+        // ポケモン HOME
+        // ------------------------------------------------------------------
+
+        private void OpenHomeBoxes(string game, string linkedName, CancellationToken cancellationToken)
+        {
+            WaitHome(HomeScreen.PushButton, "PUSH", 90, "HOME のタイトル", cancellationToken);
+            Press(SwitchButton.A, 3000, "HOME を始める", cancellationToken);
+            WaitHome(HomeScreen.MainMenu, "メインメニュー", 150, "HOME のメインメニュー", cancellationToken);
+            Sleep(1000, cancellationToken);
+            Press(SwitchButton.A, 3000, "「ポケモン」を選ぶ", cancellationToken);
+            WaitHome(HomeScreen.ChooseGame, "ゲームソフト", 40, "つなぐゲームを選ぶ画面", cancellationToken);
+            Sleep(1000, cancellationToken);
+            if (!IsSameUser(HomeText(HomeScreen.LinkedUser, cancellationToken), linkedName))
+            {
+                ChooseLinkedUser(linkedName, cancellationToken);
+            }
+
+            for (int i = 0; ; i++)
+            {
+                if (HomeText(HomeScreen.ChosenGame, cancellationToken).Contains(HomeScreen.Key(game), StringComparison.Ordinal))
+                {
+                    break;
+                }
+
+                if (i >= 8)
+                {
+                    throw new HatchStepException($"HOME で、つなぐゲームの「{game}」が見つかりません。");
+                }
+
+                Press(SwitchButton.DpadRight, 700, "次のゲームへ", cancellationToken);
+            }
+
+            Press(SwitchButton.A, 1500, $"{game}とつなぐ", cancellationToken);
+            WaitHome(HomeScreen.Message, "連動", 15, "ゲームとつなぐ確認", cancellationToken);
+            PressBand("ハイ", 3000, cancellationToken);
+            WaitBoxes(60, cancellationToken);
+        }
+
+        /// <summary>つなぐゲームのユーザーを、linkedName の人に変える。</summary>
+        private void ChooseLinkedUser(string linkedName, CancellationToken cancellationToken)
+        {
+            _log("HOME でつなぐゲームのユーザーが違うので、選び直します。");
+            Press(SwitchButton.DpadUp, 800, "ユーザーの欄へ", cancellationToken);
+            Press(SwitchButton.A, 1500, "ユーザーを変える", cancellationToken);
+            PressBand("ハイ", 2000, cancellationToken);
+            for (int i = 0; ; i++)
+            {
+                if (IsSameUser(BandText(cancellationToken), linkedName))
+                {
+                    break;
+                }
+
+                if (i >= 10)
+                {
+                    throw new HatchStepException("HOME のユーザーの一覧に、ゲームのユーザーが見つかりません。");
+                }
+
+                Press(SwitchButton.DpadDown, 500, "次のユーザーへ", cancellationToken);
+            }
+
+            Press(SwitchButton.A, 3000, "このユーザーにする", cancellationToken);
+            WaitHome(HomeScreen.ChooseGame, "ゲームソフト", 20, "つなぐゲームを選ぶ画面", cancellationToken);
+            Sleep(1000, cancellationToken);
+            if (!IsSameUser(HomeText(HomeScreen.LinkedUser, cancellationToken), linkedName))
+            {
+                throw new HatchStepException("HOME でつなぐゲームのユーザーを変えられませんでした。");
+            }
+
+            Press(SwitchButton.DpadDown, 800, "ゲームの欄へ", cancellationToken);
+        }
+
+        /// <summary>しぼりこみで名前を選び、使う 1 匹にカーソルを合わせる。いなければ、ボックスの画面に戻って false。</summary>
+        private bool SelectInHome(ParentTarget parent, CancellationToken cancellationToken, out string? ball)
+        {
+            ball = null;
+            Press(SwitchButton.X, 3500, "「いちらん」を開く", cancellationToken);
+            WaitHome(HomeScreen.ListTitle, "一覧", 15, "ポケモン一覧", cancellationToken);
+            Press(SwitchButton.X, 2000, "「しぼりこみ」を開く", cancellationToken);
+            WaitHome(HomeScreen.FilterTitle, "シホリ", 10, "しぼりこみ条件", cancellationToken);
+            if (!BandText(cancellationToken).Contains(HomeScreen.Key("ポケモン"), StringComparison.Ordinal))
+            {
+                throw new HatchStepException("しぼりこみ条件の「ポケモン」が選ばれていません。");
+            }
+
+            Press(SwitchButton.A, 1500, "ポケモンで探す", cancellationToken);
+            int initial = HomeScreen.InitialIndex(parent.Name);
+            for (int i = 0; i < initial; i++)
+            {
+                Press(SwitchButton.DpadDown, ListPressWait, $"頭の文字「{parent.Name[0]}」へ", cancellationToken, confirm: false);
+            }
+
+            Sleep(500, cancellationToken);
+            _log($"頭の文字の欄: {BandText(cancellationToken)}（{parent.Name} を探す）");
+            Press(SwitchButton.A, 1500, "頭の文字を決める", cancellationToken);
+            bool listed = FindInNameList(parent.Name, cancellationToken);
+            bool exists = false;
+            if (listed)
+            {
+                Sleep(1500, cancellationToken);
+                exists = !HomeText(HomeScreen.NoMatch, cancellationToken).Contains(HomeScreen.Key("いません"), StringComparison.Ordinal);
+            }
+
+            if (!exists)
+            {
+                _log($"HOME に「{parent.Name}」はいませんでした。");
+                BackToBoxes(cancellationToken);
+                return false;
+            }
+
+            Press(SwitchButton.A, 1500, $"「{parent.Name}」でしぼりこむ", cancellationToken);
+            Press(SwitchButton.B, 2000, "一覧に戻る", cancellationToken);
+            WaitHome(HomeScreen.ListTitle, "一覧", 10, "ポケモン一覧", cancellationToken);
+            string count = HomeText(HomeScreen.ListCount, cancellationToken, keepSlash: true);
+            Match match = Regex.Match(count, @"(\d+)\s*[/／]\s*(\d+)");
+            if (!match.Success || !int.TryParse(match.Groups[1].Value, out int shown) || !int.TryParse(match.Groups[2].Value, out int all) || shown < 1 || shown >= all)
+            {
+                throw new HatchStepException($"しぼりこんだ数を読めませんでした（{count}）。");
+            }
+
+            _log($"HOME の一覧で「{parent.Name}」が {shown} 匹見つかりました。");
+            for (int i = 0; i < Math.Min(shown, MaxCandidates); i++)
+            {
+                if (i > 0)
+                {
+                    Press(SwitchButton.DpadRight, 500, "次のポケモンへ", cancellationToken, confirm: false);
+                }
+
+                using Mat frame = CaptureBase(cancellationToken);
+                string where = HomeScreen.Key(ReadText(frame, HomeScreen.WhereIs));
+                string? read = BallIcons.ReadInHome(frame, out double difference);
+                bool inHome = where.Contains("HOME", StringComparison.Ordinal);
+                _log($"  {i + 1} 匹目: {(inHome ? "HOME" : "HOME ではない所")}、ボール {read ?? "見分けられません"}（差 {difference:F1}）");
+                if (inHome && (parent.Ball.Length == 0 || read == parent.Ball))
+                {
+                    ball = read;
+                    return true;
+                }
+            }
+
+            _log($"HOME に、使える「{parent.Describe}」はいませんでした。");
+            BackToBoxes(cancellationToken);
+            return false;
+        }
+
+        /// <summary>名前の一覧で、name の行にカーソルを合わせる。一覧に無ければ false。</summary>
+        private bool FindInNameList(string name, CancellationToken cancellationToken)
+        {
+            string wanted = HomeScreen.Key(name);
+            var rows = new List<string>();
+            for (int i = 0; i < MaxListRows; i++)
+            {
+                string text = BandText(cancellationToken);
+                if (text == wanted)
+                {
+                    return true;
+                }
+
+                // 一番下の次は、一番上に戻る。下で止まる時は、同じ行が続く。
+                if (rows.Count > 1 && text.Length > 0 && (text == rows[0] || (text == rows[^1] && text == rows[^2])))
+                {
+                    break;
+                }
+
+                rows.Add(text);
+                Press(SwitchButton.DpadDown, ListPressWait, "次の名前へ", cancellationToken, confirm: false);
+            }
+
+            // 1 文字だけ読みちがえた行が 1 つだけあれば、それを使う。似た名前（ニョロモとニョロボンなど）は 2 文字以上ちがう物だけを通す。
+            List<string> near = rows.Where(row => wanted.Length >= 4 && HomeScreen.Distance(row, wanted) == 1).Distinct().ToList();
+            bool isOtherPokemon = near.Count == 1 && PokemonData.PokemonDatabase.All.Any(entry => entry.Name != name && HomeScreen.Key(entry.Name) == near[0]);
+            _log($"名前の一覧 {rows.Count} 行に「{name}」と同じ行はありません。似た行: {(near.Count == 0 ? "なし" : string.Join("、", near))}");
+            if (near.Count != 1 || isOtherPokemon)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < MaxListRows; i++)
+            {
+                if (BandText(cancellationToken) == near[0])
+                {
+                    return true;
+                }
+
+                Press(SwitchButton.DpadDown, ListPressWait, "似た名前へ戻る", cancellationToken, confirm: false);
+            }
+
+            return false;
+        }
+
+        /// <summary>一覧で選んでいる子を、ゲーム側の空いているマスへ移す。</summary>
+        private void MoveToGame(ParentTarget parent, string? ball, CancellationToken cancellationToken)
+        {
+            Press(SwitchButton.A, 1000, "メニューを開く", cancellationToken);
+            PressBand("ボックスへ", 3500, cancellationToken);
+            WaitBoxes(15, cancellationToken);
+            for (int i = 0; ; i++)
+            {
+                using (Mat frame = CaptureBase(cancellationToken))
+                {
+                    if (HomeScreen.IsSingleMode(frame))
+                    {
+                        break;
+                    }
+                }
+
+                if (i >= 3)
+                {
+                    throw new HatchStepException("1 匹ずつ動かすカーソル（赤）に変えられませんでした。");
+                }
+
+                Press(SwitchButton.ZL, 900, "1 匹ずつ動かすカーソルにする", cancellationToken);
+            }
+
+            Press(SwitchButton.A, 1000, "メニューを開く", cancellationToken);
+            PressBand("いどうする", 1200, cancellationToken);
+            WaitHome(HomeScreen.BackHint, "やめる", 6, "持っている印", cancellationToken);
+            for (int i = 0; !IsOnGameSide(cancellationToken); i++)
+            {
+                if (i >= 7)
+                {
+                    throw new HatchStepException("ゲーム側のボックスへ動かせませんでした。");
+                }
+
+                Press(SwitchButton.DpadRight, 400, "ゲーム側のボックスへ", cancellationToken);
+            }
+
+            int cursorRow = FindHoldingRow(cancellationToken);
+            for (int page = 0; page < BoxCount; page++)
+            {
+                if (TryDropInEmptyCell(parent, ball, cursorRow, cancellationToken))
+                {
+                    return;
+                }
+
+                Press(SwitchButton.R, 1200, "ゲームの次のボックスへ", cancellationToken);
+            }
+
+            throw new HatchStepException("ゲームのボックスに、空いているマスが見つかりません。");
+        }
+
+        /// <summary>今のゲーム側のボックスの空いているマスに置く。空きが無ければ false。カーソルは左から 2 列目（1）の cursorRow の段にある。</summary>
+        private bool TryDropInEmptyCell(ParentTarget parent, string? ball, int cursorRow, CancellationToken cancellationToken)
+        {
+            // 持っている手の絵と名前の札が、カーソルの段と 1 つ上の段に重なるので、そこは数えない。
+            (int Row, int Column)? empty = null;
+            int boxIndex;
+            using (Mat frame = CaptureBase(cancellationToken))
+            {
+                for (int row = 0; row < HomeScreen.BoxRows && empty is null; row++)
+                {
+                    if (row == cursorRow || row == cursorRow - 1)
+                    {
+                        continue;
+                    }
+
+                    for (int column = 0; column < HomeScreen.BoxColumns; column++)
+                    {
+                        if (HomeScreen.GameCellDeviation(frame, row, column) < 8)
+                        {
+                            empty = (row, column);
+                            break;
+                        }
+                    }
+                }
+
+                Match number = Regex.Match(ReadText(frame, HomeScreen.RightBoxNumber).Replace(" ", ""), @"^(\d+)[/／]");
+                boxIndex = number.Success && int.TryParse(number.Groups[1].Value, out int value) && value >= 1 && value <= BoxCount ? value - 1 : -1;
+            }
+
+            if (empty is not { } cell)
+            {
+                return false;
+            }
+
+            for (int row = cursorRow; row != cell.Row; row += Math.Sign(cell.Row - cursorRow))
+            {
+                Press(cell.Row > cursorRow ? SwitchButton.DpadDown : SwitchButton.DpadUp, 400, "空いているマスの段へ", cancellationToken);
+            }
+
+            for (int column = 1; column != cell.Column; column += Math.Sign(cell.Column - 1))
+            {
+                Press(cell.Column > 1 ? SwitchButton.DpadRight : SwitchButton.DpadLeft, 400, "空いているマスへ", cancellationToken);
+            }
+
+            Sleep(500, cancellationToken);
+            using (Mat frame = CaptureBase(cancellationToken))
+            {
+                if (HomeScreen.GameCellDeviation(frame, cell.Row, cell.Column) < 12)
+                {
+                    throw new HatchStepException("空いているマスにカーソルを合わせられませんでした。何も保存せずに止めました。");
+                }
+            }
+
+            Press(SwitchButton.A, 1500, "空いているマスに置く", cancellationToken);
+            WaitHome(HomeScreen.BackHint, "おわる", 6, "置いた印", cancellationToken);
+            _homeArrival = (parent.Name, boxIndex, BoxPosition.Cell(cell.Row, cell.Column), ball);
+            _log($"{(boxIndex < 0 ? "ゲームのボックス" : BoxName(boxIndex))}の{cell.Row + 1}段目{cell.Column + 1}列目に置きました。");
+            if (boxIndex >= 0)
+            {
+                // 起動し直した後に、まずこのボックスを探す。
+                parent.Selection.BoxIndex = boxIndex;
+                parent.Selection.BoxName = BoxName(boxIndex);
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// ゲーム側の一番左の列から 1 つ右へ動かして、持っている子のカーソルの段を見分ける。
+        /// 手の絵と名前の札は、カーソルの段と、その上だけに重なるので、左の列で変わったマスのうち一番下がカーソルの段。
+        /// </summary>
+        private int FindHoldingRow(CancellationToken cancellationToken)
+        {
+            using Mat before = CaptureBase(cancellationToken);
+            Press(SwitchButton.DpadRight, 800, "カーソルの段を見分ける", cancellationToken);
+            using Mat after = CaptureBase(cancellationToken);
+            int row = HomeScreen.LowestChangedRow(before, after);
+            return row >= 0 ? row : throw new HatchStepException("持っている子のカーソルの場所が分かりませんでした。何も保存せずに止めました。");
+        }
+
+        private bool IsOnGameSide(CancellationToken cancellationToken)
+        {
+            using Mat frame = CaptureBase(cancellationToken);
+            return HomeScreen.IsOnGameSide(frame);
+        }
+
+        private void BackToBoxes(CancellationToken cancellationToken)
+        {
+            for (int i = 0; i < 5; i++)
+            {
+                if (IsBoxes(cancellationToken))
+                {
+                    return;
+                }
+
+                Press(SwitchButton.B, 1500, "ボックスの画面に戻る", cancellationToken);
+            }
+
+            WaitBoxes(10, cancellationToken);
+        }
+
+        private void LeaveHome(bool save, CancellationToken cancellationToken)
+        {
+            Press(SwitchButton.Plus, 1500, "HOME を終わる", cancellationToken);
+            string choice = BandText(cancellationToken);
+            if (!choice.Contains(HomeScreen.Key("記録して"), StringComparison.Ordinal))
+            {
+                throw new HatchStepException($"HOME を終わるメニューが出ませんでした（{choice}）。");
+            }
+
+            if (save)
+            {
+                Press(SwitchButton.A, 3000, "「記録して終わる」を選ぶ", cancellationToken);
+                WaitHome(HomeScreen.Message, "記録した", 180, "HOME の記録の終わり", cancellationToken);
+                _log("HOME のレポートに記録しました。");
+                Press(SwitchButton.A, 2000, "文を閉じる", cancellationToken);
+            }
+            else
+            {
+                Press(SwitchButton.DpadDown, 600, "「記録しないで終わる」へ", cancellationToken);
+                PressBand("記録しないで", 1500, cancellationToken);
+                PressBand("はい", 3000, cancellationToken);
+            }
+
+            WaitHome(HomeScreen.MainMenu, "メインメニュー", 120, "HOME のメインメニュー", cancellationToken);
+            Sleep(1500, cancellationToken);
+        }
+
+        // ------------------------------------------------------------------
+        // 画面を読む
+        // ------------------------------------------------------------------
+
+        /// <summary>選ばれている行の文字が word を含むのを確かめてから A を押す。「にがす」などをまちがえて選ばないため。</summary>
+        private void PressBand(string word, int waitAfter, CancellationToken cancellationToken)
+        {
+            string wanted = HomeScreen.Key(word);
+            string text = string.Empty;
+            for (var clock = Stopwatch.StartNew(); clock.ElapsedMilliseconds < 5000; Sleep(300, cancellationToken))
+            {
+                text = BandText(cancellationToken);
+                if (text.Contains(wanted, StringComparison.Ordinal))
+                {
+                    Press(SwitchButton.A, waitAfter, $"「{word}」を選ぶ", cancellationToken);
+                    return;
+                }
+            }
+
+            throw new HatchStepException($"「{word}」が選ばれているのを確かめられませんでした（読めた文字: {(text.Length == 0 ? "なし" : text)}）。");
+        }
+
+        private string BandText(CancellationToken cancellationToken)
+        {
+            using Mat frame = CaptureBase(cancellationToken);
+            return HomeScreen.FindBand(frame) is { } band ? HomeScreen.Key(ReadText(frame, band)) : string.Empty;
+        }
+
+        private string HomeText(Rect area, CancellationToken cancellationToken, bool keepSlash = false)
+        {
+            using Mat frame = CaptureBase(cancellationToken);
+            string text = ReadText(frame, area);
+            return keepSlash ? text.Normalize(System.Text.NormalizationForm.FormKC) : HomeScreen.Key(text);
+        }
+
+        /// <summary>area に word が出るまで待つ。ユーザー名が写る画面もあるので、読めた文字はログに出さない。</summary>
+        private void WaitHome(Rect area, string word, int seconds, string screen, CancellationToken cancellationToken)
+        {
+            string wanted = HomeScreen.Key(word);
+            for (var clock = Stopwatch.StartNew(); clock.Elapsed.TotalSeconds < seconds; Sleep(400, cancellationToken))
+            {
+                if (HomeText(area, cancellationToken).Contains(wanted, StringComparison.Ordinal))
+                {
+                    return;
+                }
+            }
+
+            throw new HatchStepException($"{screen}が出ませんでした。");
+        }
+
+        private bool IsBoxes(CancellationToken cancellationToken) =>
+            Regex.IsMatch(HomeText(HomeScreen.LeftBoxNumber, cancellationToken, keepSlash: true).Replace(" ", ""), @"\d+[/／]\d+");
+
+        private void WaitBoxes(int seconds, CancellationToken cancellationToken)
+        {
+            for (var clock = Stopwatch.StartNew(); clock.Elapsed.TotalSeconds < seconds; Sleep(400, cancellationToken))
+            {
+                if (IsBoxes(cancellationToken))
+                {
+                    Sleep(1000, cancellationToken);
+                    return;
+                }
+            }
+
+            throw new HatchStepException("HOME のボックスの画面が出ませんでした。");
+        }
+
+        /// <summary>HOME から持ってきて置いた子なら、ゲームの画面のボールのアイコンを見本として覚える。</summary>
+        private void LearnBallOfArrival(BoxPosition cell, CancellationToken cancellationToken)
+        {
+            if (_homeArrival is not { Ball: { } ball } arrival || arrival.Box != _currentBoxIndex || arrival.Cell != cell)
+            {
+                return;
+            }
+
+            _homeArrival = null;
+            if (BallIcons.CanReadInGame(ball))
+            {
+                return;
+            }
+
+            // 読みこみ中の灰色の仮のマークを覚えないように、少し待つ。
+            Sleep(1500, cancellationToken);
+            using Mat frame = CaptureBase(cancellationToken);
+            BallIcons.LearnInGame(frame, ball);
+            _log($"ゲームの画面の{ball}のアイコンを覚えました。");
+        }
+    }
+}
