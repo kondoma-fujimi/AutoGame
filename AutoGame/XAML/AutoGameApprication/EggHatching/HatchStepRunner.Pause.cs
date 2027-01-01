@@ -11,7 +11,8 @@ namespace AutoGameApprication.EggHatching
     }
 
     // 切りかえを頼まれた時に、切りのいい所で止まる。
-    // 手持ちにタマゴがあると、ほかの操作で歩いている間に孵って色違いを見落とすので、かえして色違いを確かめてから止まる。
+    // 集めたタマゴがあれば、新しいタマゴは作りに行かず、手持ちとボックスのタマゴを全部かえして、色違いでなければ逃がしてから止まる
+    // （全部かえし終わった所の判定は、工程 RefillEgg にある）。
     public sealed partial class HatchStepRunner
     {
         /// <summary>切りのいい所で止まるよう頼まれているか。工程を実行するスレッドから呼ばれる。</summary>
@@ -19,12 +20,12 @@ namespace AutoGameApprication.EggHatching
 
         private bool IsPauseRequested => PauseRequested?.Invoke() == true;
 
-        /// <summary>この工程の前なら止まれるか（ピクニック中・孵化の途中・色違いの確認の前は止まらない）。</summary>
+        /// <summary>この工程の前なら、タマゴが無い時に止まれるか（ピクニック中と、タマゴをかえし始めた後は止まらない）。</summary>
         private static bool CanPauseBefore(GameState state) => state is
             GameState.FlyToTown or GameState.GatherParents or GameState.GetEggPower or GameState.StartPicnic or
-            GameState.SetupParty or GameState.PrepareHatching or GameState.RefillEgg;
+            GameState.SetupParty;
 
-        /// <summary>頼まれていれば HatchPausedException で止まる。手持ちにタマゴがあれば止まらず、それをかえすための工程を返す。</summary>
+        /// <summary>頼まれていて、かえすタマゴが無ければ HatchPausedException で止まる。タマゴがあれば止まらず、それをかえすための工程を返す。</summary>
         private GameState PauseOrContinue(GameState state, CancellationToken cancellationToken)
         {
             if (!CanPauseBefore(state) || !IsPauseRequested)
@@ -33,15 +34,15 @@ namespace AutoGameApprication.EggHatching
             }
 
             QuitPicnicIfOpen(cancellationToken);
-            if (CountEggsInParty(cancellationToken) == 0)
+            // 受け取ったタマゴは、手持ちが空いていれば手持ちに、いっぱいならボックスに入る。
+            bool eggsInBox = state == GameState.SetupParty && _eggsThisPower > 0;
+            if (!eggsInBox && CountEggsInParty(cancellationToken) == 0)
             {
                 throw new HatchPausedException();
             }
 
-            _log("切りかえを頼まれましたが、手持ちにタマゴがあるので、かえして色違いを確かめてから止まります。");
-            return state is GameState.FlyToTown or GameState.GatherParents or GameState.GetEggPower or GameState.StartPicnic
-                ? GameState.SetupParty
-                : state;
+            _log("切りかえを頼まれましたが、タマゴがあるので、全部かえして色違いを確かめてから止まります。");
+            return GameState.SetupParty;
         }
 
         /// <summary>離れた所の指示で始める前の画面の片付け。戦闘中なら、相手が色違いかもしれないので、逃げずに止まる。</summary>

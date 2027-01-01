@@ -206,6 +206,12 @@ namespace AutoGameApprication.EggHatching
                     }
 
                     CloseToField(cancellationToken);
+                    if (IsPauseRequested)
+                    {
+                        _log("集めたタマゴを全部かえし終わったので、頼まれた切りかえのために止まります。");
+                        throw new HatchPausedException();
+                    }
+
                     if (TrySwitchToNext())
                     {
                         return GameState.FlyToTown;
@@ -2427,7 +2433,8 @@ namespace AutoGameApprication.EggHatching
             _log((keptThisBatch > 0 ? $"色違い候補を {keptThisBatch} 匹残しました" : "色違いはいませんでした") +
                  $"（確かめたのは {hatched.Count} 匹、今回孵ったのは {newlyHatched} 匹、この実行で {HatchedTotal} 匹）。");
             EggsInParty = -1;
-            if (S.ReleaseHatched && hatched.Count > 0)
+            // 切りかえを頼まれた後は、設定がオフでも、色違いでなかったポケモンを逃がしてから切りかえる。
+            if ((S.ReleaseHatched || IsPauseRequested) && hatched.Count > 0)
             {
                 hatched = ReleaseHatchedInParty(hatched, scores, newlyHatched, shinyArea, cancellationToken);
             }

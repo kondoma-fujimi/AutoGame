@@ -17,11 +17,7 @@ namespace AutoGameApprication.EggHatching
         private void RecordEggSlots(CancellationToken cancellationToken)
         {
             _eggSlots.Clear();
-            if (!S.ReleaseHatched)
-            {
-                return;
-            }
-
+            // 逃がす設定がオフでも、かえしている途中で切りかえを頼まれると逃がすので、いつも覚えておく。
             for (int slot = S.EggFirstPartySlot - 1; slot < BoxScreenVision.PartyCount; slot++)
             {
                 (string nickname, string species) = ReadSelectedName(BoxPosition.PartySlot(slot), cancellationToken);

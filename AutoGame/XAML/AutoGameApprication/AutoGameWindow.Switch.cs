@@ -65,8 +65,9 @@ namespace AutoGameApprication
                 }
 
                 AppLog.Write($"Discord から切りかえを頼まれました: {change.Describe}");
-                return $"🔀 切りのいい所で止めて、**{change.Describe}** を始めます。始まったら知らせます。" +
-                       (field ? "\n手持ちのタマゴをかえしてから止まるので、時間がかかることがあります。" : "");
+                return field
+                    ? $"🔀 今あるタマゴを全部かえし、色違いでなければ逃がしてから、**{change.Describe}** を始めます。時間がかかるので、始まったら知らせます。"
+                    : $"🔀 切りのいい所で止めて、**{change.Describe}** を始めます。始まったら知らせます。";
             }
 
             if (_attention is not null)

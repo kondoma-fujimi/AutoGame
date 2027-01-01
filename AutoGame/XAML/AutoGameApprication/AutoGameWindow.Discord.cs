@@ -56,7 +56,7 @@ namespace AutoGameApprication
 
             if (_switch is { } change)
             {
-                text.AppendLine($"切りかえ待ち: 切りのいい所で止めて、{change.Describe}を始めます");
+                text.AppendLine($"切りかえ待ち: {(change.Field ? "今あるタマゴを全部かえして逃がしてから" : "切りのいい所で止めて")}、{change.Describe}を始めます");
             }
 
             text.Append(_next is { } next ? $"次の予約: {next.Describe}" : "次の予約: なし");
