@@ -78,6 +78,15 @@ namespace AutoGameApprication.EggHatching
             return builder.ToString();
         }
 
+        /// <summary>空白で分けた言葉と、最後に全部つなげた物（どれも Key の形）。</summary>
+        public static string[] Words(string text) => text
+            .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
+            .Append(text)
+            .Select(Key)
+            .Where(word => word.Length > 0)
+            .Distinct()
+            .ToArray();
+
         /// <summary>2 つの言葉のちがう文字の数（入れかえ・足す・消すを 1 と数える）。</summary>
         public static int Distance(string a, string b)
         {
@@ -176,6 +185,6 @@ namespace AutoGameApprication.EggHatching
 
         public static int UserCount => UserCenters.Length;
 
-        public static Rect UserName(int index) => new(UserCenters[index] - 66, 558, 132, 40);
+        public static Rect UserName(int index) => new(UserCenters[index] - 70, 550, 140, 56);
     }
 }

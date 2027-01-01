@@ -201,7 +201,7 @@ namespace AutoGameApprication.EggHatching
             WaitHome(HomeScreen.MainMenu, "メインメニュー", 150, "HOME のメインメニュー", cancellationToken);
             Sleep(1000, cancellationToken);
             Press(SwitchButton.A, 3000, "「ポケモン」を選ぶ", cancellationToken);
-            WaitHome(HomeScreen.ChooseGame, "ゲームソフト", 40, "つなぐゲームを選ぶ画面", cancellationToken);
+            WaitHome(HomeScreen.ChooseGame, "連動する", 40, "つなぐゲームを選ぶ画面", cancellationToken);
             Sleep(1000, cancellationToken);
             if (!IsSameUser(HomeText(HomeScreen.LinkedUser, cancellationToken), linkedName))
             {
@@ -252,7 +252,7 @@ namespace AutoGameApprication.EggHatching
             }
 
             Press(SwitchButton.A, 3000, "このユーザーにする", cancellationToken);
-            WaitHome(HomeScreen.ChooseGame, "ゲームソフト", 20, "つなぐゲームを選ぶ画面", cancellationToken);
+            WaitHome(HomeScreen.ChooseGame, "連動する", 20, "つなぐゲームを選ぶ画面", cancellationToken);
             Sleep(1000, cancellationToken);
             if (!IsSameUser(HomeText(HomeScreen.LinkedUser, cancellationToken), linkedName))
             {
@@ -290,7 +290,7 @@ namespace AutoGameApprication.EggHatching
             if (listed)
             {
                 Sleep(1500, cancellationToken);
-                exists = !HomeText(HomeScreen.NoMatch, cancellationToken).Contains(HomeScreen.Key("いません"), StringComparison.Ordinal);
+                exists = !HomeText(HomeScreen.NoMatch, cancellationToken).Contains(HomeScreen.Key("条件"), StringComparison.Ordinal);
             }
 
             if (!exists)
@@ -305,9 +305,16 @@ namespace AutoGameApprication.EggHatching
             WaitHome(HomeScreen.ListTitle, "一覧", 10, "ポケモン一覧", cancellationToken);
             string count = HomeText(HomeScreen.ListCount, cancellationToken, keepSlash: true);
             Match match = Regex.Match(count, @"(\d+)\s*[/／]\s*(\d+)");
-            if (!match.Success || !int.TryParse(match.Groups[1].Value, out int shown) || !int.TryParse(match.Groups[2].Value, out int all) || shown < 1 || shown >= all)
+            if (!match.Success || !int.TryParse(match.Groups[1].Value, out int shown) || !int.TryParse(match.Groups[2].Value, out int all) || shown >= all)
             {
                 throw new HatchStepException($"しぼりこんだ数を読めませんでした（{count}）。");
+            }
+
+            if (shown == 0)
+            {
+                _log($"HOME に「{parent.Name}」はいませんでした。");
+                BackToBoxes(cancellationToken);
+                return false;
             }
 
             _log($"HOME の一覧で「{parent.Name}」が {shown} 匹見つかりました。");
@@ -340,26 +347,29 @@ namespace AutoGameApprication.EggHatching
         {
             string wanted = HomeScreen.Key(name);
             var rows = new List<string>();
+            var words = new List<string>();
             for (int i = 0; i < MaxListRows; i++)
             {
-                string text = BandText(cancellationToken);
-                if (text == wanted)
+                string[] read = BandWords(cancellationToken);
+                if (read.Contains(wanted))
                 {
                     return true;
                 }
 
                 // 一番下の次は、一番上に戻る。下で止まる時は、同じ行が続く。
+                string text = read.LastOrDefault() ?? string.Empty;
                 if (rows.Count > 1 && text.Length > 0 && (text == rows[0] || (text == rows[^1] && text == rows[^2])))
                 {
                     break;
                 }
 
                 rows.Add(text);
+                words.AddRange(read);
                 Press(SwitchButton.DpadDown, ListPressWait, "次の名前へ", cancellationToken, confirm: false);
             }
 
-            // 1 文字だけ読みちがえた行が 1 つだけあれば、それを使う。似た名前（ニョロモとニョロボンなど）は 2 文字以上ちがう物だけを通す。
-            List<string> near = rows.Where(row => wanted.Length >= 4 && HomeScreen.Distance(row, wanted) == 1).Distinct().ToList();
+            // 1 文字だけ読みちがえた言葉が 1 つだけあれば、それを使う。ほかのポケモンの名前と同じなら使わない。
+            List<string> near = words.Where(word => wanted.Length >= 4 && HomeScreen.Distance(word, wanted) == 1).Distinct().ToList();
             bool isOtherPokemon = near.Count == 1 && PokemonData.PokemonDatabase.All.Any(entry => entry.Name != name && HomeScreen.Key(entry.Name) == near[0]);
             _log($"名前の一覧 {rows.Count} 行に「{name}」と同じ行はありません。似た行: {(near.Count == 0 ? "なし" : string.Join("、", near))}");
             if (near.Count != 1 || isOtherPokemon)
@@ -369,7 +379,7 @@ namespace AutoGameApprication.EggHatching
 
             for (int i = 0; i < MaxListRows; i++)
             {
-                if (BandText(cancellationToken) == near[0])
+                if (BandWords(cancellationToken).Contains(near[0]))
                 {
                     return true;
                 }
@@ -485,7 +495,7 @@ namespace AutoGameApprication.EggHatching
             }
 
             Press(SwitchButton.A, 1500, "空いているマスに置く", cancellationToken);
-            WaitHome(HomeScreen.BackHint, "おわる", 6, "置いた印", cancellationToken);
+            WaitHome(HomeScreen.BackHint, "わる", 6, "置いた印", cancellationToken);
             _homeArrival = (parent.Name, boxIndex, BoxPosition.Cell(cell.Row, cell.Column), ball);
             _log($"{(boxIndex < 0 ? "ゲームのボックス" : BoxName(boxIndex))}の{cell.Row + 1}段目{cell.Column + 1}列目に置きました。");
             if (boxIndex >= 0)
@@ -585,6 +595,13 @@ namespace AutoGameApprication.EggHatching
         {
             using Mat frame = CaptureBase(cancellationToken);
             return HomeScreen.FindBand(frame) is { } band ? HomeScreen.Key(ReadText(frame, band)) : string.Empty;
+        }
+
+        /// <summary>選ばれている行の言葉。同じ行が 2 回以上読まれてつながることがあるので、空白で分けた物と、全部つなげた物を返す。</summary>
+        private string[] BandWords(CancellationToken cancellationToken)
+        {
+            using Mat frame = CaptureBase(cancellationToken);
+            return HomeScreen.FindBand(frame) is { } band ? HomeScreen.Words(ReadText(frame, band)) : Array.Empty<string>();
         }
 
         private string HomeText(Rect area, CancellationToken cancellationToken, bool keepSlash = false)
