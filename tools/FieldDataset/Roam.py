@@ -127,7 +127,11 @@ def battle(b,start):
         if best>=.003 : raise Stop(f"色違いの星かもしれない {best:.4f} 枚 {last}")
         if k>150: raise Stop("戦闘でもフィールドでもない画面が続く")
         b=following()
-    battles+=1; h=hp(b); log(f"戦闘{battles} 枚{start}-{last} 明るい黄 {best:.4f} ({intro}枚) HP {h:.2f}")
+    h=hp(b)
+    for _ in range(25):   # 特性の表示などで、HP がまだ出ていないことがある
+        if h>=.3: break
+        b=frame(); h=hp(b)
+    battles+=1; log(f"戦闘{battles} 枚{start}-{last} 明るい黄 {best:.4f} ({intro}枚) HP {h:.2f}")
     if intro<11: raise Stop("始まりを見られなかったので、色違いでないと言い切れない")
     if h<.3: raise Stop("HPが少ない")
     for _ in range(3): b=frame()   # 名前を読むための画面
