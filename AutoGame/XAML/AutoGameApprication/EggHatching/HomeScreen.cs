@@ -185,6 +185,6 @@ namespace AutoGameApprication.EggHatching
 
         public static int UserCount => UserCenters.Length;
 
-        public static Rect UserName(int index) => new(UserCenters[index] - 70, 550, 140, 56);
+        public static Rect UserName(int index) => new(UserCenters[index] - 50, 556, 100, 44);
     }
 }

@@ -53,7 +53,7 @@ namespace AutoGameApprication.EggHatching
             try
             {
                 QuitSoftware(users.Game, cancellationToken);
-                string linkedName = StartSoftware(ConsoleUserSettings.HomeSoftware, homeUser, gameUser, cancellationToken);
+                string[] linkedName = StartSoftware(ConsoleUserSettings.HomeSoftware, homeUser, gameUser, cancellationToken);
                 OpenHomeBoxes(users.Game, linkedName, cancellationToken);
                 found = SelectInHome(parent, cancellationToken, out string? ball);
                 if (found)
@@ -101,7 +101,7 @@ namespace AutoGameApprication.EggHatching
         }
 
         /// <summary>ソフトを選び、ユーザーを選んで起動する。otherUser を渡すと、そのユーザーの名前を読んで返す。</summary>
-        private string StartSoftware(string software, string user, string? otherUser, CancellationToken cancellationToken)
+        private string[] StartSoftware(string software, string user, string? otherUser, CancellationToken cancellationToken)
         {
             for (int i = 0; ; i++)
             {
@@ -121,13 +121,18 @@ namespace AutoGameApprication.EggHatching
             Press(SwitchButton.A, 2500, $"{software}を起動する", cancellationToken);
             WaitHome(HomeScreen.WhoPlays, "ソフト", 15, "ユーザーを選ぶ画面", cancellationToken);
             int target = FindUser(user, cancellationToken);
-            string otherName = string.Empty;
+            string[] otherName = Array.Empty<string>();
             if (otherUser is not null)
             {
-                otherName = HomeText(HomeScreen.UserName(FindUser(otherUser, cancellationToken)), cancellationToken);
-                if (otherName.Length == 0)
+                otherName = HomeWords(HomeScreen.UserName(FindUser(otherUser, cancellationToken)), cancellationToken);
+                int same = Enumerable.Range(0, HomeScreen.UserCount)
+                    .Count(index => IsSameUser(HomeWords(HomeScreen.UserName(index), cancellationToken), otherName));
+                if (same != 1)
                 {
-                    throw new HatchStepException("ゲームのユーザーの名前を読めませんでした。");
+                    // HOME の中では名前でしか選べないので、似た名前の人がいる時は、別の人のデータにつながないように止まる。
+                    throw new HatchStepException(same == 0
+                        ? "ゲームのユーザーの名前を読めませんでした。"
+                        : "ゲームのユーザーと見分けられない名前のユーザーがいるので、HOME でつなぐ人を決められませんでした。");
                 }
             }
 
@@ -180,21 +185,22 @@ namespace AutoGameApprication.EggHatching
             }
 
             List<int> matches = Enumerable.Range(0, HomeScreen.UserCount)
-                .Where(index => IsSameUser(HomeText(HomeScreen.UserName(index), cancellationToken), HomeScreen.Key(user)))
+                .Where(index => IsSameUser(HomeWords(HomeScreen.UserName(index), cancellationToken), HomeScreen.Words(user)))
                 .ToList();
             return matches.Count == 1
                 ? matches[0]
                 : throw new HatchStepException("決めてあるユーザーの名前が、画面で 1 人に決められませんでした。「/ユーザー」で、左から何番目かを決めてください。");
         }
 
-        private static bool IsSameUser(string shown, string wanted) =>
-            shown.Length > 0 && wanted.Length > 0 && HomeScreen.Distance(shown, wanted) <= Math.Max(wanted.Length, shown.Length) / 4;
+        /// <summary>名前が同じか。同じ文字が 2 回読まれてつながることがあるので、1 語ずつ比べる。</summary>
+        private static bool IsSameUser(string[] shown, string[] wanted) =>
+            shown.Any(a => wanted.Any(b => HomeScreen.Distance(a, b) <= Math.Max(a.Length, b.Length) / 4));
 
         // ------------------------------------------------------------------
         // ポケモン HOME
         // ------------------------------------------------------------------
 
-        private void OpenHomeBoxes(string game, string linkedName, CancellationToken cancellationToken)
+        private void OpenHomeBoxes(string game, string[] linkedName, CancellationToken cancellationToken)
         {
             WaitHome(HomeScreen.PushButton, "PUSH", 90, "HOME のタイトル", cancellationToken);
             Press(SwitchButton.A, 3000, "HOME を始める", cancellationToken);
@@ -203,7 +209,7 @@ namespace AutoGameApprication.EggHatching
             Press(SwitchButton.A, 3000, "「ポケモン」を選ぶ", cancellationToken);
             WaitHome(HomeScreen.ChooseGame, "連動する", 40, "つなぐゲームを選ぶ画面", cancellationToken);
             Sleep(1000, cancellationToken);
-            if (!IsSameUser(HomeText(HomeScreen.LinkedUser, cancellationToken), linkedName))
+            if (!IsSameUser(HomeWords(HomeScreen.LinkedUser, cancellationToken), linkedName))
             {
                 ChooseLinkedUser(linkedName, cancellationToken);
             }
@@ -230,7 +236,7 @@ namespace AutoGameApprication.EggHatching
         }
 
         /// <summary>つなぐゲームのユーザーを、linkedName の人に変える。</summary>
-        private void ChooseLinkedUser(string linkedName, CancellationToken cancellationToken)
+        private void ChooseLinkedUser(string[] linkedName, CancellationToken cancellationToken)
         {
             _log("HOME でつなぐゲームのユーザーが違うので、選び直します。");
             Press(SwitchButton.DpadUp, 800, "ユーザーの欄へ", cancellationToken);
@@ -238,7 +244,7 @@ namespace AutoGameApprication.EggHatching
             PressBand("ハイ", 2000, cancellationToken);
             for (int i = 0; ; i++)
             {
-                if (IsSameUser(BandText(cancellationToken), linkedName))
+                if (IsSameUser(BandWords(cancellationToken), linkedName))
                 {
                     break;
                 }
@@ -254,7 +260,7 @@ namespace AutoGameApprication.EggHatching
             Press(SwitchButton.A, 3000, "このユーザーにする", cancellationToken);
             WaitHome(HomeScreen.ChooseGame, "連動する", 20, "つなぐゲームを選ぶ画面", cancellationToken);
             Sleep(1000, cancellationToken);
-            if (!IsSameUser(HomeText(HomeScreen.LinkedUser, cancellationToken), linkedName))
+            if (!IsSameUser(HomeWords(HomeScreen.LinkedUser, cancellationToken), linkedName))
             {
                 throw new HatchStepException("HOME でつなぐゲームのユーザーを変えられませんでした。");
             }
@@ -602,6 +608,12 @@ namespace AutoGameApprication.EggHatching
         {
             using Mat frame = CaptureBase(cancellationToken);
             return HomeScreen.FindBand(frame) is { } band ? HomeScreen.Words(ReadText(frame, band)) : Array.Empty<string>();
+        }
+
+        private string[] HomeWords(Rect area, CancellationToken cancellationToken)
+        {
+            using Mat frame = CaptureBase(cancellationToken);
+            return HomeScreen.Words(ReadText(frame, area));
         }
 
         private string HomeText(Rect area, CancellationToken cancellationToken, bool keepSlash = false)
