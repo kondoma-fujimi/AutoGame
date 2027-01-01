@@ -4,6 +4,16 @@ using AutoGameApprication.FieldSearch;
 using OpenCvSharp;
 
 // 使い方は README.md を参照。
+if (args is ["battles", _, _, _, ..])
+{
+    return FieldCheck.Battles.Run(args[1], args[2], args[3], args.Length > 4 ? int.Parse(args[4], CultureInfo.InvariantCulture) : 1000);
+}
+
+if (args is ["quests"])
+{
+    return FieldCheck.QuestTextCheck.Run();
+}
+
 if (args.Length < 3 || args[0] is not ("scan" or "watch" or "locate"))
 {
     Console.WriteLine("""
@@ -14,6 +24,10 @@ if (args.Length < 3 || args[0] is not ("scan" or "watch" or "locate"))
               画像を映像の代わりにして、アプリと同じ見張りを動かします。
           locate <地図.png> <画像フォルダー> [出力フォルダー] [何枚おきに見るか]
               ミニマップから読んだ場所と向きを positions.csv に書きます。
+          battles <pokemon_db.json> <記録フォルダー、またはその親> <出力フォルダー> [何ミリ秒おきに見るか]
+              戦闘を探し、相手の名前とぶつかる直前の画像の番号を battles.csv に書きます。
+          quests
+              ブルーレクリエーションの課題の文を読み分けられるかを確かめます。
         """);
     return 1;
 }

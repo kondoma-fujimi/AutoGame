@@ -19,6 +19,13 @@
     <Compile Include="..\AutoGameApprication\FieldSearch\MinimapLocator.cs" Link="Shared\MinimapLocator.cs" />
     <Compile Include="..\AutoGameApprication\FieldSearch\FieldWatcher.cs" Link="Shared\FieldWatcher.cs" />
     <Compile Include="..\AutoGameApprication\AppLog.cs" Link="Shared\AppLog.cs" />
+    <Compile Include="..\AutoGameApprication\Automation\Vision\BoxScreenVision.cs" Link="Shared\BoxScreenVision.cs" />
+    <Compile Include="..\AutoGameApprication\EggHatching\BattleScreen.cs" Link="Shared\BattleScreen.cs" />
+    <Compile Include="..\AutoGameApprication\Navigation\MapLabels.cs" Link="Shared\MapLabels.cs" />
+    <Compile Include="..\AutoGameApprication\Navigation\WindowsOcrLabelReader.cs" Link="Shared\WindowsOcrLabelReader.cs" />
+    <Compile Include="..\AutoGameApprication\BlueberryQuests\QuestText.cs" Link="Shared\QuestText.cs" />
+    <Compile Include="..\AutoGameApprication\BlueberryQuests\SpeciesReader.cs" Link="Shared\SpeciesReader.cs" />
+    <Compile Include="..\AutoGameApprication\BlueberryQuests\EncounterWatcher.cs" Link="Shared\EncounterWatcher.cs" />
   </ItemGroup>
 
   <ItemGroup>
