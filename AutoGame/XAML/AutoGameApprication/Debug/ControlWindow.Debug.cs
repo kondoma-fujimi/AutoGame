@@ -13,6 +13,7 @@ namespace AutoGameApprication
         private VisionDebugWindow? _visionDebugWindow;
         private HatchStepDebugWindow? _hatchStepDebugWindow;
         private GameplayRecorderWindow? _gameplayRecorderWindow;
+        private SwshHatchWindow? _swshHatchWindow;
 
         partial void InitializeDebugFeatures()
         {
@@ -28,6 +29,7 @@ namespace AutoGameApprication
             debugMenu.Items.Add(CreateMenuItem("AI解析デバッグ...", ShowVisionDebugWindow));
             debugMenu.Items.Add(CreateMenuItem("地図作成（手動・8 方向に 1 回ずつ）...", ShowMapBuildDebugWindow));
             debugMenu.Items.Add(CreateMenuItem("孵化ステップ実行...", ShowHatchStepDebugWindow));
+            debugMenu.Items.Add(CreateMenuItem("剣盾の孵化...", ShowSwshHatchWindow));
             debugMenu.Items.Add(new Separator());
             debugMenu.Items.Add(CreateMenuItem("画面と操作の記録（AI学習用）...", ShowGameplayRecorderWindow));
             MainMenu.Items.Add(debugMenu);
@@ -37,6 +39,7 @@ namespace AutoGameApprication
         partial void CloseDebugWindows()
         {
             _gameplayRecorderWindow?.Close();
+            _swshHatchWindow?.Close();
             _hatchStepDebugWindow?.Close();
             _visionDebugWindow?.Close();
             _mapBuildDebugWindow?.Close();
@@ -88,6 +91,14 @@ namespace AutoGameApprication
                 new HatchStepDebugWindow(_mainWindow, () => ManualController, () => IsAutomationRunning, () => _autoGameWindow?.LoadFromSettings()),
                 () => _hatchStepDebugWindow = null);
             ShowOrActivate(_hatchStepDebugWindow);
+        }
+
+        private void ShowSwshHatchWindow()
+        {
+            _swshHatchWindow ??= CreateOwnedWindow(
+                new SwshHatchWindow(_mainWindow, () => ManualController, () => IsAutomationRunning),
+                () => _swshHatchWindow = null);
+            ShowOrActivate(_swshHatchWindow);
         }
 
         private void ShowGameplayRecorderWindow()
