@@ -50,7 +50,8 @@ namespace AutoGameApprication.FieldSearch
             return IsMarker(blue, green, red);
         }
 
-        private static bool IsMarker(double blue, double green, double red) => red > 200 && green > 150 && blue < 120;
+        /// <summary>丸の青は 15〜40。昼の枯れ草（青 85〜110）をまちがえないように、60 で分ける。</summary>
+        private static bool IsMarker(double blue, double green, double red) => red > 200 && green > 150 && blue < 60;
 
         /// <summary>戦闘の「バッグ」を選んでいる時の黄色い行が、ちょうど丸の所に重なる。丸は小さいので、左右も黄色ければ丸ではない。</summary>
         private static bool IsWideYellow(Mat frame) => new[] { -20, 20 }.All(offset =>

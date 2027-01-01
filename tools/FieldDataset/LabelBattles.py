@@ -29,7 +29,7 @@ def read(path):
 def is_field(b):
     """右下のミニマップの真ん中の黄色い丸があるか（アプリの FieldScreen と同じ見方）。"""
     c = b[598:603, 1158:1163].reshape(-1, 3).mean(0)
-    return c[2] > 200 and c[1] > 150 and c[0] < 120
+    return c[2] > 200 and c[1] > 150 and c[0] < 60
 
 
 def has_battle_frame(b):
@@ -144,6 +144,18 @@ def closeup(finder, first, last):
     return (np.mean([o[0] for o in out], 0), feature / np.linalg.norm(feature)), *out[len(out) // 2][1:]
 
 
+def rides_along(finder, f, field, box):
+    """2〜3 秒前の画面でも、同じ所に同じ姿があるか。あれば、ぶつかった相手ではなく、乗っているライドポケモン。"""
+    for g in (field - 14, field - 12, field - 10):
+        b = finder.images.get(g)
+        if b is None or not is_field(b):
+            continue
+        v = finder.feature(finder.images[f], box)
+        if any(float(v @ finder.feature(b, x)) > .85 for x in finder.creatures(g) if iou(x, box) > .5):
+            return True
+    return False
+
+
 def contact(finder, field, ref):
     """ぶつかる直前の画面の、相手の枠。決められなければ理由を返す。"""
     for f in (field, field - 2, field - 4):
@@ -151,18 +163,25 @@ def contact(finder, field, ref):
         if b is None or not is_field(b):
             continue
         px, py = finder.player(f)
-        found = []
+        found, unsure = [], []
         for x in finder.creatures(f):
             near = max(0, x[0] - px - 120, px - 120 - x[2]) < 160 and x[3] > 250
             if area(x) < 400 or not near:
                 continue
             score = finder.score(f, x, ref)
             over = x[0] < px < x[2] and x[1] < py < x[3]   # プレイヤーやライドポケモンを囲んでいるかもしれない
+            if score > .5 and rides_along(finder, f, field, x):
+                continue
             if score > (.85 if over else .5):
                 found.append((score, x))
+            elif score > .5:
+                unsure.append((score, x))
         found.sort(key=lambda t: -t[0])
         if not found:
             continue
+        # 近くの小さい枠より、プレイヤーに重なった大きな相手のほうが本物のことがある。
+        if any(area(x) > 3 * area(found[0][1]) for _, x in unsure):
+            return "似た候補がほかにもいる"
         rivals = [t for t in found[1:] if t[0] > found[0][0] - .15 and not same_object(t[1], found[0][1])]
         # 同じ相手に枠がいくつも付くので、AI がいちばん自信のある枠を使う。
         box = max((t[1] for t in found if iou(t[1], found[0][1]) > .3), key=lambda x: x[4])
