@@ -1,3 +1,4 @@
+using System.IO;
 using System.Text;
 using OpenCvSharp;
 
@@ -180,6 +181,42 @@ namespace AutoGameApprication.EggHatching
                 return (Index: index, Value: (mean.Val0 + mean.Val1 + mean.Val2) / 3);
             }).OrderByDescending(item => item.Value).ToList();
             return ranked[0].Value - ranked[1].Value > 40 ? ranked[0].Index : -1;
+        }
+
+        /// <summary>
+        /// 一覧の index 番目（1 行 16 匹）の右上に付いている、ゲームへ連れて行けない印。無ければ null。
+        /// 紫の盾はチャンピオンズに連れて行っている子、赤い丸はつないだゲームに来られない子。
+        /// 6 行目から後ろは画面がずれるので見分けない（その時は、引き出せないと言われてから次の子を試す）。
+        /// </summary>
+        public static string? BlockedMark(Mat baseBgr, int index)
+        {
+            int row = index / 16;
+            if (row >= 5)
+            {
+                return null;
+            }
+
+            var around = new Rect((int)(99 + 74.7 * (index % 16)) - 20, 144 + 74 * row - 20, 40, 40);
+            using var region = new Mat(baseBgr, around);
+            return Marks.Value.FirstOrDefault(mark =>
+            {
+                using var score = new Mat();
+                Cv2.MatchTemplate(region, mark.Sample, score, TemplateMatchModes.CCoeffNormed);
+                Cv2.MinMaxLoc(score, out _, out double best);
+                return best > 0.6;
+            }).Name;
+        }
+
+        /// <summary>同じ印なら 0.73 以上、無い所は 0.4 より小さかった。</summary>
+        private static readonly Lazy<(string? Name, Mat Sample)[]> Marks = new(() =>
+            [("チャンピオンズに連れて行っている", LoadMark("champions")), ("このゲームに連れて来られない", LoadMark("unavailable"))]);
+
+        private static Mat LoadMark(string name)
+        {
+            using Stream stream = typeof(HomeScreen).Assembly.GetManifestResourceStream($"HomeMark.{name}.png")!;
+            using var memory = new MemoryStream();
+            stream.CopyTo(memory);
+            return Cv2.ImDecode(memory.ToArray(), ImreadModes.Color);
         }
 
         /// <summary>本体のユーザー選びの、ユーザーのアイコン。</summary>

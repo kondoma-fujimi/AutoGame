@@ -20,11 +20,17 @@ namespace AutoGameApprication.EggHatching
         private const int MaxListRows = 150;
         private const int MaxCandidates = 90;
 
+        /// <summary>ゲームに引き出せない子だった時に、HOME を開き直してほかの子を試す回数。</summary>
+        private const int MaxHomeTries = 3;
+
         /// <summary>HOME から持ってきた子を置いた所（ボールのアイコンを覚えるため）。</summary>
         private (string Name, int Box, BoxPosition Cell, string? Ball)? _homeArrival;
 
         /// <summary>この実行で、HOME を探した親（同じ親を何度も探しに行かない）。</summary>
         private readonly HashSet<string> _searchedInHome = new();
+
+        /// <summary>HOME にいたが、印があって使えなかった子のわけ。</summary>
+        private readonly HashSet<string> _blockedInHome = new();
 
         /// <summary>
         /// 親を HOME から持ってくる。持ってきたら BroughtFromHomeException、HOME にもいなければ ParentNotFoundException を投げる。
@@ -49,20 +55,27 @@ namespace AutoGameApprication.EggHatching
             CloseToField(cancellationToken);
             _log($"{parent.Label}「{parent.Describe}」がボックスにいないので、レポートを書いてから、ポケモン HOME を探します。");
             WriteReportOrStop(cancellationToken);
-            bool found;
+            bool moved = false;
+            var refused = new HashSet<int>();
+            _blockedInHome.Clear();
             try
             {
                 QuitSoftware(users.Game, cancellationToken);
-                using Mat linkedIcon = StartSoftware(ConsoleUserSettings.HomeSoftware, homeUser, gameUser, cancellationToken);
-                OpenHomeBoxes(users.Game, linkedIcon, cancellationToken);
-                found = SelectInHome(parent, cancellationToken, out string? ball);
-                if (found)
+                for (bool found = true; found && !moved && refused.Count < MaxHomeTries;)
                 {
-                    MoveToGame(parent, ball, cancellationToken);
+                    using Mat linkedIcon = StartSoftware(ConsoleUserSettings.HomeSoftware, homeUser, gameUser, cancellationToken);
+                    OpenHomeBoxes(users.Game, linkedIcon, cancellationToken);
+                    found = SelectInHome(parent, refused, cancellationToken, out int index, out string? ball);
+                    moved = found && MoveToGame(parent, ball, cancellationToken);
+                    if (found && !moved)
+                    {
+                        refused.Add(index);
+                    }
+
+                    LeaveHome(save: moved, cancellationToken);
+                    QuitSoftware(ConsoleUserSettings.HomeSoftware, cancellationToken);
                 }
 
-                LeaveHome(save: found, cancellationToken);
-                QuitSoftware(ConsoleUserSettings.HomeSoftware, cancellationToken);
                 StartSoftware(users.Game, gameUser, null, cancellationToken).Dispose();
                 WaitHome(HomeScreen.GameTitle, "PRESS", 120, $"{users.Game}のタイトル", cancellationToken);
                 if (!StartFromTitle(cancellationToken))
@@ -76,7 +89,17 @@ namespace AutoGameApprication.EggHatching
             }
 
             Sleep(2000, cancellationToken);
-            if (!found)
+            if (!moved && refused.Count > 0)
+            {
+                throw new ParentNotFoundException($"ポケモン HOME の「{parent.Describe}」は、{users.Game}に引き出せないポケモンでした（{refused.Count} 匹試しました）。HOME では何も動かしていません。ゲームは起動し直してあります。");
+            }
+
+            if (!moved && _blockedInHome.Count > 0)
+            {
+                throw new ParentNotFoundException($"ポケモン HOME に使える「{parent.Describe}」はいませんでした（HOME にいるのは、{string.Join("、", _blockedInHome)}ポケモンだけです）。HOME では何も動かしていません。ゲームは起動し直してあります。");
+            }
+
+            if (!moved)
             {
                 throw new ParentNotFoundException($"「{parent.Describe}」は、ゲームのボックスにもポケモン HOME にもいませんでした。ゲームは起動し直してあります。");
             }
@@ -308,8 +331,9 @@ namespace AutoGameApprication.EggHatching
         }
 
         /// <summary>しぼりこみで名前を選び、使う 1 匹にカーソルを合わせる。いなければ、ボックスの画面に戻って false。</summary>
-        private bool SelectInHome(ParentTarget parent, CancellationToken cancellationToken, out string? ball)
+        private bool SelectInHome(ParentTarget parent, IReadOnlySet<int> refused, CancellationToken cancellationToken, out int index, out string? ball)
         {
+            index = -1;
             ball = null;
             Press(SwitchButton.X, 3500, "「いちらん」を開く", cancellationToken);
             WaitHome(HomeScreen.ListTitle, "一覧", 15, "ポケモン一覧", cancellationToken);
@@ -374,9 +398,17 @@ namespace AutoGameApprication.EggHatching
                 string where = HomeScreen.Key(ReadText(frame, HomeScreen.WhereIs));
                 string? read = BallIcons.ReadInHome(frame, out double difference);
                 bool inHome = where.Contains("HOME", StringComparison.Ordinal);
-                _log($"  {i + 1} 匹目: {(inHome ? "HOME" : "HOME ではない所")}、ボール {read ?? "見分けられません"}（差 {difference:F1}）");
-                if (inHome && (parent.Ball.Length == 0 || read == parent.Ball))
+                string? blocked = HomeScreen.BlockedMark(frame, i);
+                _log($"  {i + 1} 匹目: {(inHome ? "HOME" : "HOME ではない所")}、ボール {read ?? "見分けられません"}（差 {difference:F1}）{(blocked is null ? "" : $"、{blocked}ので使いません")}");
+                if (blocked is not null)
                 {
+                    _blockedInHome.Add(blocked);
+                    continue;
+                }
+
+                if (inHome && !refused.Contains(i) && (parent.Ball.Length == 0 || read == parent.Ball))
+                {
+                    index = i;
                     ball = read;
                     return true;
                 }
@@ -443,8 +475,8 @@ namespace AutoGameApprication.EggHatching
             return false;
         }
 
-        /// <summary>一覧で選んでいる子を、ゲーム側の空いているマスへ移す。</summary>
-        private void MoveToGame(ParentTarget parent, string? ball, CancellationToken cancellationToken)
+        /// <summary>一覧で選んでいる子を、ゲーム側の空いているマスへ移す。ゲームに引き出せない子なら、持つのをやめて false。</summary>
+        private bool MoveToGame(ParentTarget parent, string? ball, CancellationToken cancellationToken)
         {
             Press(SwitchButton.A, 1000, "メニューを開く", cancellationToken);
             PressBand("ボックスへ", 3500, cancellationToken);
@@ -483,9 +515,9 @@ namespace AutoGameApprication.EggHatching
             int cursorRow = FindHoldingRow(cancellationToken);
             for (int page = 0; page < BoxCount; page++)
             {
-                if (TryDropInEmptyCell(parent, ball, cursorRow, cancellationToken))
+                if (TryDropInEmptyCell(parent, ball, cursorRow, cancellationToken) is { } accepted)
                 {
-                    return;
+                    return accepted;
                 }
 
                 Press(SwitchButton.R, 1200, "ゲームの次のボックスへ", cancellationToken);
@@ -494,8 +526,8 @@ namespace AutoGameApprication.EggHatching
             throw new HatchStepException("ゲームのボックスに、空いているマスが見つかりません。");
         }
 
-        /// <summary>今のゲーム側のボックスの空いているマスに置く。空きが無ければ false。カーソルは左から 2 列目（1）の cursorRow の段にある。</summary>
-        private bool TryDropInEmptyCell(ParentTarget parent, string? ball, int cursorRow, CancellationToken cancellationToken)
+        /// <summary>今のゲーム側のボックスの空いているマスに置く。空きが無ければ null、ゲームに引き出せない子なら false。カーソルは左から 2 列目（1）の cursorRow の段にある。</summary>
+        private bool? TryDropInEmptyCell(ParentTarget parent, string? ball, int cursorRow, CancellationToken cancellationToken)
         {
             // 持っている手の絵と名前の札が、カーソルの段と 1 つ上の段に重なるので、そこは数えない。
             (int Row, int Column)? empty = null;
@@ -525,7 +557,7 @@ namespace AutoGameApprication.EggHatching
 
             if (empty is not { } cell)
             {
-                return false;
+                return null;
             }
 
             for (int row = cursorRow; row != cell.Row; row += Math.Sign(cell.Row - cursorRow))
@@ -548,7 +580,19 @@ namespace AutoGameApprication.EggHatching
             }
 
             Press(SwitchButton.A, 1500, "空いているマスに置く", cancellationToken);
-            WaitHome(HomeScreen.BackHint, "わる", 6, "置いた印", cancellationToken);
+            if (!WaitDropped(cancellationToken))
+            {
+                _log($"「{parent.Name}」は、このゲームに引き出せないポケモンでした。元の場所に戻します。");
+                Press(SwitchButton.A, 1500, "文を閉じる", cancellationToken);
+                if (HomeText(HomeScreen.BackHint, cancellationToken).Contains(HomeScreen.Key("やめる"), StringComparison.Ordinal))
+                {
+                    Press(SwitchButton.B, 2000, "持つのをやめる", cancellationToken);
+                }
+
+                WaitHome(HomeScreen.BackHint, "わる", 6, "持つのをやめた印", cancellationToken);
+                return false;
+            }
+
             _homeArrival = (parent.Name, boxIndex, BoxPosition.Cell(cell.Row, cell.Column), ball);
             _log($"{(boxIndex < 0 ? "ゲームのボックス" : BoxName(boxIndex))}の{cell.Row + 1}段目{cell.Column + 1}列目に置きました。");
             if (boxIndex >= 0)
@@ -559,6 +603,25 @@ namespace AutoGameApprication.EggHatching
             }
 
             return true;
+        }
+
+        /// <summary>置けたら true、「この ソフトでは 引き出せない ポケモンです！」と出たら false。</summary>
+        private bool WaitDropped(CancellationToken cancellationToken)
+        {
+            for (var clock = Stopwatch.StartNew(); clock.Elapsed.TotalSeconds < 6; Sleep(300, cancellationToken))
+            {
+                if (HomeText(HomeScreen.BackHint, cancellationToken).Contains(HomeScreen.Key("わる"), StringComparison.Ordinal))
+                {
+                    return true;
+                }
+
+                if (HomeText(HomeScreen.Message, cancellationToken).Contains(HomeScreen.Key("せない"), StringComparison.Ordinal))
+                {
+                    return false;
+                }
+            }
+
+            throw new HatchStepException("空いているマスに置けたか確かめられませんでした。何も保存せずに止めました。");
         }
 
         /// <summary>

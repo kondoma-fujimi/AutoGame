@@ -41,6 +41,7 @@
     <EmbeddedResource Include="EggHatching\Balls\*.png" LogicalName="Ball.%(Filename).png" />
     <None Remove="EggHatching\Balls\home\*.png" />
     <EmbeddedResource Include="EggHatching\Balls\home\*.png" LogicalName="HomeBall.%(Filename).png" />
+    <EmbeddedResource Include="EggHatching\HomeMarks\*.png" LogicalName="HomeMark.%(Filename).png" />
   </ItemGroup>
 
   <!-- ドット文字のフォント（DotGothic16、SIL Open Font License 1.1、ライセンス文は Fonts\DotGothic16-OFL.txt）。exe に埋め込む。 -->
