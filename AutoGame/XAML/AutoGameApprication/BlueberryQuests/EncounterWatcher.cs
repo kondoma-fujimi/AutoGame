@@ -17,6 +17,9 @@ namespace AutoGameApprication.BlueberryQuests
         /// <summary>フィールドの画面が消えてから、相手の大写しが終わるまで。</summary>
         private const long IntroMilliseconds = 3600;
 
+        /// <summary>星が出るのは、フィールドの画面が消えてから 2.2〜2.6 秒。ここまで見ていなければ、色違いではないと言い切れない。</summary>
+        private const long StarMilliseconds = 2200;
+
         private long? _lastField;
         private bool _ended;
 
@@ -52,7 +55,7 @@ namespace AutoGameApprication.BlueberryQuests
                 return;
             }
 
-            SawIntro |= passed > 1000;
+            SawIntro |= passed > StarMilliseconds;
             Brightest = Math.Max(Brightest, StarYellow(frame));
         }
 
@@ -77,7 +80,7 @@ namespace AutoGameApprication.BlueberryQuests
             return Cv2.CountNonZero(yellow) / pixels;
         }
 
-        /// <summary>こちらのポケモンが出る時に、画面の上下の端に引かれる黄色い線。</summary>
+        /// <summary>こちらのポケモンが出る時に、画面の上下の端に引かれる黄色い線。昼の枯れ草（彩度 190 まで）は、線より色が薄い。</summary>
         private static bool HasBattleFrame(Mat frame)
         {
             int count = 0;
@@ -87,7 +90,7 @@ namespace AutoGameApprication.BlueberryQuests
                 using var hsv = new Mat();
                 using var yellow = new Mat();
                 Cv2.CvtColor(edge, hsv, ColorConversionCodes.BGR2HSV);
-                Cv2.InRange(hsv, new Scalar(16, 141, 141), new Scalar(34, 255, 255), yellow);
+                Cv2.InRange(hsv, new Scalar(16, 191, 141), new Scalar(34, 255, 255), yellow);
                 count += Cv2.CountNonZero(yellow);
             }
 

@@ -125,6 +125,8 @@ python AreaProgress.py ../../AutoGame/XAML/AutoGameApprication/PokemonData/terar
 python TrainSpecies.py 出力 LabelBattlesの出力 [...]
 ```
 
+`check.jpg` を見て枠がまちがいだと分かった戦闘は、LabelBattles の出力フォルダの `drop.txt` に番号（空白か改行で区切る）を書くと、学習と集まり具合から外れる。`report.md` の「まちがい」にも、枠の付けまちがいが出やすい。
+
 戦闘を 1 回ずつ学習から外し、その戦闘の切り抜きで当たるかを `report.md` に書く。`species.pt` は全部の戦闘で学習した物。学習は 1 分ほどで、追加のダウンロードは無い。
 
 2027/1/1 のサバンナの最初の記録（戦闘 62 回、15 種類）では、58 回のうち 53 回正しかった。自信が 70% 以上の時だけ答えると、39 回答えて 38 回正しい。同じ日に同じ場所で会った相手どうしで確かめているので、ほかの場所や時間ではこれより下がるかもしれない。

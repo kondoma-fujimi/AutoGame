@@ -34,7 +34,7 @@ def is_field(b):
 
 def has_battle_frame(b):
     h = cv2.cvtColor(np.vstack([b[:2], b[-2:]]), cv2.COLOR_BGR2HSV)
-    return ((h[..., 0] > 15) & (h[..., 0] < 35) & (h[..., 1] > 140) & (h[..., 2] > 140)).mean() > .15
+    return ((h[..., 0] > 15) & (h[..., 0] < 35) & (h[..., 1] > 190) & (h[..., 2] > 140)).mean() > .15
 
 
 def area(x):

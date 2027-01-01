@@ -17,6 +17,12 @@ import torch.nn.functional as F
 SIZE = 256
 
 
+def dropped(folder):
+    """check.jpg を見て、まちがいだと分かった戦闘の番号。出力フォルダの drop.txt に、空白か改行で区切って書く。"""
+    path = os.path.join(folder, "drop.txt")
+    return set(open(path, encoding="utf-8").read().split()) if os.path.exists(path) else set()
+
+
 def load(path):
     b = cv2.imdecode(np.fromfile(path, np.uint8), cv2.IMREAD_COLOR)
     h, w = b.shape[:2]
@@ -68,13 +74,14 @@ def main():
     sys.stdout.reconfigure(encoding="utf-8")
     items = []   # (名前, 戦闘, ファイル, 大写しか)
     for folder in a.labels:
-        contact = {}
-        for r in csv.DictReader(open(os.path.join(folder, "labels.csv"), encoding="utf-8-sig")):
+        contact, drop = {}, dropped(folder)
+        rows = [r for r in csv.DictReader(open(os.path.join(folder, "labels.csv"), encoding="utf-8-sig")) if r["battle"] not in drop]
+        for r in rows:
             key = (folder, r["battle"])
             contact[key] = max(contact.get(key, 0), int(r["frame"]))
             items.append((r["name"], key, os.path.join(folder, "crops", r["name"], r["file"]), False))
         where = {}
-        for r in csv.DictReader(open(os.path.join(folder, "labels.csv"), encoding="utf-8-sig")):
+        for r in rows:
             where[(r["session"][:15], r["name"], r["battle"])] = contact[(folder, r["battle"])]
         for path in glob.glob(os.path.join(folder, "closeups", "*", "*.jpg")):
             name, file = os.path.basename(os.path.dirname(path)), os.path.basename(path)
@@ -109,7 +116,7 @@ def main():
         hits[name].append(names[best] == name)
         sure.append((float(p[best]), names[best] == name))
         if names[best] != name:
-            wrong.append((name, names[best], float(p[best])))
+            wrong.append((name, names[best], float(p[best]), f"{os.path.basename(battles[g][0])} の {battles[g][1]}"))
     os.makedirs(a.out, exist_ok=True)
     w, b = fit(x, y, weight, len(names))
     torch.save({"names": names, "weight": w.cpu(), "bias": b.cpu(), "size": SIZE}, os.path.join(a.out, "species.pt"))
@@ -120,7 +127,7 @@ def main():
     for limit in (.5, .7, .9):
         s = [h for p, h in sure if p >= limit]
         lines += ["", f"自信が {limit:.0%} 以上の時だけ答えると、{len(s)}/{len(sure)} 回答え、{sum(s)} 回正しい。"]
-    lines += ["", "まちがい: " + ("、".join(f"{n}→{m}（{p:.0%}）" for n, m, p in wrong) or "なし")]
+    lines += ["", "まちがい: " + ("、".join(f"{n}→{m}（{p:.0%}、{at}）" for n, m, p, at in wrong) or "なし")]
     open(os.path.join(a.out, "report.md"), "w", encoding="utf-8").write("\n".join(lines) + "\n")
     print("\n".join(lines))
 

@@ -28,8 +28,11 @@ def main():
     # got[(エリア, 名前)] = {(記録, 戦闘の番号): 枚数}。同じ記録を 2 回渡しても、ファイル名で重なりを除く。
     got, seen = {}, set()
     for folder in a.labels:
+        # check.jpg を見て、まちがいだと分かった戦闘は、drop.txt に番号を書いて外す。
+        drop = os.path.join(folder, "drop.txt")
+        drop = set(open(drop, encoding="utf-8").read().split()) if os.path.exists(drop) else set()
         for r in csv.DictReader(open(os.path.join(folder, "labels.csv"), encoding="utf-8-sig")):
-            if (r["session"], r["file"]) in seen:
+            if r["battle"] in drop or (r["session"], r["file"]) in seen:
                 continue
             seen.add((r["session"], r["file"]))
             battles = got.setdefault((where.get(r["session"]), r["name"]), {})

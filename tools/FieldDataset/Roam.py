@@ -62,7 +62,7 @@ def star(b):
     h=cv2.cvtColor(b,cv2.COLOR_BGR2HSV); q=(h[...,1]>60)&(h[...,2]>=235)
     return ((h[...,0]>=12)&(h[...,0]<=32)&q).mean() if ((h[...,0]>=33)&(h[...,0]<=40)&q).mean()>=.0016 else 0
 def edge(b):
-    h=cv2.cvtColor(np.vstack([b[:2],b[-2:]]),cv2.COLOR_BGR2HSV); return ((h[...,0]>15)&(h[...,0]<35)&(h[...,1]>140)&(h[...,2]>140)).mean()>.15
+    h=cv2.cvtColor(np.vstack([b[:2],b[-2:]]),cv2.COLOR_BGR2HSV); return ((h[...,0]>15)&(h[...,0]<35)&(h[...,1]>190)&(h[...,2]>140)).mean()>.15   # 枯れ草は 190 より薄い
 def menu(b): return yel(b,1050,470,90,40)>.5 or yel(b,1130,640,60,50)>.5
 def hp(b):
     v=cv2.cvtColor(b[651:654,68:253],cv2.COLOR_BGR2HSV); return (((v[...,1]>=150)&(v[...,2]>=150)).mean(0)>.5).mean()
@@ -128,7 +128,7 @@ def battle(b,start):
         if k>150: raise Stop("戦闘でもフィールドでもない画面が続く")
         b=following()
     battles+=1; h=hp(b); log(f"戦闘{battles} 枚{start}-{last} 明るい黄 {best:.4f} ({intro}枚) HP {h:.2f}")
-    if intro<4: raise Stop("始まりを見られなかったので、色違いでないと言い切れない")
+    if intro<11: raise Stop("始まりを見られなかったので、色違いでないと言い切れない")
     if h<.3: raise Stop("HPが少ない")
     for _ in range(3): b=frame()   # 名前を読むための画面
     return leave(b)
