@@ -37,6 +37,11 @@ namespace AutoGameApprication.EggHatching
                 CloseScreensBeforeStart(cancellationToken);
             }
 
+            if (WriteReportFirst)
+            {
+                WriteReportOrStop(cancellationToken);
+            }
+
             while (state != GameState.Completed)
             {
                 CurrentStep = state;

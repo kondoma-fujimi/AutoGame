@@ -45,15 +45,37 @@ namespace AutoGameApprication.EggHatching
             return GameState.SetupParty;
         }
 
+        /// <summary>始める前に、ゲームのレポートを書く。切りかえで始める時に使う。</summary>
+        public bool WriteReportFirst { get; set; }
+
+        /// <summary>切りかえ先を始める前に、レポートを書く。書けたと確かめられなければ、始めずに止まる。</summary>
+        public void WriteReportOrStop(CancellationToken cancellationToken)
+        {
+            // ボックスなどが開いたままだと X の働きが変わるので、先に閉じる。戦闘中なら逃げずに止まる。
+            StopIfInBattle(cancellationToken);
+            CloseLeftoverScreen(cancellationToken);
+            // メニューが開かないなど、1 回だけうまくいかないこともあるので、もう一度だけ書き直す。
+            if (!WriteReport(cancellationToken) && !WriteReport(cancellationToken))
+            {
+                throw new HatchStopException("切りかえの前のレポートが書けたか確かめられないので、始めずに止めました。ゲームの画面を確かめて、レポートを書いてください。");
+            }
+
+            _log("切りかえの前に、レポートを書きました。");
+        }
+
         /// <summary>離れた所の指示で始める前の画面の片付け。戦闘中なら、相手が色違いかもしれないので、逃げずに止まる。</summary>
         private void CloseScreensBeforeStart(CancellationToken cancellationToken)
+        {
+            StopIfInBattle(cancellationToken);
+            RecoverToField(cancellationToken);
+        }
+
+        private void StopIfInBattle(CancellationToken cancellationToken)
         {
             if (_ocr is not null && IsInBattle(cancellationToken))
             {
                 throw new HatchStopException("戦闘中なので、始めずに止めました。相手が色違いでないか確かめてください。");
             }
-
-            RecoverToField(cancellationToken);
         }
     }
 }

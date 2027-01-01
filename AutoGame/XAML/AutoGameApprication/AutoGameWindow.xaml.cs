@@ -461,7 +461,8 @@ namespace AutoGameApprication
 
         /// <param name="firstStep">始める工程。FlyToTown 以外なら、残りのタマゴだけをかえす。</param>
         /// <param name="fromDiscord">Discord の指示で始めたか（開いたままの画面を閉じてから始める）。</param>
-        private void StartRun(GameState firstStep, bool fromDiscord = false)
+        /// <param name="writeReport">始める前にゲームのレポートを書くか（切りかえで始める時）。</param>
+        private void StartRun(GameState firstStep, bool fromDiscord = false, bool writeReport = false)
         {
             bool remainingEggsOnly = firstStep != GameState.FlyToTown;
             if (IsRunning)
@@ -511,6 +512,7 @@ namespace AutoGameApprication
                 runner.HasNextTarget = () => _next is not null;
                 runner.TakeNextTarget = TakeNextTarget;
                 runner.CloseScreensFirst = fromDiscord;
+                runner.WriteReportFirst = writeReport;
                 runner.PauseRequested = () => IsPauseRequested(runner);
                 // 色違いで止まった続きを Discord から始めた時は、残りのタマゴをかえし終わったら必ず次へ切りかえる。
                 runner.SwitchWhenEggsRunOut = fromDiscord && remainingEggsOnly;

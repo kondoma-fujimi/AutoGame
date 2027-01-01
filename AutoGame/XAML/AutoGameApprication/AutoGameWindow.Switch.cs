@@ -81,16 +81,16 @@ namespace AutoGameApprication
                 return "アプリのほかの画面が Switch を操作しているので、今は始められません。";
             }
 
-            return StartSwitch(change) is { } failure ? $"⚠️ 始められませんでした: {failure}" : $"▶️ **{change.Describe}** を始めました。";
+            return StartSwitch(change) is { } failure ? $"⚠️ 始められませんでした: {failure}" : $"▶️ **{change.Describe}** を始めます。先にゲームのレポートを書きます（書けなければ、止まって知らせます）。";
         }
 
-        /// <summary>切りかえ先を始める。始められなければ、そのわけを返す。</summary>
+        /// <summary>先にゲームのレポートを書いて、切りかえ先を始める。始められなければ、そのわけを返す。</summary>
         private string? StartSwitch(PendingSwitch change)
         {
             ShowMode(change.Field);
             if (change.Field)
             {
-                return FieldPanel.TryStart();
+                return FieldPanel.TryStart(writeReport: true);
             }
 
             if (change.Target is { } target)
@@ -98,7 +98,7 @@ namespace AutoGameApprication
                 ApplyTarget(target);
             }
 
-            StartRun(GameState.FlyToTown, fromDiscord: true);
+            StartRun(GameState.FlyToTown, fromDiscord: true, writeReport: true);
             return IsRunning ? null : MessageText.Text;
         }
 
@@ -161,7 +161,7 @@ namespace AutoGameApprication
                 : IsRunning || FieldPanel.IsRunning ? "ほかの操作が動いています。"
                 : StartSwitch(change);
             string result = failure is null
-                ? $"▶️ **{change.Describe}** に切りかえて、始めました。"
+                ? $"▶️ **{change.Describe}** に切りかえます。先にゲームのレポートを書いてから始めます（書けなければ、止まって知らせます）。"
                 : $"⚠️ **{change.Describe}** に切りかえられませんでした: {failure}";
             AppLog.Write(result);
             DiscordWebhookNotifier.Instance.NotifyReply($"{result}\n時刻: {DateTime.Now:yyyy-MM-dd HH:mm}");

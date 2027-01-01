@@ -87,6 +87,7 @@ namespace AutoGameApprication.FieldSearch
 
         private volatile bool _shinySeen;
         private volatile bool _stopAtBoundary;
+        private bool _writeReportFirst;
 
         /// <summary>今の画面の選び方と、最後の結果の文。</summary>
         public string LastMessage => MessageText.Text;
@@ -104,7 +105,8 @@ namespace AutoGameApprication.FieldSearch
         public void CancelStopRequest() => _stopAtBoundary = false;
 
         /// <summary>今の設定のまま始める。始められなければ、そのわけを返す。</summary>
-        public string? TryStart()
+        /// <param name="writeReport">始める前にゲームのレポートを書くか。書けなければ、始めずに止まる。</param>
+        public string? TryStart(bool writeReport)
         {
             if (TargetComboBox.SelectedItem is not FieldTarget)
             {
@@ -121,7 +123,16 @@ namespace AutoGameApprication.FieldSearch
                 return "「手持ち」に、捕まえるためのポケモンが選ばれていません。アプリで選んでください。";
             }
 
-            StartButton_Click(this, new RoutedEventArgs());
+            _writeReportFirst = writeReport;
+            try
+            {
+                StartButton_Click(this, new RoutedEventArgs());
+            }
+            finally
+            {
+                _writeReportFirst = false;
+            }
+
             return IsRunning ? null : MessageText.Text;
         }
 
@@ -191,6 +202,7 @@ namespace AutoGameApprication.FieldSearch
             }
 
             string operation = OperationComboBox.SelectedItem as string ?? NoOperation;
+            bool writeReport = _writeReportFirst;
             // 見張りから捕まえる操作に移る間に戦闘になることもあるので、始めから終わりまで 1 つで見続ける。
             using EncounterMonitor? encounters = operation == NoOperation ? null : new EncounterMonitor(_mainWindow.TryCopyLatestFrame);
             Action<CancellationToken>? operate = null;
@@ -206,7 +218,7 @@ namespace AutoGameApprication.FieldSearch
 
                     // 未接続ならここでつなぐ。
                     SwitchController controller = _ensureController();
-                    operate = token => Operate(target, operation, controller, encounters!, repeat, token);
+                    operate = token => Operate(target, operation, controller, encounters!, repeat, writeReport, token);
                     if (CatchCheckBox.IsChecked == true)
                     {
                         capture = (seen, token) => CatchFound(target, seen, controller, encounters!, token);
@@ -442,7 +454,7 @@ namespace AutoGameApprication.FieldSearch
             return caught;
         }
 
-        private void Operate(FieldTarget target, string operation, SwitchController controller, EncounterMonitor encounters, int repeat, CancellationToken cancellationToken)
+        private void Operate(FieldTarget target, string operation, SwitchController controller, EncounterMonitor encounters, int repeat, bool writeReport, CancellationToken cancellationToken)
         {
             using TemplateVisionAnalyzer analyzer = TemplateVisionAnalyzer.TryLoadDefault(out string? error)
                 ?? throw new InvalidOperationException($"画面判定テンプレートを読み込めませんでした（{error}）。");
@@ -455,6 +467,13 @@ namespace AutoGameApprication.FieldSearch
 
             NavigationRunner.RunWithAutomaticMode(controller, () =>
             {
+                if (writeReport)
+                {
+                    var steps = new HatchStepRunner(controller, _mainWindow.TryCopyLatestFrame, analyzer, WindowsOcrLabelReader.Shared,
+                        _mainWindow.Settings, _mainWindow.ControllerProfile, Log);
+                    steps.WriteReportOrStop(cancellationToken);
+                }
+
                 if (operation == IslandOperation)
                 {
                     using var patrol = new IslandPatrol(controller, _mainWindow.TryCopyLatestFrame, analyzer, _mainWindow.Settings, _mainWindow.ControllerProfile, target.Name, encounters,
