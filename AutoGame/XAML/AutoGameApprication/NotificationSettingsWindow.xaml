@@ -29,6 +29,20 @@
         </Grid>
         <TextBlock TextWrapping="Wrap" Margin="0,2,0,8" Foreground="Gray"
                    Text="入れると、知らせに自分へのメンションが付き、スマホに通知が届きやすくなります（空でも送れます）。調べ方: Discord の設定 → 詳細設定 →「開発者モード」をオン → 自分のアイコンを右クリック（スマホは自分のプロフィールの右上の「…」）→「ユーザーIDをコピー」。ID はこの PC のユーザーごとの設定に保存します。" />
+        <TextBlock Text="Discord から指示する（Bot）" FontWeight="Bold" Margin="0,4,0,2" />
+        <CheckBox x:Name="BotEnabledCheckBox" Content="Bot で指示を受ける（/状態・/停止・/次）" Margin="8,2" />
+        <Grid Margin="8,4,0,4">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="Bot のトークン：" VerticalAlignment="Center" />
+            <PasswordBox x:Name="BotTokenPasswordBox" Grid.Column="1" Margin="4,0,0,0"
+                         ToolTip="新しく入れる時だけ貼ってください。空のままなら保存済みのトークンを使います" />
+        </Grid>
+        <TextBlock x:Name="BotStateText" TextWrapping="Wrap" Margin="8,0,0,2" Foreground="Gray" />
+        <TextBlock TextWrapping="Wrap" Margin="8,0,0,8" Foreground="Gray"
+                   Text="指示を受けるのは、上の「自分のユーザー ID」の人だけです（ID が空だと動きません）。トークンは Bot を動かす鍵なので、だれにも見せないでください。この PC のユーザーごとに暗号化して保存します。" />
         <TextBlock Text="知らせる時" FontWeight="Bold" Margin="0,4,0,2" />
         <CheckBox x:Name="OnShinyCheckBox" Content="色違い候補が出た時" Margin="8,2" />
         <CheckBox x:Name="OnStopCheckBox" Content="止まって確認が要る時（エラーなど）" Margin="8,2" />
@@ -37,6 +51,7 @@
         <CheckBox x:Name="HourlyCheckBox" Content="1 時間ごとの経過" Margin="8,2" />
         <TextBlock x:Name="ResultText" TextWrapping="Wrap" Margin="0,8,0,0" />
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+            <Button Content="トークンを消す" Width="110" Margin="4,0" Click="ClearBotButton_Click" />
             <Button Content="URL を消す" Width="90" Margin="4,0" Click="ClearButton_Click" />
             <Button Content="テスト送信" Width="90" Margin="4,0" Click="TestButton_Click" />
             <Button Content="保存" Width="90" Margin="4,0" Click="SaveButton_Click" Style="{StaticResource DexMainButtonStyle}" />

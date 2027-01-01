@@ -10,6 +10,8 @@
 
   <ItemGroup>
     <!-- フィールドのポケモンを見つける AI を動かす（GPU。無ければ CPU） -->
+    <!-- Discord の Bot（/状態・/停止・/次 を受ける）。MIT License -->
+    <PackageReference Include="Discord.Net.WebSocket" Version="3.20.2" />
     <PackageReference Include="Microsoft.ML.OnnxRuntime.DirectML" Version="1.24.4" />
     <PackageReference Include="OpenCvSharp4" Version="4.13.0.20260627" />
     <PackageReference Include="OpenCvSharp4.runtime.win" Version="4.13.0.20260627" />

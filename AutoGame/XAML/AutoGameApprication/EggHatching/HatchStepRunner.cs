@@ -206,6 +206,11 @@ namespace AutoGameApprication.EggHatching
                     }
 
                     CloseToField(cancellationToken);
+                    if (TrySwitchToNext())
+                    {
+                        return GameState.FlyToTown;
+                    }
+
                     if (FinishWhenEggsRunOut)
                     {
                         _log(ShinyKept > 0
@@ -459,8 +464,15 @@ namespace AutoGameApprication.EggHatching
                 _alternates.Clear();
                 _currentBoxIndex = -1;
 
-                // まず孵化メニューで選んだ親のボックスを探す。
-                foreach (int box in parents.Select(parent => parent.Selection.BoxIndex).Where(box => box >= 0 && box < BoxCount).Distinct())
+                // まず孵化メニューで選んだ親のボックスを探す。ボックスが決まっていない親は、前の回に親を預けた
+                // 孵化用のポケモンのボックスと、前の回に見つけたボックスから探す。
+                IEnumerable<int> firstBoxes = parents.Select(parent => parent.Selection.BoxIndex);
+                if (parents.Any(parent => parent.Selection.BoxIndex < 0))
+                {
+                    firstBoxes = firstBoxes.Append(HatcherBoxIndex).Concat(_foundParentBoxes.Values);
+                }
+
+                foreach (int box in firstBoxes.Where(box => box >= 0 && box < BoxCount).Distinct())
                 {
                     if (ParentsDone(parents))
                     {
@@ -518,10 +530,11 @@ namespace AutoGameApprication.EggHatching
                     int inParty = FindParentInParty(parent, settledSlots, cancellationToken);
                     if (inParty < 0)
                     {
-                        throw new HatchStepException(
+                        throw ParentMissing(
                             $"{parent.Label}「{parent.Describe}」がボックスにも手持ちにも見つかりません。" +
                             (parent.RequiredLanguage == NameLanguage.Unknown ? "" : "（国の指定に合う個体がいません。国を「指定なし」にすると、ほかの国の個体も使います）") +
-                            (S.SearchAllBoxes ? "" : "ほかのボックスも探すときは「全部のボックスを探す」をオンにしてください。"));
+                            (S.SearchAllBoxes ? "" : "ほかのボックスも探すときは「全部のボックスを探す」をオンにしてください。"),
+                            parent.Describe, S.SearchAllBoxes || anyUnknown, cancellationToken);
                     }
 
                     if (inParty == parent.Slot)
@@ -538,6 +551,8 @@ namespace AutoGameApprication.EggHatching
                     parent.Settled = true;
                     settledSlots.Add(parent.Slot);
                 }
+
+                _parentSearchMisses = 0;
 
                 // 探している途中で、もう一方の親がまだ決まっていなかったために入れかえなかった個体を使って、国際孵化の組み合わせにする。
                 if (S.PreferInternational && !IsInternational(parents) && parents.All(parent => parent.Settled))
@@ -670,6 +685,11 @@ namespace AutoGameApprication.EggHatching
                     MovePokemon(cell, BoxPosition.PartySlot(found.Slot), cancellationToken);
                     found.Language = VerifyParentInParty(found, cancellationToken);
                     found.Settled = true;
+                    if (_currentBoxIndex >= 0)
+                    {
+                        _foundParentBoxes[found.Label] = _currentBoxIndex;
+                    }
+
                     continue;
                 }
 
@@ -1328,6 +1348,11 @@ namespace AutoGameApprication.EggHatching
                 }
 
                 int box = S.ParentReturnBox > 0 ? S.ParentReturnBox - 1 : parent.Selection.BoxIndex;
+                if (box < 0)
+                {
+                    box = _foundParentBoxes.GetValueOrDefault(parent.Label, -1);
+                }
+
                 if (box < 0 || box >= BoxCount)
                 {
                     throw new HatchStopException($"{parent.Label}を戻すボックスが決まっていません。孵化メニューで親のボックスを選ぶか、戻すボックスを設定してください。");
@@ -2369,14 +2394,19 @@ namespace AutoGameApprication.EggHatching
                         string found = unclear
                             ? $"手持ち{slot + 1}に色違い候補（{name}）が見つかりましたが、性別が読めません。"
                             : $"手持ち{slot + 1}に{genderText}色違い候補（{name}）が見つかりました。";
-                        if (!Egg.ContinueAfterShiny)
+                        bool switching = HasNextTarget?.Invoke() == true;
+                        if (!Egg.ContinueAfterShiny && !switching)
                         {
                             throw new ShinyFoundException(found + "安全のため止めます。");
                         }
 
                         // 「色違いが出ても残りのタマゴをかえす」: 逃がさずに残し、残りのタマゴをかえしたら終わる（新しいタマゴは作りに行かない）。
+                        // 次のポケモンが予約されていれば、終わらずにそのポケモンへ切りかえる（TrySwitchToNext）。
                         FinishWhenEggsRunOut = true;
-                        KeepShiny(slot, name, found + "逃がさずに残し、残りのタマゴをかえしてから終わります。");
+                        SwitchWhenEggsRunOut = true;
+                        KeepShiny(slot, name, found + (switching
+                            ? "逃がさずに残し、残りのタマゴをかえしてから、予約された次のポケモンに切りかえます。"
+                            : "逃がさずに残し、残りのタマゴをかえしてから終わります。"));
                     }
                     else
                     {

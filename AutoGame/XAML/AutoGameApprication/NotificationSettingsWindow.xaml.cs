@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Threading;
 using AutoGameApprication.EggHatching;
 
 namespace AutoGameApprication
@@ -7,6 +8,7 @@ namespace AutoGameApprication
     public partial class NotificationSettingsWindow : Window
     {
         private NotificationSettings _settings;
+        private readonly DispatcherTimer _botStateTimer = new() { Interval = TimeSpan.FromMilliseconds(500) };
 
         public NotificationSettingsWindow()
         {
@@ -19,10 +21,40 @@ namespace AutoGameApprication
             OnRetryCheckBox.IsChecked = _settings.OnRetry;
             HourlyCheckBox.IsChecked = _settings.Hourly;
             MentionUserIdTextBox.Text = _settings.MentionUserId;
+            BotEnabledCheckBox.IsChecked = _settings.BotEnabled;
             ShowSaved();
+            _botStateTimer.Tick += (_, _) => ShowBotState();
+            _botStateTimer.Start();
+            Closed += (_, _) => _botStateTimer.Stop();
         }
 
-        private void ShowSaved() => SavedWebhookText.Text = $"保存済みの URL: {_settings.MaskedWebhook}";
+        private void ShowSaved()
+        {
+            SavedWebhookText.Text = $"保存済みの URL: {_settings.MaskedWebhook}";
+            ShowBotState();
+        }
+
+        private void ShowBotState() =>
+            BotStateText.Text = $"トークン: {(_settings.HasBotToken ? "••••••••（保存済み）" : "（未設定）")}　Bot: {DiscordBot.Instance.State}";
+
+        /// <summary>入れた Bot のトークン（空なら null）。形が違えば説明を出して false。</summary>
+        private bool TryReadBotToken(out string? token)
+        {
+            token = BotTokenPasswordBox.Password.Trim();
+            if (token.Length == 0)
+            {
+                token = null;
+                return true;
+            }
+
+            if (!NotificationSettings.IsBotToken(token))
+            {
+                ResultText.Text = "Bot のトークンではないようです。開発者ページの「Bot」の「Reset Token」で出した、「.」が 2 つ入った長い文字を貼ってください。";
+                return false;
+            }
+
+            return true;
+        }
 
         /// <summary>入れた URL（空なら null）。形が違えば説明を出して false。</summary>
         private bool TryReadEnteredUrl(out string? url)
@@ -58,13 +90,32 @@ namespace AutoGameApprication
 
         private void SaveButton_Click(object sender, RoutedEventArgs e)
         {
-            if (!TryReadEnteredUrl(out string? url) || !TryReadUserId(out string userId))
+            if (!TryReadEnteredUrl(out string? url) || !TryReadUserId(out string userId) || !TryReadBotToken(out string? botToken))
             {
+                return;
+            }
+
+            if (BotEnabledCheckBox.IsChecked == true && userId.Length == 0)
+            {
+                ResultText.Text = "Bot で指示を受けるには、「自分のユーザー ID」が要ります（ほかの人の指示を受けないため）。";
+                return;
+            }
+
+            if (BotEnabledCheckBox.IsChecked == true && botToken is null && !_settings.HasBotToken)
+            {
+                ResultText.Text = "Bot で指示を受けるには、Bot のトークンを貼ってください。";
                 return;
             }
 
             try
             {
+                if (botToken is not null)
+                {
+                    _settings.SetBotToken(botToken);
+                }
+
+                _settings.BotEnabled = BotEnabledCheckBox.IsChecked == true;
+
                 if (url is not null)
                 {
                     _settings.SetWebhook(url);
@@ -79,6 +130,8 @@ namespace AutoGameApprication
                 _settings.Hourly = HourlyCheckBox.IsChecked == true;
                 _settings.Save();
                 WebhookPasswordBox.Clear();
+                BotTokenPasswordBox.Clear();
+                _ = DiscordBot.Instance.RestartAsync();
                 ShowSaved();
                 ResultText.Text = _settings.Enabled && !_settings.HasWebhook
                     ? "保存しました。URL がまだ無いので、知らせは送られません。"
@@ -117,6 +170,18 @@ namespace AutoGameApprication
             WebhookPasswordBox.Clear();
             ShowSaved();
             ResultText.Text = "URL を消しました。";
+        }
+
+        private void ClearBotButton_Click(object sender, RoutedEventArgs e)
+        {
+            _settings.SetBotToken(null);
+            _settings.BotEnabled = false;
+            BotEnabledCheckBox.IsChecked = false;
+            _settings.Save();
+            BotTokenPasswordBox.Clear();
+            _ = DiscordBot.Instance.RestartAsync();
+            ShowSaved();
+            ResultText.Text = "Bot のトークンを消しました。";
         }
 
         private void CloseButton_Click(object sender, RoutedEventArgs e) => Close();
