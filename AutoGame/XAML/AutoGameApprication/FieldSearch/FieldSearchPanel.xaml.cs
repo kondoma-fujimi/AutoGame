@@ -36,6 +36,7 @@ namespace AutoGameApprication.FieldSearch
         private CancellationTokenSource? _cancellation;
         private int _soundsLeft;
         private volatile string _progress = string.Empty;
+        private bool _reportWritten;
 
         public FieldSearchPanel()
         {
@@ -127,7 +128,7 @@ namespace AutoGameApprication.FieldSearch
 
             string operation = OperationComboBox.SelectedItem as string ?? NoOperation;
             Action<CancellationToken>? operate = null;
-            Func<CancellationToken, bool>? capture = null;
+            Func<ShinyFound, CancellationToken, bool>? capture = null;
             try
             {
                 if (operation != NoOperation)
@@ -142,7 +143,7 @@ namespace AutoGameApprication.FieldSearch
                     operate = token => Operate(target, operation, controller, repeat, token);
                     if (CatchCheckBox.IsChecked == true)
                     {
-                        capture = token => CatchFound(target, controller, token);
+                        capture = (seen, token) => CatchFound(target, seen, controller, token);
                     }
                 }
 
@@ -224,7 +225,7 @@ namespace AutoGameApprication.FieldSearch
         }
 
         /// <summary>見張りと操作を同時に動かす。先に終わった方に合わせて、もう片方も止める。</summary>
-        private (ShinyFound? Found, string Message) Search(FieldTarget target, string operation, Action<CancellationToken>? operate, Func<CancellationToken, bool>? capture, CancellationToken cancellationToken)
+        private (ShinyFound? Found, string Message) Search(FieldTarget target, string operation, Action<CancellationToken>? operate, Func<ShinyFound, CancellationToken, bool>? capture, CancellationToken cancellationToken)
         {
             using var watch = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             using var play = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -295,28 +296,30 @@ namespace AutoGameApprication.FieldSearch
         }
 
         /// <summary>見えたことを先に知らせてから捕まえる。捕まえられなくても、見えたことは失わないように、結果の文を返す。</summary>
-        private static string CatchAndDescribe(ShinyFound found, Func<CancellationToken, bool> capture, CancellationToken cancellationToken)
+        private string CatchAndDescribe(ShinyFound found, Func<ShinyFound, CancellationToken, bool> capture, CancellationToken cancellationToken)
         {
             string seen = $"色違いらしい{found.Name}が見えました！";
+            string Retry() => _reportWritten ? "見えた直後にレポートを書いてあります。やり直す時は、レポートを書かずにゲームを再起動してください。" : string.Empty;
+            _reportWritten = false;
             AppLog.Write($"[色違い探し] {seen}これから捕まえます。");
             DiscordWebhookNotifier.Instance.NotifyFieldSearch(true, seen + "これから捕まえます。", found.ImagePath);
             try
             {
-                return capture(cancellationToken)
+                return capture(found, cancellationToken)
                     ? $"{seen}{found.Name}を捕まえました。色違いか、確かめてください。"
-                    : $"{seen}近づけなかったので、捕まえられていません。画面を確かめてください。";
+                    : $"{seen}近づけなかったので、捕まえられていません。画面を確かめてください。{Retry()}";
             }
             catch (OperationCanceledException)
             {
-                return $"{seen}捕まえる途中で停止しました。画面を確かめてください。";
+                return $"{seen}捕まえる途中で停止しました。画面を確かめてください。{Retry()}";
             }
             catch (Exception exception)
             {
-                return $"{seen}捕まえる途中で止まりました。{exception.Message}";
+                return $"{seen}捕まえる途中で止まりました。{exception.Message}{Retry()}";
             }
         }
 
-        private bool CatchFound(FieldTarget target, SwitchController controller, CancellationToken cancellationToken)
+        private bool CatchFound(FieldTarget target, ShinyFound found, SwitchController controller, CancellationToken cancellationToken)
         {
             using TemplateVisionAnalyzer analyzer = TemplateVisionAnalyzer.TryLoadDefault(out string? error)
                 ?? throw new InvalidOperationException($"画面判定テンプレートを読み込めませんでした（{error}）。");
@@ -325,7 +328,14 @@ namespace AutoGameApprication.FieldSearch
             {
                 using var catcher = new FieldCatcher(target, Settings.Ball, controller, _mainWindow.TryCopyLatestFrame, analyzer,
                     _mainWindow.Settings, _mainWindow.ControllerProfile, message => AppLog.Write($"[色違い探し] {message}"));
-                caught = catcher.Catch(cancellationToken);
+                try
+                {
+                    caught = catcher.Catch(found.Position, cancellationToken);
+                }
+                finally
+                {
+                    _reportWritten = catcher.ReportWritten;
+                }
             });
             return caught;
         }
