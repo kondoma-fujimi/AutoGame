@@ -1,7 +1,7 @@
 """FieldCheck の battles で見つけた戦闘から、ぶつかった相手の切り抜きに種類の名前を付けて貯める。
 
 使い方: python LabelBattles.py <記録の親フォルダ> <出力フォルダ> <battles.csv> [<battles.csv> ...]
-出力: crops/<名前>/*.jpg、labels.csv（画像・枠・名前・色）、check.jpg（人が確かめる一覧。左が戦闘の始まりの大写し、右が付けた枠）
+出力: crops/<名前>/*.jpg、closeups/<名前>/*.jpg（戦闘の始まりの大写し）、labels.csv（画像・枠・名前・色）、check.jpg（人が確かめる一覧。左が戦闘の始まりの大写し、右が付けた枠）
 
 1. 既製の RF-DETR（COCO、追加の学習なし）で、画面の生き物らしい物を全部見つける。名前は信じず、場所だけ使う。
 2. 戦闘の始まりは相手だけが大写しになるので、その色と、AI の中の特徴（形や模様）を覚える。夜は色だけでは比べにくい。
@@ -124,7 +124,7 @@ class Finder:
 
 
 def closeup(finder, first, last):
-    """相手の大写し。((平均の色, 特徴), 見本の画像の番号, 枠)"""
+    """相手の大写し。((平均の色, 特徴), 見本の画像の番号, 枠, 全部の (番号, 枠))"""
     out = []
     for f in range(first + 5, last, 2):
         b = finder.images.get(f)
@@ -143,7 +143,7 @@ def closeup(finder, first, last):
     if not out:
         return None
     feature = np.mean([finder.feature(finder.images[f], x) for _, f, x in out], 0)
-    return (np.mean([o[0] for o in out], 0), feature / np.linalg.norm(feature)), *out[len(out) // 2][1:]
+    return (np.mean([o[0] for o in out], 0), feature / np.linalg.norm(feature)), *out[len(out) // 2][1:], [o[1:] for o in out]
 
 
 def rides_along(finder, f, field, box):
@@ -227,6 +227,12 @@ def main():
             if best[0] < .45:
                 break
             track.append((g, best[1], best[0]))
+        # 大写しも、名前の付いた見本として残す（labels.csv には入れない）。
+        folder = os.path.join(a.out, "closeups", r["name"])
+        os.makedirs(folder, exist_ok=True)
+        for g, x in ref[3]:
+            x1, y1, x2, y2 = (int(v) for v in x[:4])
+            cv2.imencode(".jpg", finder.images[g][y1:y2, x1:x2], [1, 92])[1].tofile(os.path.join(folder, f"{r['session'][:15]}_{field:06d}_{g:06d}.jpg"))
         folder = os.path.join(a.out, "crops", r["name"])
         os.makedirs(folder, exist_ok=True)
         for g, x, s in track:
