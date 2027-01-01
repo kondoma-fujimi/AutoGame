@@ -6,7 +6,7 @@ from rfdetr import RFDETRSmall
 sys.stdout.reconfigure(encoding="utf-8")
 PID,DS=int(sys.argv[2]),sys.argv[3]
 K=dict(U=[0x57],D=[0x53],L=[0x41],R=[0x44],CL=[0xBB],CR=[0xDD],A=[0x48],B=[0x4A],X=[0x4B],DU=[0x42],DD=[0x56])
-u=ctypes.windll.user32; held=set()
+u=ctypes.windll.user32; held=set(); HALT=os.path.join(os.path.dirname(os.path.abspath(__file__)),"Roam.stop")
 def log(*a): print(time.strftime("%H:%M:%S"),*a,flush=True)
 def hwnd():
     r=[]
@@ -67,12 +67,18 @@ def menu(b): return yel(b,1050,470,90,40)>.5 or yel(b,1130,640,60,50)>.5
 def hp(b):
     v=cv2.cvtColor(b[651:654,68:253],cv2.COLOR_BGR2HSV); return (((v[...,1]>=150)&(v[...,2]>=150)).mean(0)>.5).mean()
 yy,xx=np.mgrid[540:661,1100:1221]; RR=np.hypot(xx-1160,yy-600); TH=np.degrees(np.arctan2(xx-1160,600-yy))
-def outside(b):
-    """ミニマップの左・右・すぐまわりの、サバンナでない（灰色っぽい茶色のキャニオン、白い仕切り）割合。"""
-    h=cv2.cvtColor(b[540:661,1100:1221],cv2.COLOR_BGR2HSV); bad=(h[...,1]<72)
-    m=lambda q: float(bad[q].mean())
-    ring=(RR>12)&(RR<42)
-    return m(ring&(TH<-38)&(TH>-110)),m(ring&(TH>38)&(TH<110)),m((RR>11)&(RR<17)&(np.abs(TH)>38))
+def wall(b):
+    """ミニマップの中の、エリアの間の白い仕切り。いちばん近い所までの距離（点）と向き（正面が 0、右が正）、足元が灰色っぽい割合。無ければ None。"""
+    h=cv2.cvtColor(b[540:661,1100:1221],cv2.COLOR_BGR2HSV)
+    # 正面の黄色い扇と重なる所は、白も黄色っぽくなる。
+    q=((h[...,1]<45)&(h[...,2]>190)|(np.abs(TH)<32)&(h[...,1]<150)&(h[...,2]>218))&(RR<56)&(RR>9)
+    lines=cv2.HoughLinesP(q.astype(np.uint8)*255,1,np.pi/90,28,minLineLength=45,maxLineGap=5)
+    if lines is None or not len(lines): return None
+    near=[]
+    for x1,y1,x2,y2 in lines.reshape(-1,4)-60.:
+        d=np.array([x2-x1,y2-y1]); t=np.clip(-np.array([x1,y1])@d/(d@d),0,1); x,y=np.array([x1,y1])+t*d
+        near.append((float(np.hypot(x,y)),float(np.degrees(np.arctan2(x,-y)))))
+    return *min(near),float((h[...,1]<72)[(RR>11)&(RR<17)&(np.abs(TH)>38)].mean())
 NY,NX=np.mgrid[490:711,1049:1270]; NR=np.hypot(NX-1159,NY-600)
 def north(b):
     """ミニマップのふちの緑の「N」が、画面の上から右回りに何度の所にあるか。読めなければ None。"""
@@ -152,9 +158,10 @@ def main(sec,checked=False,ways=(),walk=25,stay=120):
         if not checked: raise Stop("もう戦闘が始まっている。色を目で確かめて、普通の色なら checked を付ける")
         leave(b)
     elif not field(b): tap("B"); time.sleep(1.5)
-    t0=time.time(); out=0; old=None; oldt=0; chase=0; ignore=0; turn=None; turnend=0; stuck=0; edgelog=0
+    t0=time.time(); out=0; old=None; oldt=0; chase=0; ignore=0; turn=None; turnend=0; stuck=0; edgelog=0; seen=t0
     leg=-1; legt=0
     while time.time()-t0<sec:
+        if os.path.exists(HALT): log("止める合図"); break
         b=frame(); now=time.time()
         if not front():
             hold(); log("前面から外れた"); time.sleep(2); u.SetForegroundWindow(ctypes.c_void_p(H)); time.sleep(.3)
@@ -164,7 +171,7 @@ def main(sec,checked=False,ways=(),walk=25,stay=120):
             if out>=2:
                 if battle(b,last) : 
                     d=random.choice(["CL","CR"]); hold("U",d); time.sleep(.9); hold("U"); time.sleep(1.2)
-                out=0; old=None; chase=0; turn=None
+                out=0; old=None; chase=0; turn=None; seen=time.time()
             continue
         out=0
         with torch.autocast("cuda",torch.float16): p=m.predict(b[...,::-1].copy(),threshold=.15)
@@ -176,6 +183,7 @@ def main(sec,checked=False,ways=(),walk=25,stay=120):
             x1,y1,x2,y2=map(float,x); w,h=x2-x1,y2-y1
             if k in(1,27,62,15) or (x1>1000 and y1>470) or w*h<250 or w>900 or h>600: continue
             if x1<660 and x2>620 and y2>600 and y1<560 and h>150: continue  # 自分
+            if 565<(x1+x2)/2<715 and y1>300 and h<350: continue  # 自分を、ほかの物とまちがえた枠
             if y2<250: continue
             c.append((h*(.3+s),x1,y1,x2,y2,float(s),int(k)))
         move=["U"]
@@ -183,7 +191,7 @@ def main(sec,checked=False,ways=(),walk=25,stay=120):
             off=(n+WAYS[ways[leg%len(ways)]]+180)%360-180; hold("U"); chase=0
             if abs(off)>12: hold("U","CR" if off>0 else "CL"); time.sleep(min(.35,abs(off)/100)); hold("U")
         elif c and now>ignore and not going:
-            _,x1,y1,x2,y2,s,k=max(c); dx=(x1+x2)/2-640
+            seen=now; _,x1,y1,x2,y2,s,k=max(c); dx=(x1+x2)/2-640
             if not chase: chase=now; log(f"枚{last} 見えた x{x1:.0f}-{x2:.0f} y{y1:.0f}-{y2:.0f} {s:.2f} 種{k}")
             if abs(dx)>60: move.append("CR" if dx>0 else "CL"); pulse=min(.19,abs(dx)/640*.37)
             else: pulse=0
@@ -192,15 +200,20 @@ def main(sec,checked=False,ways=(),walk=25,stay=120):
             if now-chase>14: ignore=now+6; chase=0; turn=random.choice(["CL","CR"]); turnend=now+1.0
         else:
             chase=0
+            if now-seen>8 and now>ignore:   # がけにそって歩き続けないように、大きく向きを変える
+                log("何も見えないので向きを変える",last); hold("D",random.choice(["CL","CR"])); time.sleep(random.uniform(.9,1.5)); hold("U"); seen=time.time(); continue
             if turn is None and random.random()<.06: turn=random.choice(["CL","CR"]); turnend=now+random.uniform(.2,.6)
             if turn: move.append(turn)
             if now>turnend: turn=None
             hold(*move)
-        l,r,c0=outside(b)
-        if max(l,r)>.4:
-            d="CR" if l>r else "CL"; n=.7 if min(l,r)<.3 else 1.6
-            if now-edgelog>5: log(f"端に近い 左{l:.2f} 右{r:.2f} 足元{c0:.2f} 枚{last}"); edgelog=now
-            hold("U",d); time.sleep(n*max(l,r)); hold("U"); chase=0; ignore=time.time()+1.5; turn=None
+        w=wall(b)
+        if w and w[0]<24:
+            away=w[1] if w[2]>.6 else w[1]+180   # 足元がとなりのエリア（灰色っぽい）なら、仕切りの方へもどる
+            off=(away+180)%360-180
+            if abs(off)>75:
+                if now-edgelog>5: log(f"仕切りに近い 距離{w[0]:.0f} 向き{w[1]:.0f} 足元{w[2]:.2f} 枚{last}"); edgelog=now
+                hold("U","CR" if off>0 else "CL"); time.sleep(min(1.5,abs(off)/100)); hold("U"); chase=0; ignore=time.time()+1.5; turn=None
+                if going: legt=now-walk
         g=cv2.resize(cv2.cvtColor(b[:420],cv2.COLOR_BGR2GRAY),(80,26)).astype(int)
         if old is None: old,oldt=g,now
         elif now-oldt>1.2:

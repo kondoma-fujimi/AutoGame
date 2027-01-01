@@ -18,6 +18,7 @@ $app=$apps[0].Id
 if(@(& $debug controls recorder -ProcessId $app) -match '記録停止'){ throw '記録がもう始まっています。止めてから実行してください' }
 & $debug set recorder -Control FpsComboBox -Value '5枚/秒' -ProcessId $app -Force | Out-Null
 & $debug set recorder -Control SizeComboBox -Value '1280×720' -ProcessId $app -Force | Out-Null
+$halt=Join-Path $PSScriptRoot 'Roam.stop'; if(Test-Path $halt){ Remove-Item $halt }
 & $debug click recorder -Control StartStopButton -ProcessId $app -Force | Select-Object -Last 1
 try{
   Start-Sleep 2
