@@ -50,6 +50,7 @@ namespace AutoGameApprication.Navigation
         /// <summary>カーソルの所に旗を立てる。印の上ではメニューが出ることがあるので、「目的地に設定する」を選ぶ。</summary>
         private void SetFlag(CancellationToken cancellationToken)
         {
+            bool chosen = false;
             Press(SwitchButton.A, 100, 900, cancellationToken);
             for (int attempt = 0; attempt < 8; attempt++)
             {
@@ -57,12 +58,17 @@ namespace AutoGameApprication.Navigation
                 using Mat screen = MapVision.ToBaseBgr(frame);
                 if (SelectedRow(screen) is not { } selected)
                 {
-                    if (MapTerastal.FindFlag(screen, new Rect(560, 260, 160, 140)) is not null)
+                    // 立てた旗には虫めがねのカーソルが重なるので、絵では確かめない。
+                    // もう一度 A を押して、メニューに「解除」が出れば立っている。
+                    if (chosen)
                     {
-                        return;
+                        Press(SwitchButton.A, 100, 900, cancellationToken);
+                    }
+                    else
+                    {
+                        Sleep(300, cancellationToken);
                     }
 
-                    Sleep(300, cancellationToken);
                     continue;
                 }
 
@@ -71,7 +77,11 @@ namespace AutoGameApprication.Navigation
                     : throw new NavigationException("文字認識が使えないので、マップのメニューを選べません。");
                 if (rows.Any(row => row.Text.Contains("解除", StringComparison.Ordinal)))
                 {
-                    _log("もう旗が立っています。");
+                    if (!chosen)
+                    {
+                        _log("もう旗が立っています。");
+                    }
+
                     Press(SwitchButton.B, 100, 700, cancellationToken);
                     return;
                 }
@@ -88,6 +98,7 @@ namespace AutoGameApprication.Navigation
                 if (Math.Abs(difference) < 20)
                 {
                     Press(SwitchButton.A, 100, 900, cancellationToken);
+                    chosen = true;
                 }
                 else
                 {

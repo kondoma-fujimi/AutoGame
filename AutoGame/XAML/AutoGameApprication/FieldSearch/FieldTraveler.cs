@@ -46,6 +46,12 @@ namespace AutoGameApprication.FieldSearch
 
         private const int PressTime = 120;
 
+        /// <summary>歩く速さは 1 秒に約 5px。進めているのにこれより遅ければ、ライドポケモンに乗っていない。</summary>
+        private const double WalkingSpeed = 6.5;
+
+        /// <summary>この時間ずっと歩く速さなら、乗り直す。</summary>
+        private const int WalkingTime = 5000;
+
         /// <summary>この時間、近づけなければ、進み方を変える。</summary>
         private const int StuckTime = 4000;
 
@@ -130,10 +136,10 @@ namespace AutoGameApprication.FieldSearch
         /// <summary>近づき続ける。着いたら true、進み方を全部試しても近づけないか時間切れなら false。</summary>
         private bool Approach(long timeLimit, CancellationToken cancellationToken)
         {
-            long start = _pad.NowMilliseconds, progressAt = start, jumpAt = start + 1500, detourUntil = 0, dashAt = start + 500, logAt = start;
+            long start = _pad.NowMilliseconds, progressAt = start, jumpAt = start + 1500, detourUntil = 0, dashAt = start + 500, logAt = start, walkingFrom = start;
             double nearest = double.MaxValue, best = double.MaxValue;
             Point2d detour = default;
-            int attempt = 0;
+            int attempt = 0, remounts = 0;
             while (_pad.NowMilliseconds - start < timeLimit)
             {
                 if (!Read(cancellationToken))
@@ -203,6 +209,23 @@ namespace AutoGameApprication.FieldSearch
                 }
 
                 bool near = distance < SlowDistance && now > detourUntil;
+                if (near || MinimapView.Length(_speed) is < 3 or > WalkingSpeed)
+                {
+                    walkingFrom = now;
+                }
+                else if (now - walkingFrom > WalkingTime && remounts < 3)
+                {
+                    remounts++;
+                    _log("歩く速さのままなので、ライドポケモンに乗り直します。");
+                    PressPlus(cancellationToken);
+                    _odometer.Reset();
+                    _speed = default;
+                    progressAt = walkingFrom = _pad.NowMilliseconds;
+                    dashAt = progressAt + 500;
+                    jumpAt = progressAt + 1500;
+                    continue;
+                }
+
                 ushort buttons = 0;
                 if (!near)
                 {
@@ -248,9 +271,9 @@ namespace AutoGameApprication.FieldSearch
         private bool Read(CancellationToken cancellationToken)
         {
             using Mat screen = _pad.Capture(cancellationToken);
-            bool bright = FieldScreen.IsBrightField(screen);
             // 「N」が旗などに隠れている間は、前に読んだ向きを使う。旗も同じ向きで読むので、画面の上での進む向きは変わらない。
             double? read = MinimapView.ReadNorth(screen);
+            bool bright = read is null ? FieldScreen.IsBrightField(screen) : FieldScreen.HasBrightMarker(screen);
             if ((read ?? (bright ? _north : null)) is not { } north)
             {
                 return false;
