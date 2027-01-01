@@ -18,6 +18,9 @@ namespace AutoGameApprication.FieldSearch
         /// <summary>追う前に、ゲームのレポートを書けたか。</summary>
         public bool ReportWritten { get; private set; }
 
+        /// <summary>追う間に戦闘になった、別の色違いの結果の文。</summary>
+        public string OtherShinies => string.Concat(_steps.OtherShinies);
+
         private readonly FieldTarget _target;
         private readonly string _ball;
         private readonly FieldChaser _chaser;
@@ -25,7 +28,7 @@ namespace AutoGameApprication.FieldSearch
         private readonly Action<string> _log;
 
         public FieldCatcher(FieldTarget target, string ball, SwitchController controller, LatestFrameCopier copyLatestFrame,
-            TemplateVisionAnalyzer analyzer, GameSettings settings, GameControllerProfile? profile, Action<string> log)
+            TemplateVisionAnalyzer analyzer, GameSettings settings, GameControllerProfile? profile, EncounterMonitor encounters, Action<string> shinyMet, Action<string> log)
         {
             _target = target;
             _ball = ball;
@@ -33,7 +36,10 @@ namespace AutoGameApprication.FieldSearch
             _chaser = new FieldChaser(target, controller, copyLatestFrame, log);
             _steps = new HatchStepRunner(controller, copyLatestFrame, analyzer, WindowsOcrLabelReader.Shared, settings, profile, log)
             {
-                WantedPokemon = target.Name
+                WantedPokemon = target.Name,
+                OpponentLook = () => encounters.Current,
+                ShinyBall = ball,
+                ShinyMet = shinyMet
             };
         }
 

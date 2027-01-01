@@ -20,6 +20,15 @@ namespace AutoGameApprication.EggHatching
         /// </summary>
         public string? WantedPokemon { get; init; }
 
+        /// <summary>戦闘の相手が色違いかを見分けたもの。WantedPokemon を指定した時だけ使う。</summary>
+        public Func<Encounter>? OpponentLook { get; init; }
+
+        /// <summary>探している間に別の色違いと戦闘になった時に投げるボール。null なら捕まえずに止める。</summary>
+        public string? ShinyBall { get; init; }
+
+        /// <summary>別の色違いと戦闘になった時に、捕まえる前に呼ぶ。</summary>
+        public Action<string>? ShinyMet { get; init; }
+
         /// <summary>ピクニックを開いてすぐ終わる。まわりのポケモンが入れ替わる。</summary>
         public void RefreshFieldPokemon(CancellationToken cancellationToken)
         {
@@ -229,38 +238,106 @@ namespace AutoGameApprication.EggHatching
             }
         }
 
-        /// <summary>戦闘の相手が wanted か。名前が読めなければ止める。</summary>
-        private bool IsOpponent(string wanted, CancellationToken cancellationToken)
+        /// <summary>
+        /// 相手が色違いなら、種類によらず逃げない。捕まえて（ShinyBall が null なら捕まえずに）ShinyOpponentException で止める。
+        /// 始まりの演出を見逃して分からない時も、逃げずに止める。
+        /// </summary>
+        private void StopIfShiny(string wanted, CancellationToken cancellationToken)
+        {
+            Encounter? look = OpponentLook?.Invoke();
+            if (look is not { LooksShiny: true })
+            {
+                StopIfUnseen(look);
+                return;
+            }
+
+            string name = ReadOpponentName(wanted, cancellationToken) ?? "ポケモン";
+            if (ShinyBall is not { } ball)
+            {
+                throw new ShinyOpponentException($"色違いらしい{name}と戦闘になったので、逃げずに止めました。画面を確かめてください。");
+            }
+
+            throw new ShinyOpponentException(CatchShinyOpponent(name, ball, cancellationToken));
+        }
+
+        private static void StopIfUnseen(Encounter? look)
+        {
+            if (look is { SawIntro: false })
+            {
+                throw new HatchStopException("戦闘の始まりを見ていなかったので、相手が色違いか分かりません。逃げずに止めました。画面を確かめてください。");
+            }
+        }
+
+        /// <summary>色違いの相手を捕まえて、結果の文を返す。</summary>
+        private string CatchShinyOpponent(string name, string ball, CancellationToken cancellationToken)
+        {
+            string met = $"色違いらしい{name}と戦闘になりました！";
+            _log(met + "逃げずに捕まえます。");
+            ShinyMet?.Invoke(met + "これから捕まえます。");
+            try
+            {
+                return Capture(name, ball, cancellationToken)
+                    ? $"{met}{name}を捕まえました。色違いか、確かめてください。レポートはまだ書いていません。"
+                    : $"{met}捕まえる前に戦闘が終わりました。画面を確かめてください。";
+            }
+            catch (HatchStepException exception)
+            {
+                throw new ShinyOpponentException($"{met}捕まえる途中で止まりました。{exception.Message}");
+            }
+        }
+
+        /// <summary>戦闘の相手の名前。読めなければ null。</summary>
+        private string? ReadOpponentName(string wanted, CancellationToken cancellationToken)
         {
             for (int attempt = 0; attempt < 3; attempt++)
             {
-                Press(SwitchButton.Y, 1200, "相手の名前を見る", cancellationToken, confirm: false);
-                string text;
-                using (Mat frame = CaptureBase(cancellationToken))
-                {
-                    // 「ヤドン」のような短い名前は文字認識が見落とすことがあるので、横に 2 つ並べて長くしてから読む。
-                    using var name = new Mat(frame, OpponentNameArea);
-                    using var twice = new Mat();
-                    Cv2.HConcat(new[] { name, name }, twice);
-                    text = ReadText(twice, new Rect(0, 0, twice.Width, twice.Height));
-                }
-
-                Press(SwitchButton.B, 1200, "戦闘のコマンドへ戻る", cancellationToken, confirm: false);
+                string text = ReadOpponentText(cancellationToken);
                 if (PokemonNameMatcher.Matches(text, wanted))
                 {
-                    return true;
+                    return wanted;
                 }
 
                 if (FindOtherSpecies(text, wanted, PokemonDatabase.ForGame(_settings.GameTitleId).Select(entry => entry.Name)) is { } species)
                 {
-                    _log($"戦闘の相手は{species}です。{wanted}ではないので逃げます。");
-                    return false;
+                    return species;
                 }
 
                 _log($"戦闘の相手の名前が読めません（読めた文字: {PokemonNameMatcher.Display(text)}）。");
             }
 
-            throw new HatchStopException("戦闘になりましたが、相手の名前が読めないので、逃げずに止めました。画面を確かめてください。");
+            return null;
+        }
+
+        /// <summary>「様子を見る」を開いて、相手の名前の所の文字を読む。</summary>
+        private string ReadOpponentText(CancellationToken cancellationToken)
+        {
+            Press(SwitchButton.Y, 1200, "相手の名前を見る", cancellationToken, confirm: false);
+            string text;
+            using (Mat frame = CaptureBase(cancellationToken))
+            {
+                // 「ヤドン」のような短い名前は文字認識が見落とすことがあるので、横に 2 つ並べて長くしてから読む。
+                using var name = new Mat(frame, OpponentNameArea);
+                using var twice = new Mat();
+                Cv2.HConcat(new[] { name, name }, twice);
+                text = ReadText(twice, new Rect(0, 0, twice.Width, twice.Height));
+            }
+
+            Press(SwitchButton.B, 1200, "戦闘のコマンドへ戻る", cancellationToken, confirm: false);
+            return text;
+        }
+
+        /// <summary>戦闘の相手が wanted か。名前が読めなければ止める。</summary>
+        private bool IsOpponent(string wanted, CancellationToken cancellationToken)
+        {
+            string name = ReadOpponentName(wanted, cancellationToken)
+                ?? throw new HatchStopException("戦闘になりましたが、相手の名前が読めないので、逃げずに止めました。画面を確かめてください。");
+            if (name == wanted)
+            {
+                return true;
+            }
+
+            _log($"戦闘の相手は{name}です。{wanted}ではありません。");
+            return false;
         }
 
         /// <summary>

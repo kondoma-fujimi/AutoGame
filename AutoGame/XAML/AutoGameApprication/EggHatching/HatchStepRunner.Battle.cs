@@ -24,6 +24,9 @@ namespace AutoGameApprication.EggHatching
         private const int MaxWeakenTurns = 10;
         private const int MaxTurns = 60;
 
+        /// <summary>続けてこの回数眠らなければ、眠らせずにボールを投げる。</summary>
+        private const int MaxSleepTurns = 4;
+
         private static readonly Rect FightCommand = new(1110, 474, 120, 36);
         private static readonly Rect BagCommand = new(1110, 590, 120, 36);
 
@@ -35,7 +38,7 @@ namespace AutoGameApprication.EggHatching
         public int BallsThrown { get; private set; }
 
         /// <summary>
-        /// 戦闘中の相手が wanted なら捕まえて true。ほかのポケモンなら逃げて false。
+        /// 戦闘中の相手が wanted なら捕まえて true。ほかのポケモンなら逃げて false（色違いなら捕まえて、OtherShinies に結果を足して false）。
         /// 戦闘中でなければ false。決められない時は、逃げずに HatchStopException で止める。
         /// </summary>
         public bool CatchInBattle(string wanted, string ball, CancellationToken cancellationToken)
@@ -45,13 +48,35 @@ namespace AutoGameApprication.EggHatching
                 return false;
             }
 
-            if (!IsOpponent(wanted, cancellationToken))
+            Encounter? look = OpponentLook?.Invoke();
+            if (look is { LooksShiny: true })
             {
+                string name = ReadOpponentName(wanted, cancellationToken) ?? "ポケモン";
+                if (name != wanted)
+                {
+                    _otherShinies.Add(CatchShinyOpponent(name, ball, cancellationToken));
+                    return false;
+                }
+            }
+            else if (!IsOpponent(wanted, cancellationToken))
+            {
+                StopIfUnseen(look);
                 EscapeBattle(cancellationToken);
                 return false;
             }
 
-            int weakened = 0;
+            return Capture(wanted, ball, cancellationToken);
+        }
+
+        private readonly List<string> _otherShinies = new();
+
+        /// <summary>wanted を追う間に戦闘になった、別の色違いの結果の文。</summary>
+        public IReadOnlyList<string> OtherShinies => _otherShinies;
+
+        /// <summary>戦闘中の相手を捕まえる。捕まえる前に戦闘が終わったら false。</summary>
+        private bool Capture(string name, string ball, CancellationToken cancellationToken)
+        {
+            int weakened = 0, sleepless = 0;
             bool thrown = false;
             for (int turn = 1; turn <= MaxTurns; turn++)
             {
@@ -67,19 +92,22 @@ namespace AutoGameApprication.EggHatching
                     weakened++;
                     UseMove(WeakenMove, cancellationToken);
                 }
-                else if (!state.EnemyAsleep)
+                else if (!state.EnemyAsleep && sleepless < MaxSleepTurns)
                 {
+                    // くさタイプなど、眠らない相手もいる。
+                    sleepless++;
                     UseMove(SleepMove, cancellationToken);
                 }
                 else
                 {
+                    sleepless = state.EnemyAsleep ? 0 : sleepless;
                     ThrowBall(ball, cancellationToken);
                     thrown = true;
                 }
 
                 if (!WaitForCommand(TimeSpan.FromSeconds(40), cancellationToken, sameBattle: true))
                 {
-                    _log(thrown ? $"{wanted}を捕まえました（この実行で投げたボール {BallsThrown} 個）。" : "捕まえる前に戦闘が終わりました。");
+                    _log(thrown ? $"{name}を捕まえました（この実行で投げたボール {BallsThrown} 個）。" : "捕まえる前に戦闘が終わりました。");
                     return thrown;
                 }
             }
