@@ -365,10 +365,27 @@ namespace AutoGameApprication.EggHatching
             /// <summary>この言語の個体を親にしてよいか。</summary>
             public bool Accepts(NameLanguage language) => RequiredLanguage == NameLanguage.Unknown || language == RequiredLanguage;
 
-            /// <summary>ログ用の名前（言語の指定があれば付ける）。</summary>
-            public string Describe => RequiredLanguage == NameLanguage.Unknown
+            /// <summary>設定で指定したボール（空は指定なし）。</summary>
+            public string Ball => Selection.Ball ?? string.Empty;
+
+            /// <summary>ログ用の名前（言語とボールの指定があれば付ける）。</summary>
+            public string Describe => (Ball.Length == 0 ? string.Empty : $"{Ball}の") + (RequiredLanguage == NameLanguage.Unknown
                 ? Name
-                : $"{Name}（{PokemonNameMatcher.DisplayLanguage(RequiredLanguage)}）";
+                : $"{Name}（{PokemonNameMatcher.DisplayLanguage(RequiredLanguage)}）");
+        }
+
+        /// <summary>カーソルのポケモンが、親に指定したボールに入っているか。見分けられない時は使わない。</summary>
+        private bool HasWantedBall(ParentTarget parent, string place, CancellationToken cancellationToken)
+        {
+            if (parent.Ball.Length == 0)
+            {
+                return true;
+            }
+
+            using Mat frame = CaptureBase(cancellationToken);
+            string? ball = BallIcons.Read(frame, out double difference);
+            _log($"  {place}の{parent.Name}のボール: {ball ?? "見分けられません"}（差 {difference:F1}、指定: {parent.Ball}）");
+            return ball == parent.Ball;
         }
 
         /// <summary>2 匹の親の言語が分かっていて違えば国際孵化。</summary>
@@ -684,7 +701,8 @@ namespace AutoGameApprication.EggHatching
                 (string nickname, string species) = ReadSelectedName(cell, cancellationToken);
                 NameLanguage language = PokemonNameMatcher.LanguageOf(nickname);
                 _log($"  {cell}: {PokemonNameMatcher.Display(nickname)} / {PokemonNameMatcher.Display(species)}（{PokemonNameMatcher.DisplayLanguage(language)}）");
-                ParentTarget? found = parents.FirstOrDefault(parent => !parent.Settled && IsName(nickname, species, parent.Name) && parent.Accepts(language));
+                ParentTarget? found = parents.FirstOrDefault(parent => !parent.Settled && IsName(nickname, species, parent.Name) && parent.Accepts(language) &&
+                                                                          HasWantedBall(parent, cell.ToString(), cancellationToken));
                 if (found is not null)
                 {
                     _log($"{found.Label}「{found.Name}」を{boxLabel}の{cell}で見つけました。手持ち{found.Slot + 1}へ移します。");
@@ -704,15 +722,17 @@ namespace AutoGameApprication.EggHatching
                     continue;
                 }
 
+                // ボールの指定があれば、そのボールの個体だけを入れかえに使う。
+                List<ParentTarget> usable = parents.Where(parent => parent.Settled && IsName(nickname, species, parent.Name) && HasWantedBall(parent, cell.ToString(), cancellationToken)).ToList();
+
                 // 2 匹とも手持ちにいて同じ言語なら、もう一方と言語の違う個体と入れかえる。
                 // もう一方がまだ決まっていなくて入れかえられないときは、覚えておいて最後に使う。
-                foreach (ParentTarget parent in parents.Where(parent => parent.Settled && parent.RequiredLanguage == NameLanguage.Unknown &&
-                                                                       IsName(nickname, species, parent.Name) && parent.Language != language))
+                foreach (ParentTarget parent in usable.Where(parent => parent.RequiredLanguage == NameLanguage.Unknown && parent.Language != language))
                 {
                     _alternates.Add((parent, _currentBoxIndex, cell, language));
                 }
 
-                foreach (ParentTarget parent in parents)
+                foreach (ParentTarget parent in usable)
                 {
                     ParentTarget other = parents[0] == parent ? parents[1] : parents[0];
                     bool sameAsOther = parent.Language == other.Language || parent.Language == NameLanguage.Unknown;
@@ -778,7 +798,12 @@ namespace AutoGameApprication.EggHatching
                 NameLanguage language = PokemonNameMatcher.LanguageOf(nickname);
                 if (parent.Accepts(language))
                 {
-                    return slot;
+                    if (HasWantedBall(parent, $"手持ち{slot + 1}", cancellationToken))
+                    {
+                        return slot;
+                    }
+
+                    continue;
                 }
 
                 _log($"手持ち{slot + 1}は{parent.Label}「{parent.Name}」ですが、{PokemonNameMatcher.DisplayLanguage(language)}なので使いません（指定: {PokemonNameMatcher.DisplayLanguage(parent.RequiredLanguage)}）。");

@@ -2,18 +2,18 @@ using AutoGameApprication.PokemonData;
 
 namespace AutoGameApprication.EggHatching
 {
-    /// <summary>次に孵化させるポケモンと、その親にするポケモン（もう一方の親はメタモン）。</summary>
-    public sealed record NextHatchTarget(PokemonEntry Hatch, PokemonEntry Parent)
+    /// <summary>次に孵化させるポケモンと、その親にするポケモン（もう一方の親はメタモン）と、親のボール（空なら指定なし。タマゴのボールは、メタモンではない方の親と同じになる）。</summary>
+    public sealed record NextHatchTarget(PokemonEntry Hatch, PokemonEntry Parent, string Ball = "")
     {
         public const string DittoName = "メタモン";
 
         /// <summary>タマゴから生まれない・親になれないポケモンのタマゴグループ。</summary>
         private const string NoEggGroup = "タマゴみはっけん";
 
-        public string Describe => $"{Hatch.Name}（親: {Parent.Name} と {DittoName}）";
+        public string Describe => $"{Hatch.Name}（親: {(Ball.Length == 0 ? "" : $"{Ball}の")}{Parent.Name} と {DittoName}）";
 
         /// <summary>入力された名前から作る。作れなければ null と、そのわけ（Discord にそのまま返せる文）。</summary>
-        public static NextHatchTarget? Create(string? hatchText, string? parentText, IReadOnlyList<PokemonEntry> candidates, string gameTitle, out string error)
+        public static NextHatchTarget? Create(string? hatchText, string? parentText, string? ballText, IReadOnlyList<PokemonEntry> candidates, string gameTitle, out string error)
         {
             error = string.Empty;
             PokemonEntry? hatch = PokemonDatabase.Find(hatchText, candidates);
@@ -45,7 +45,19 @@ namespace AutoGameApprication.EggHatching
                 return null;
             }
 
-            return new NextHatchTarget(hatch, parent);
+            string ball = string.Empty;
+            if (!string.IsNullOrWhiteSpace(ballText))
+            {
+                if (BallIcons.Find(ballText) is not { } found)
+                {
+                    error = $"「{ballText.Trim()}」は、まだ画面で見分けられません。選べるボール: {string.Join("、", BallIcons.Names)}";
+                    return null;
+                }
+
+                ball = found;
+            }
+
+            return new NextHatchTarget(hatch, parent, ball);
         }
 
         /// <summary>
@@ -62,6 +74,16 @@ namespace AutoGameApprication.EggHatching
             {
                 ClearIcon(egg, replaceParent1);
             }
+
+            PokemonBoxSelection replaced = replaceParent1 ? egg.Parent1 : egg.Parent2;
+            if (Ball.Length > 0 && replaced.Ball != Ball)
+            {
+                // 前と違うボールの親は、別のボックスにいるかもしれない。
+                replaced.BoxIndex = -1;
+                replaced.BoxName = string.Empty;
+            }
+
+            replaced.Ball = Ball;
 
             if (!parent1IsDitto && !parent2IsDitto)
             {
@@ -83,6 +105,7 @@ namespace AutoGameApprication.EggHatching
 
             selection.DexNo = dexNo;
             selection.PokemonName = name;
+            selection.Ball = string.Empty;
             selection.BoxIndex = -1;
             selection.BoxName = string.Empty;
             selection.Language = Automation.Vision.NameLanguage.Unknown;

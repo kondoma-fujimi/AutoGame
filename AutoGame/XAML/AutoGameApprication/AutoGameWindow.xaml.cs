@@ -276,12 +276,14 @@ namespace AutoGameApprication
             if (entry is not null)
             {
                 selection.DexNo = entry.DexNo;
+                selection.Ball = selection.PokemonName == entry.Name ? selection.Ball : string.Empty;
                 selection.PokemonName = entry.Name;
             }
             else if (string.IsNullOrWhiteSpace(pokemonComboBox.Text))
             {
                 selection.DexNo = 0;
                 selection.PokemonName = string.Empty;
+                selection.Ball = string.Empty;
             }
 
             selection.BoxIndex = boxComboBox.SelectedIndex;

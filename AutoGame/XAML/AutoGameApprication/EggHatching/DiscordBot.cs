@@ -13,11 +13,11 @@ namespace AutoGameApprication.EggHatching
 
         Task<string> StopAsync();
 
-        /// <summary>次に孵化させるポケモンを決める。parent が空なら、そのポケモン自身を親にする。</summary>
-        Task<string> SetNextAsync(string pokemon, string? parent);
+        /// <summary>次に孵化させるポケモンを決める。parent が空なら、そのポケモン自身を親にする。ball が空なら、親のボールは選ばない。</summary>
+        Task<string> SetNextAsync(string pokemon, string? parent, string? ball);
 
         /// <summary>卵孵化（field が false）かフィールドの色違い探し（true）を始める。もう片方が動いていれば、切りのいい所で止めて切りかえる。</summary>
-        Task<string> StartAsync(bool field, string? pokemon, string? parent);
+        Task<string> StartAsync(bool field, string? pokemon, string? parent, string? ball);
 
         /// <summary>入力の候補に出すポケモン（今のゲームに出るもの）。</summary>
         IReadOnlyList<PokemonEntry> Candidates { get; }
@@ -40,6 +40,7 @@ namespace AutoGameApprication.EggHatching
         private const string FieldSubcommand = "色違い探し";
         private const string PokemonOption = "ポケモン";
         private const string ParentOption = "親";
+        private const string BallOption = "ボール";
 
         private readonly SemaphoreSlim _gate = new(1, 1);
         private DiscordSocketClient? _client;
@@ -223,15 +224,30 @@ namespace AutoGameApprication.EggHatching
                 .AddOption(new SlashCommandOptionBuilder().WithName(HatchSubcommand).WithDescription("自動孵化を始める（色違い探しは切りのいい所で止める）")
                     .WithType(ApplicationCommandOptionType.SubCommand)
                     .AddOption(PokemonOption, ApplicationCommandOptionType.String, "孵化させるポケモン（省くと、アプリで選んであるポケモン）", isRequired: false, isAutocomplete: true)
-                    .AddOption(ParentOption, ApplicationCommandOptionType.String, "親にするポケモン（進化した後のポケモンを親にする時だけ）", isRequired: false, isAutocomplete: true))
+                    .AddOption(ParentOption, ApplicationCommandOptionType.String, "親にするポケモン（進化した後のポケモンを親にする時だけ）", isRequired: false, isAutocomplete: true)
+                    .AddOption(BallBuilder()))
                 .AddOption(new SlashCommandOptionBuilder().WithName(FieldSubcommand).WithDescription("フィールドの色違い探しを始める（孵化は切りのいい所で止める）")
                     .WithType(ApplicationCommandOptionType.SubCommand))
                 .Build(),
             new SlashCommandBuilder().WithName(NextCommand).WithDescription("色違いが生まれた後、次に孵化させるポケモンを決める")
                 .AddOption(PokemonOption, ApplicationCommandOptionType.String, "次に孵化させるポケモン（「取り消し」で予約を消す）", isRequired: true, isAutocomplete: true)
                 .AddOption(ParentOption, ApplicationCommandOptionType.String, "親にするポケモン（進化した後のポケモンを親にする時だけ）", isRequired: false, isAutocomplete: true)
+                .AddOption(BallBuilder())
                 .Build()
         };
+
+        /// <summary>ボールの選択肢（Discord の上限の 25 個まで）。</summary>
+        private static SlashCommandOptionBuilder BallBuilder()
+        {
+            var option = new SlashCommandOptionBuilder().WithName(BallOption).WithType(ApplicationCommandOptionType.String)
+                .WithDescription("親のボール（省くとおまかせ。生まれるポケモンも同じボールになる）").WithRequired(false);
+            foreach (string ball in BallIcons.Names.Take(25))
+            {
+                option.AddChoice(ball, ball);
+            }
+
+            return option;
+        }
 
         private static async Task RegisterCommandsAsync(SocketGuild guild)
         {
@@ -286,8 +302,8 @@ namespace AutoGameApprication.EggHatching
             {
                 StatusCommand => handler.GetStatusAsync(),
                 StopCommand => handler.StopAsync(),
-                StartCommand => handler.StartAsync(sub?.Name == FieldSubcommand, Option(PokemonOption), Option(ParentOption)),
-                NextCommand => handler.SetNextAsync(Option(PokemonOption) ?? string.Empty, Option(ParentOption)),
+                StartCommand => handler.StartAsync(sub?.Name == FieldSubcommand, Option(PokemonOption), Option(ParentOption), Option(BallOption)),
+                NextCommand => handler.SetNextAsync(Option(PokemonOption) ?? string.Empty, Option(ParentOption), Option(BallOption)),
                 _ => Task.FromResult("知らないコマンドです。")
             };
         }

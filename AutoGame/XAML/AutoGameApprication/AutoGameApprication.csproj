@@ -35,6 +35,12 @@
     <Resource Include="Icon\ドットimage\**\*.png;Icon\ドットimage\**\*.gif" />
   </ItemGroup>
 
+  <!-- ボールのアイコンの見本（実機のボックス画面から切り出した 40×38）。exe に埋め込む。 -->
+  <ItemGroup>
+    <None Remove="EggHatching\Balls\*.png" />
+    <EmbeddedResource Include="EggHatching\Balls\*.png" LogicalName="Ball.%(Filename).png" />
+  </ItemGroup>
+
   <!-- ドット文字のフォント（DotGothic16、SIL Open Font License 1.1、ライセンス文は Fonts\DotGothic16-OFL.txt）。exe に埋め込む。 -->
   <ItemGroup>
     <None Remove="Fonts\*.ttf" />

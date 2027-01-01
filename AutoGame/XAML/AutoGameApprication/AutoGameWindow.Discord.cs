@@ -76,7 +76,7 @@ namespace AutoGameApprication
         }
 
         /// <param name="controllerBusy">ほかの画面がコントローラーを自動で動かしているか。</param>
-        public string SetNextFromDiscord(string pokemon, string? parent, bool controllerBusy)
+        public string SetNextFromDiscord(string pokemon, string? parent, string? ball, bool controllerBusy)
         {
             if (pokemon.Trim() is "取り消し" or "取消" or "なし")
             {
@@ -86,7 +86,7 @@ namespace AutoGameApprication
             }
 
             GameSettings settings = _mainWindow.Settings;
-            NextHatchTarget? target = NextHatchTarget.Create(pokemon, parent, PokemonDatabase.ForGame(settings.GameTitleId), settings.GameTitle, out string error);
+            NextHatchTarget? target = NextHatchTarget.Create(pokemon, parent, ball, PokemonDatabase.ForGame(settings.GameTitleId), settings.GameTitle, out string error);
             if (target is null)
             {
                 return $"❌ {error}";

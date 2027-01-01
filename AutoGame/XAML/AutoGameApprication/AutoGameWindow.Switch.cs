@@ -22,16 +22,16 @@ namespace AutoGameApprication
         private string? _attention;
 
         /// <param name="controllerBusy">どこかがコントローラーを自動で動かしているか。</param>
-        public string SwitchFromDiscord(bool field, string? pokemon, string? parent, bool controllerBusy)
+        public string SwitchFromDiscord(bool field, string? pokemon, string? parent, string? ball, bool controllerBusy)
         {
             NextHatchTarget? target = null;
-            if (!field && (!string.IsNullOrWhiteSpace(pokemon) || !string.IsNullOrWhiteSpace(parent)))
+            if (!field && (!string.IsNullOrWhiteSpace(pokemon) || !string.IsNullOrWhiteSpace(parent) || !string.IsNullOrWhiteSpace(ball)))
             {
                 GameSettings settings = _mainWindow.Settings;
-                target = NextHatchTarget.Create(pokemon, parent, PokemonDatabase.ForGame(settings.GameTitleId), settings.GameTitle, out string error);
+                target = NextHatchTarget.Create(pokemon, parent, ball, PokemonDatabase.ForGame(settings.GameTitleId), settings.GameTitle, out string error);
                 if (target is null)
                 {
-                    return $"❌ {(string.IsNullOrWhiteSpace(pokemon) ? "「親」だけでなく「ポケモン」も選んでください。" : error)}";
+                    return $"❌ {(string.IsNullOrWhiteSpace(pokemon) ? "「ポケモン」も選んでください。" : error)}";
                 }
             }
 
