@@ -48,7 +48,7 @@ namespace AutoGameApprication
             }
 
             var game = new SwshHatchGame(controller, _mainWindow.TryCopyLatestFrame, WindowsOcrLabelReader.Shared,
-                text => Post(() => ShowReadText(text)));
+                dialog => Post(() => ShowReadText(dialog)));
             var runner = new SwshHatchRunner(game, options, message => Post(() => AddLog(message)));
             runner.Progress += (phase, hatched) =>
             {
@@ -196,16 +196,17 @@ namespace AutoGameApprication
 
                 try
                 {
-                    string text = await Task.Run(() => SwshHatchGame.ReadDialog(WindowsOcrLabelReader.Shared, image));
+                    SwshDialog dialog = await Task.Run(() => SwshDialogReader.Read(WindowsOcrLabelReader.Shared, image));
+                    string text = dialog.Text;
                     string kind = SwshHatchRunner.Classify(text) switch
                     {
                         SwshDialogKind.Oya => "「おや…？」と判定",
                         SwshDialogKind.Born => "「うまれた」と判定",
                         _ => "孵化の会話ではないと判定"
                     };
-                    ShowReadText(text);
+                    ShowReadText(dialog);
                     StatusText.Text = kind;
-                    AddLog($"{name}: {kind}（読めた文字: {(text.Length == 0 ? "なし" : text)}）");
+                    AddLog($"{name}: {kind}（読めた文字: {(text.Length == 0 ? "なし" : text)}、会話の窓: {(dialog.WindowOpen ? "あり" : "なし")}）");
                 }
                 catch (Exception exception)
                 {
@@ -260,7 +261,8 @@ namespace AutoGameApprication
             StopButton.IsEnabled = running;
         }
 
-        private void ShowReadText(string text) => ReadText.Text = $"読めた文字: {(text.Length == 0 ? "（なし）" : text)}";
+        private void ShowReadText(SwshDialog dialog) =>
+            ReadText.Text = $"読めた文字: {(dialog.Text.Length == 0 ? "（なし）" : dialog.Text)}　会話の窓: {(dialog.WindowOpen ? "あり" : "なし")}";
 
         private void AddLog(string message)
         {

@@ -59,8 +59,8 @@ namespace AutoGameApprication.SwshHatching
         /// <summary>B を 1 回押す。</summary>
         void PressB(CancellationToken cancellationToken);
 
-        /// <summary>会話の欄の文字を読み終わっていれば返す。まだ読んでいる途中なら null（待たずにすぐ戻る）。</summary>
-        string? TryReadDialog();
+        /// <summary>会話の欄を読み終わっていれば返す。まだ読んでいる途中なら null（待たずにすぐ戻る）。</summary>
+        SwshDialog? TryReadDialog();
     }
 
     /// <summary>孵化が続けられないので止めた。</summary>
@@ -117,7 +117,9 @@ namespace AutoGameApprication.SwshHatching
         {
             // 文字認識は、字の間にすきまを入れたり、濁点を落としたり（タマゴ → タマコ）することがある。
             string t = text.Replace(" ", string.Empty).Replace("　", string.Empty);
+            // 剣盾の文は「タマゴが かえって」「○○が うまれた！」の 2 行なので、どちらかが読めればよい。
             bool born = t.Contains("うまれた", StringComparison.Ordinal) ||
+                        t.Contains("かえって", StringComparison.Ordinal) ||
                         t.Contains("生まれた", StringComparison.Ordinal) ||
                         t.Contains("産まれた", StringComparison.Ordinal);
             if (born)
@@ -161,6 +163,7 @@ namespace AutoGameApprication.SwshHatching
         {
             Progress?.Invoke(SwshHatchPhase.Riding, Hatched);
             var clock = Stopwatch.StartNew();
+            int unreadWindows = 0;
             for (int direction = 0; ; direction = (direction + 1) % CircleDirections.Length)
             {
                 if (clock.Elapsed > _options.RideTimeout)
@@ -174,15 +177,23 @@ namespace AutoGameApprication.SwshHatching
                 Sleep(_options.CircleStep, cancellationToken);
 
                 // 文字を読む間もスティックは回し続ける（読み終わった時だけ文字が返る）。
-                if (_game.TryReadDialog() is not { } text)
+                if (_game.TryReadDialog() is not { } dialog)
                 {
                     continue;
                 }
 
+                string text = dialog.Text;
                 SwshDialogKind kind = Classify(text);
                 if (kind == SwshDialogKind.None)
                 {
-                    continue;
+                    // 文字を読めなくても、会話の窓が続けて出ていれば「おや…？」とみなす（走っている間は A を押さないので、ほかの会話は始まらない）。
+                    unreadWindows = dialog.WindowOpen ? unreadWindows + 1 : 0;
+                    if (unreadWindows < UnreadWindowLimit)
+                    {
+                        continue;
+                    }
+
+                    _log("会話の窓が出ましたが、文字は読めませんでした。「おや…？」とみなして進みます。");
                 }
 
                 _lastText = text;
@@ -203,27 +214,30 @@ namespace AutoGameApprication.SwshHatching
             Progress?.Invoke(SwshHatchPhase.Hatching, Hatched);
             var clock = Stopwatch.StartNew();
             var sincePress = new Stopwatch();
-            SwshDialogKind kind = SwshDialogKind.Oya;
+            bool open = true;
             while (clock.Elapsed < _options.HatchTimeout)
             {
                 // B を送るのは「おや…？」が出ている間だけ。演出中は何も押さない。
-                PressBWhileOpen(kind == SwshDialogKind.Oya, sincePress, cancellationToken);
+                PressBWhileOpen(open, sincePress, cancellationToken);
                 Sleep(PollInterval, cancellationToken);
-                if (_game.TryReadDialog() is not { } text)
+                if (_game.TryReadDialog() is not { } dialog)
                 {
                     continue;
                 }
 
+                string text = dialog.Text;
                 if (text.Length > 0)
                 {
                     _lastText = text;
                 }
 
-                kind = Classify(text);
+                SwshDialogKind kind = Classify(text);
                 if (kind == SwshDialogKind.Born)
                 {
                     return;
                 }
+
+                open = kind == SwshDialogKind.Oya || dialog.WindowOpen;
             }
 
             throw new SwshHatchException(
@@ -241,9 +255,9 @@ namespace AutoGameApprication.SwshHatching
             {
                 PressBWhileOpen(open, sincePress, cancellationToken);
                 Sleep(PollInterval, cancellationToken);
-                if (_game.TryReadDialog() is { } text)
+                if (_game.TryReadDialog() is { } dialog)
                 {
-                    SwshDialogKind kind = Classify(text);
+                    SwshDialogKind kind = Classify(dialog.Text);
                     if (kind == SwshDialogKind.Oya)
                     {
                         // 次のタマゴがすぐに孵り始めた。
@@ -269,6 +283,9 @@ namespace AutoGameApprication.SwshHatching
 
             throw new SwshHatchException("「うまれた」の会話が消えません。B で送れているか（Pad の接続）を見てください。");
         }
+
+        /// <summary>文字の読めない会話の窓が、この回数続いたら「おや…？」とみなす。</summary>
+        private const int UnreadWindowLimit = 3;
 
         private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(50);
 
