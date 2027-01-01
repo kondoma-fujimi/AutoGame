@@ -30,7 +30,7 @@
         <TextBlock TextWrapping="Wrap" Margin="0,2,0,8" Foreground="Gray"
                    Text="入れると、知らせに自分へのメンションが付き、スマホに通知が届きやすくなります（空でも送れます）。調べ方: Discord の設定 → 詳細設定 →「開発者モード」をオン → 自分のアイコンを右クリック（スマホは自分のプロフィールの右上の「…」）→「ユーザーIDをコピー」。ID はこの PC のユーザーごとの設定に保存します。" />
         <TextBlock Text="Discord から指示する（Bot）" FontWeight="Bold" Margin="0,4,0,2" />
-        <CheckBox x:Name="BotEnabledCheckBox" Content="Bot で指示を受ける（/状態・/停止・/次）" Margin="8,2" />
+        <CheckBox x:Name="BotEnabledCheckBox" Content="Bot で指示を受ける（/状態・/停止・/開始・/次）" Margin="8,2" />
         <Grid Margin="8,4,0,4">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />

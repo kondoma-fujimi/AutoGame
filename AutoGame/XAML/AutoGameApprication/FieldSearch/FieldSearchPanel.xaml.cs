@@ -15,6 +15,22 @@ using AutoGameApprication.PokemonData;
 
 namespace AutoGameApprication.FieldSearch
 {
+    /// <summary>色違い探しがどう終わったか。</summary>
+    public enum FieldSearchEnd
+    {
+        /// <summary>くり返しが終わったか、頼まれて切りのいい所で止まった。</summary>
+        Finished,
+
+        /// <summary>途中で止められた。</summary>
+        Canceled,
+
+        /// <summary>色違い候補が出た。</summary>
+        Shiny,
+
+        /// <summary>続けられずに止まった（戦闘中のままのこともある）。</summary>
+        Error
+    }
+
     /// <summary>AUTO 画面の中の「フィールドの色違い探し」。見張って、色違い候補が見えたら操作を止めて知らせる。</summary>
     public partial class FieldSearchPanel : UserControl
     {
@@ -62,6 +78,63 @@ namespace AutoGameApprication.FieldSearch
         public event Action? RunningChanged;
 
         private FieldSearchSettings Settings => _mainWindow.Settings.FieldSearch ??= new FieldSearchSettings();
+
+        /// <summary>終わった後に、画面のスレッドで呼ぶ。</summary>
+        public event Action<FieldSearchEnd, string>? Finished;
+
+        /// <summary>色違い候補が見えたか、戦闘の相手が色違いだった（この実行の間）。</summary>
+        public bool ShinySeen => _shinySeen;
+
+        private volatile bool _shinySeen;
+        private volatile bool _stopAtBoundary;
+        private bool _writeReportFirst;
+
+        /// <summary>今の画面の選び方と、最後の結果の文。</summary>
+        public string LastMessage => MessageText.Text;
+
+        /// <summary>切りのいい所で止まるよう頼む。見張るだけの時は、すぐ止める。</summary>
+        public void RequestStopAtBoundary()
+        {
+            _stopAtBoundary = true;
+            if (!IsOperating)
+            {
+                _cancellation?.Cancel();
+            }
+        }
+
+        public void CancelStopRequest() => _stopAtBoundary = false;
+
+        /// <summary>今の設定のまま始める。始められなければ、そのわけを返す。</summary>
+        /// <param name="writeReport">始める前にゲームのレポートを書くか。書けなければ、始めずに止まる。</param>
+        public string? TryStart(bool writeReport)
+        {
+            if (TargetComboBox.SelectedItem is not FieldTarget)
+            {
+                return "AI のファイルがありません。";
+            }
+
+            if (OperationComboBox.SelectedItem as string == NoOperation)
+            {
+                return $"「見張る間の操作」が「{NoOperation}」になっています。アプリで操作を選んでください。";
+            }
+
+            if (CatchCheckBox.IsChecked == true && !Settings.Party.Any(name => name.Length > 0))
+            {
+                return "「手持ち」に、捕まえるためのポケモンが選ばれていません。アプリで選んでください。";
+            }
+
+            _writeReportFirst = writeReport;
+            try
+            {
+                StartButton_Click(this, new RoutedEventArgs());
+            }
+            finally
+            {
+                _writeReportFirst = false;
+            }
+
+            return IsRunning ? null : MessageText.Text;
+        }
 
         public void Attach(MainWindow mainWindow, Func<SwitchController> ensureController)
         {
@@ -129,6 +202,7 @@ namespace AutoGameApprication.FieldSearch
             }
 
             string operation = OperationComboBox.SelectedItem as string ?? NoOperation;
+            bool writeReport = _writeReportFirst;
             // 見張りから捕まえる操作に移る間に戦闘になることもあるので、始めから終わりまで 1 つで見続ける。
             using EncounterMonitor? encounters = operation == NoOperation ? null : new EncounterMonitor(_mainWindow.TryCopyLatestFrame);
             Action<CancellationToken>? operate = null;
@@ -144,7 +218,7 @@ namespace AutoGameApprication.FieldSearch
 
                     // 未接続ならここでつなぐ。
                     SwitchController controller = _ensureController();
-                    operate = token => Operate(target, operation, controller, encounters!, repeat, token);
+                    operate = token => Operate(target, operation, controller, encounters!, repeat, writeReport, token);
                     if (CatchCheckBox.IsChecked == true)
                     {
                         capture = (seen, token) => CatchFound(target, seen, controller, encounters!, token);
@@ -167,6 +241,9 @@ namespace AutoGameApprication.FieldSearch
             Keyboard.ClearFocus();
             using var cancellation = new CancellationTokenSource();
             _cancellation = cancellation;
+            _shinySeen = false;
+            _stopAtBoundary = false;
+            FieldSearchEnd end = FieldSearchEnd.Finished;
             IsOperating = operate is not null;
             _progress = string.Empty;
             _soundTimer.Stop();
@@ -182,6 +259,7 @@ namespace AutoGameApprication.FieldSearch
             catch (OperationCanceledException)
             {
                 message = "停止しました。";
+                end = _stopAtBoundary && operate is null ? FieldSearchEnd.Finished : FieldSearchEnd.Canceled;
             }
             catch (ShinyOpponentException exception)
             {
@@ -191,6 +269,7 @@ namespace AutoGameApprication.FieldSearch
             catch (Exception exception)
             {
                 message = $"止まりました: {exception.Message}";
+                end = FieldSearchEnd.Error;
                 DiscordWebhookNotifier.Instance.NotifyFieldSearch(false, message, null);
             }
             finally
@@ -211,6 +290,10 @@ namespace AutoGameApprication.FieldSearch
             {
                 Alarm(message, null);
             }
+
+            end = found is not null || metShiny || _shinySeen ? FieldSearchEnd.Shiny : end;
+            // 後片付け（画像を残すのを閉じるなど）が済んでから、次の操作を始められるようにする。
+            _ = Dispatcher.BeginInvoke(() => Finished?.Invoke(end, message));
         }
 
         /// <summary>画面と操作を残し始める。残せなくても、色違い探しは続ける。</summary>
@@ -252,7 +335,11 @@ namespace AutoGameApprication.FieldSearch
             {
                 try
                 {
-                    return watcher.Run(play.Cancel, watch.Token);
+                    return watcher.Run(() =>
+                    {
+                        _shinySeen = true;
+                        play.Cancel();
+                    }, watch.Token);
                 }
                 finally
                 {
@@ -289,6 +376,7 @@ namespace AutoGameApprication.FieldSearch
             try
             {
                 ShinyFound found = watching.GetAwaiter().GetResult();
+                _shinySeen = true;
                 if (capture is not null)
                 {
                     return (found, CatchAndDescribe(found, capture, cancellationToken));
@@ -306,6 +394,11 @@ namespace AutoGameApprication.FieldSearch
                 if (operationError is not null)
                 {
                     throw new InvalidOperationException($"「{operation}」の操作で止まりました。{operationError.Message}", operationError);
+                }
+
+                if (_stopAtBoundary)
+                {
+                    return (null, $"頼まれたので、切りのいい所で止めました（{_progress}）。色違いらしい{target.Name}は見えませんでした。");
                 }
 
                 string done = $"「{operation}」のくり返しが終わりました（{_progress}）。色違いらしい{target.Name}は見えませんでした。";
@@ -361,7 +454,7 @@ namespace AutoGameApprication.FieldSearch
             return caught;
         }
 
-        private void Operate(FieldTarget target, string operation, SwitchController controller, EncounterMonitor encounters, int repeat, CancellationToken cancellationToken)
+        private void Operate(FieldTarget target, string operation, SwitchController controller, EncounterMonitor encounters, int repeat, bool writeReport, CancellationToken cancellationToken)
         {
             using TemplateVisionAnalyzer analyzer = TemplateVisionAnalyzer.TryLoadDefault(out string? error)
                 ?? throw new InvalidOperationException($"画面判定テンプレートを読み込めませんでした（{error}）。");
@@ -374,19 +467,26 @@ namespace AutoGameApprication.FieldSearch
 
             NavigationRunner.RunWithAutomaticMode(controller, () =>
             {
+                if (writeReport)
+                {
+                    var steps = new HatchStepRunner(controller, _mainWindow.TryCopyLatestFrame, analyzer, WindowsOcrLabelReader.Shared,
+                        _mainWindow.Settings, _mainWindow.ControllerProfile, Log);
+                    steps.WriteReportOrStop(cancellationToken);
+                }
+
                 if (operation == IslandOperation)
                 {
                     using var patrol = new IslandPatrol(controller, _mainWindow.TryCopyLatestFrame, analyzer, _mainWindow.Settings, _mainWindow.ControllerProfile, target.Name, encounters,
                         Settings.CatchShiny ? Settings.Ball : null, NotifyShinyMet, Log);
                     patrol.PrepareParty(Settings.Party.Where(name => name.Length > 0).ToList(), cancellationToken);
-                    patrol.Run(repeat, StartRound, cancellationToken);
+                    patrol.Run(repeat, StartRound, () => _stopAtBoundary, cancellationToken);
                     return;
                 }
 
                 MovementRoute route = _mainWindow.Settings.Navigation.FindRoute(operation)
                     ?? throw new InvalidOperationException($"ルート「{operation}」がありません。");
                 var runner = new NavigationRunner(controller, _mainWindow.TryCopyLatestFrame, analyzer, _mainWindow.Settings.Navigation, _mainWindow.ControllerProfile, Log);
-                for (int count = 1; repeat == 0 || count <= repeat; count++)
+                for (int count = 1; (repeat == 0 || count <= repeat) && !(_stopAtBoundary && count > 1); count++)
                 {
                     StartRound(count);
                     runner.PlayRoute(route, cancellationToken);
@@ -428,7 +528,11 @@ namespace AutoGameApprication.FieldSearch
             Alarm(message, found.ImagePath);
         }
 
-        private static void NotifyShinyMet(string message) => DiscordWebhookNotifier.Instance.NotifyFieldSearch(true, message, null);
+        private void NotifyShinyMet(string message)
+        {
+            _shinySeen = true;
+            DiscordWebhookNotifier.Instance.NotifyFieldSearch(true, message, null);
+        }
 
         /// <summary>色違い候補の結果を、Discord と音で知らせる。</summary>
         private void Alarm(string message, string? imagePath)

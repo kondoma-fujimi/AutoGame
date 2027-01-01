@@ -31,7 +31,11 @@ namespace AutoGameApprication
         /// <summary>フィールドの色違い探しで Switch を操作しているか（見張るだけの時は false）。</summary>
         public bool IsFieldSearchOperating => FieldPanel.IsOperating;
 
-        public void StopFieldSearch() => FieldPanel.Stop();
+        public void StopFieldSearch()
+        {
+            CancelSwitch();
+            FieldPanel.Stop();
+        }
 
         /// <summary>「フィールドの色違い探し」に切り替える。自動孵化が動いている間は切り替えない。</summary>
         public void ShowFieldSearch()
@@ -68,7 +72,8 @@ namespace AutoGameApprication
             FieldPanel.Attach(mainWindow, ensureController);
             FieldPanel.RunningChanged += UpdateModeButtons;
             // 色違い探しを動かした後は、孵化が止まった時と場所も画面も違うので、Discord からすぐには始めない。
-            FieldPanel.RunningChanged += () => _readyForNext = ReadyForNext.No;
+            FieldPanel.RunningChanged += OnFieldSearchRunningChanged;
+            FieldPanel.Finished += OnFieldSearchFinished;
             _statusTimer = new DispatcherTimer
             {
                 Interval = TimeSpan.FromMilliseconds(250)
@@ -456,7 +461,8 @@ namespace AutoGameApprication
 
         /// <param name="firstStep">始める工程。FlyToTown 以外なら、残りのタマゴだけをかえす。</param>
         /// <param name="fromDiscord">Discord の指示で始めたか（開いたままの画面を閉じてから始める）。</param>
-        private void StartRun(GameState firstStep, bool fromDiscord = false)
+        /// <param name="writeReport">始める前にゲームのレポートを書くか（切りかえで始める時）。</param>
+        private void StartRun(GameState firstStep, bool fromDiscord = false, bool writeReport = false)
         {
             bool remainingEggsOnly = firstStep != GameState.FlyToTown;
             if (IsRunning)
@@ -465,6 +471,7 @@ namespace AutoGameApprication
             }
 
             _readyForNext = ReadyForNext.No;
+            _attention = null;
 
             try
             {
@@ -505,6 +512,8 @@ namespace AutoGameApprication
                 runner.HasNextTarget = () => _next is not null;
                 runner.TakeNextTarget = TakeNextTarget;
                 runner.CloseScreensFirst = fromDiscord;
+                runner.WriteReportFirst = writeReport;
+                runner.PauseRequested = () => IsPauseRequested(runner);
                 // 色違いで止まった続きを Discord から始めた時は、残りのタマゴをかえし終わったら必ず次へ切りかえる。
                 runner.SwitchWhenEggsRunOut = fromDiscord && remainingEggsOnly;
                 _currentStep = firstStep;
@@ -545,7 +554,7 @@ namespace AutoGameApprication
                     });
 
                     // 止まった時と終わった時の画面を残す（End で止めた時は残さない）。
-                    (string Screen, string? ImagePath) report = failure is OperationCanceledException
+                    (string Screen, string? ImagePath) report = failure is OperationCanceledException or HatchPausedException
                         ? (string.Empty, null)
                         : runner.CaptureForReport(HatchStatusReporter.ImageFolder);
                     return (failure, report);
@@ -560,6 +569,7 @@ namespace AutoGameApprication
                             $"タマゴが無くなったので終わりました（{runner.HatchedTotal} 匹孵しました）。残した色違い候補: {string.Join("、", runner.KeptShinyPlaces)}",
                         null => $"タマゴが無くなったので終わりました（{runner.HatchedTotal} 匹孵しました）。",
                         OperationCanceledException => $"停止しました（{runner.HatchedTotal} 匹孵しました）。",
+                        HatchPausedException => $"頼まれたので、切りのいい所で止めました（{runner.HatchedTotal} 匹孵しました）。",
                         ShinyFoundException => $"色違い候補で止めました: {failure.Message}",
                         ParentNotFoundException => $"{failure.Message}Discord の「/次」で、ほかのポケモンを選ぶと続けられます。",
                         HatchStepException or NavigationException => $"「{step}」で止まりました: {failure.Message}",
@@ -568,7 +578,7 @@ namespace AutoGameApprication
                     string kind = failure switch
                     {
                         null => "",
-                        OperationCanceledException => "end",
+                        OperationCanceledException or HatchPausedException => "end",
                         ShinyFoundException => "shiny",
                         ParentNotFoundException => "missing",
                         HatchStepException => "stop",
@@ -577,7 +587,7 @@ namespace AutoGameApprication
                     string state = failure switch
                     {
                         null => "completed",
-                        OperationCanceledException => "ended",
+                        OperationCanceledException or HatchPausedException => "ended",
                         _ => "stopped"
                     };
                     HatchStatusReporter.Write(new HatchStatus(state, message, kind, step, report.Screen, runner.HatchedTotal, runner.Restarts, report.ImagePath, DateTime.Now));
@@ -598,7 +608,14 @@ namespace AutoGameApprication
                         ShinyFoundException => ReadyForNext.FromRemainingEggs,
                         _ => ReadyForNext.No
                     };
+                    _attention = failure switch
+                    {
+                        null when runner.ShinyKept > 0 => message,
+                        null or OperationCanceledException or HatchPausedException => null,
+                        _ => message
+                    };
                     UpdateStatus();
+                    OnHatchFinished(failure, message);
                 }, TaskScheduler.FromCurrentSynchronizationContext());
             }
             catch (Exception exception)

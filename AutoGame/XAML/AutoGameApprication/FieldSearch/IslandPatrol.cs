@@ -65,7 +65,8 @@ namespace AutoGameApprication.FieldSearch
 
         /// <param name="repeat">くり返す回数。0 なら止められるまで続ける。</param>
         /// <param name="onRound">1 回を始める時に、何回目かを渡して呼ぶ。</param>
-        public void Run(int repeat, Action<int> onRound, CancellationToken cancellationToken)
+        /// <param name="stopRequested">切りのいい所（1 回が終わって、水の中でも戦闘中でもない時）で終わるよう頼まれているか。</param>
+        public void Run(int repeat, Action<int> onRound, Func<bool> stopRequested, CancellationToken cancellationToken)
         {
             if (!WindowsOcrLabelReader.Shared.IsAvailable)
             {
@@ -75,6 +76,16 @@ namespace AutoGameApprication.FieldSearch
             int failures = 0;
             for (int count = 1; repeat == 0 || count <= repeat; count++)
             {
+                if (count > 1 && failures == 0 && !_inWater && stopRequested())
+                {
+                    if (!_steps.HandleBattle(cancellationToken))
+                    {
+                        return;
+                    }
+
+                    _inWater = true;
+                }
+
                 onRound(count);
                 try
                 {

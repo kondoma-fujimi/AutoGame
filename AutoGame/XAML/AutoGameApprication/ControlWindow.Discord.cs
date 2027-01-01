@@ -30,5 +30,15 @@ namespace AutoGameApprication
             // キャラクター移動やデバッグの画面がコントローラーを使っている間は、始めずに予約だけする。
             return _autoGameWindow!.SetNextFromDiscord(pokemon, parent, controllerBusy: _switchController?.IsAutomaticMode == true);
         }).Task;
+
+        Task<string> IDiscordCommandHandler.StartAsync(bool field, string? pokemon, string? parent) => Dispatcher.InvokeAsync(() =>
+        {
+            if (_autoGameWindow is null)
+            {
+                ShowAutoGameWindow();
+            }
+
+            return _autoGameWindow!.SwitchFromDiscord(field, pokemon, parent, controllerBusy: _switchController?.IsAutomaticMode == true);
+        }).Task;
     }
 }

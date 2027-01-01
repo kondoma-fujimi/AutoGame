@@ -54,6 +54,11 @@ namespace AutoGameApprication
                 }
             }
 
+            if (_switch is { } change)
+            {
+                text.AppendLine($"切りかえ待ち: {(change.Field ? "今あるタマゴを全部かえして逃がしてから" : "切りのいい所で止めて")}、{change.Describe}を始めます");
+            }
+
             text.Append(_next is { } next ? $"次の予約: {next.Describe}" : "次の予約: なし");
             return text.ToString();
         }
@@ -109,8 +114,9 @@ namespace AutoGameApprication
             if (ready == ReadyForNext.FromTown)
             {
                 // タマゴは残っていないので、すぐに切りかえて始める。
-                ApplyNextTarget(target);
-                StartRun(GameState.FlyToTown, fromDiscord: true);
+                _next = null;
+                ApplyTarget(target);
+                StartRun(GameState.FlyToTown, fromDiscord: true, writeReport: true);
             }
             else
             {
@@ -125,16 +131,15 @@ namespace AutoGameApprication
             }
 
             return ready == ReadyForNext.FromTown
-                ? $"▶️ **{target.Describe}** の孵化を始めました。{repeat}"
+                ? $"▶️ **{target.Describe}** の孵化を始めます。先にゲームのレポートを書きます（書けなければ、止まって知らせます）。{repeat}"
                 : $"▶️ 始めました。残りのタマゴをかえしてから、**{target.Describe}** に切りかえます。{repeat}";
         }
 
-        /// <summary>予約を孵化の設定に書きこみ、画面の表示も合わせる。画面のスレッドで呼ぶ。</summary>
-        private void ApplyNextTarget(NextHatchTarget target)
+        /// <summary>ポケモンの指定を孵化の設定に書きこみ、画面の表示も合わせる。画面のスレッドで呼ぶ。</summary>
+        private void ApplyTarget(NextHatchTarget target)
         {
             ApplyToSettings();
             target.ApplyTo(EggSettings);
-            _next = null;
             LoadFromSettings();
         }
 
@@ -146,7 +151,8 @@ namespace AutoGameApprication
                 return null;
             }
 
-            ApplyNextTarget(target);
+            _next = null;
+            ApplyTarget(target);
             HatchStatusReporter.Write(new HatchStatus("warning", $"次は {target.Describe} を孵化します。", "switch",
                 HatchStepRunner.DisplayName(GameState.FlyToTown), "", _runner?.HatchedTotal ?? 0, _runner?.Restarts ?? 0, null, DateTime.Now));
             return target.Describe;

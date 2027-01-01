@@ -206,7 +206,13 @@ namespace AutoGameApprication.EggHatching
                     }
 
                     CloseToField(cancellationToken);
-                    if (TrySwitchToNext())
+                    if (IsPauseRequested)
+                    {
+                        _log("集めたタマゴを全部かえし終わったので、頼まれた切りかえのために止まります。");
+                        throw new HatchPausedException();
+                    }
+
+                    if (TrySwitchToNext(cancellationToken))
                     {
                         return GameState.FlyToTown;
                     }
@@ -1098,15 +1104,15 @@ namespace AutoGameApprication.EggHatching
                     Warn(reason);
                 }
             }
-            while (DateTimeOffset.UtcNow < end);
+            while (DateTimeOffset.UtcNow < end && !IsPauseRequested);
 
-            if (_ocr is { IsAvailable: true } && _eggsThisPower == 0)
+            if (_ocr is { IsAvailable: true } && _eggsThisPower == 0 && !IsPauseRequested)
             {
                 // 受け取ったタマゴが 0 個なら、孵化の準備でボックスを全部探しても無駄なので、ここで止めて知らせる。
                 throw new HatchStopException("タマゴパワーが続いた間に、バスケットからタマゴを 1 個も受け取れませんでした。ボックスは探さずに止めます。親の組み合わせ、タマゴパワー、バスケットの前へ歩くルートを確認してください。");
             }
 
-            _log($"タマゴパワーが切れたので、バスケットの確認を終わります（{cycle} 回確かめました）。");
+            _log($"{(DateTimeOffset.UtcNow < end ? "切りかえを頼まれた" : "タマゴパワーが切れた")}ので、バスケットの確認を終わります（{cycle} 回確かめました）。");
             EnsurePicnic("受け取った後", cancellationToken);
         }
 
@@ -2427,7 +2433,8 @@ namespace AutoGameApprication.EggHatching
             _log((keptThisBatch > 0 ? $"色違い候補を {keptThisBatch} 匹残しました" : "色違いはいませんでした") +
                  $"（確かめたのは {hatched.Count} 匹、今回孵ったのは {newlyHatched} 匹、この実行で {HatchedTotal} 匹）。");
             EggsInParty = -1;
-            if (S.ReleaseHatched && hatched.Count > 0)
+            // 切りかえを頼まれた後は、設定がオフでも、色違いでなかったポケモンを逃がしてから切りかえる。
+            if ((S.ReleaseHatched || IsPauseRequested) && hatched.Count > 0)
             {
                 hatched = ReleaseHatchedInParty(hatched, scores, newlyHatched, shinyArea, cancellationToken);
             }
@@ -2593,6 +2600,11 @@ namespace AutoGameApprication.EggHatching
             }
 
             Press(SwitchButton.A, S.PicnicQuitDoneWaitMilliseconds, "「やめようか？」に はい", cancellationToken);
+            for (int again = 0; again < 2 && _ocr is not null && ReadDialog(cancellationToken).Contains("やめよう", StringComparison.Ordinal); again++)
+            {
+                Press(SwitchButton.A, S.PicnicQuitDoneWaitMilliseconds, "「やめようか？」が残っているので、もう一度 はい", cancellationToken);
+            }
+
             if (Analyze(cancellationToken).Screen == GameScreen.Picnic)
             {
                 throw new HatchStepException("ピクニックを終われませんでした。ピクニックを終わるボタンと待ち時間の設定を確認してください。");
