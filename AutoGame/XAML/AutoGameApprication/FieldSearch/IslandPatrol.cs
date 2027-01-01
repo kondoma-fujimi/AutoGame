@@ -45,8 +45,10 @@ namespace AutoGameApprication.FieldSearch
         private bool _mustFly;
 
         /// <param name="wanted">探しているポケモン。戦闘になった相手がこれなら、逃げずに止まる。</param>
+        /// <param name="encounters">戦闘の相手が色違いかを見分けるもの。色違いなら、ほかの種類でも逃げない。</param>
+        /// <param name="ball">色違いに投げるボール。null なら捕まえずに止まる。</param>
         public IslandPatrol(SwitchController controller, LatestFrameCopier copyLatestFrame, TemplateVisionAnalyzer analyzer,
-            GameSettings settings, GameControllerProfile? profile, string wanted, Action<string> log)
+            GameSettings settings, GameControllerProfile? profile, string wanted, EncounterMonitor encounters, string? ball, Action<string> shinyMet, Action<string> log)
         {
             _controller = controller;
             _copyLatestFrame = copyLatestFrame;
@@ -54,7 +56,10 @@ namespace AutoGameApprication.FieldSearch
             _navigation = new NavigationRunner(controller, copyLatestFrame, analyzer, settings.Navigation, profile, log);
             _steps = new HatchStepRunner(controller, copyLatestFrame, analyzer, WindowsOcrLabelReader.Shared, settings, profile, log)
             {
-                WantedPokemon = wanted
+                WantedPokemon = wanted,
+                OpponentLook = () => encounters.Current,
+                ShinyBall = ball,
+                ShinyMet = shinyMet
             };
         }
 
