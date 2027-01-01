@@ -30,8 +30,8 @@ if (args.Length < 3 || args[0] is not ("scan" or "watch" or "locate" or "terasta
               ミニマップのずれから積み上げた動いた量を、地図で読んだ場所と比べます。
           minimap <MapIcons のフォルダー> <フィールドの画像フォルダー> <electric など>
               ミニマップの旗と、そのタイプの結晶の印の位置（画面の向き）、飛行の光の輪の値を並べます。
-          travel <map_clickable.png> <回数> [--no-flag] [--walls] [--fly] [--wrong]
-              作り物のフィールドで、旗の所まで着けるかを確かめます。--fly は飛行で進み、--wrong は飛行を覚えていない場合です。
+          travel <map_clickable.png> <回数> [--no-flag] [--walls] [--fly] [--wrong] [--drop]
+              作り物のフィールドで、旗の所まで着けるかを確かめます。--fly は飛行で進み、--wrong は飛行を覚えていない場合、--drop は途中で歩きになる場合（段差は乗っていれば登れる）です。
           battles <pokemon_db.json> <記録フォルダー、またはその親> <出力フォルダー> [何ミリ秒おきに見るか]
               戦闘を探し、相手の名前とぶつかる直前の画像の番号を battles.csv に書きます。
           quests <pokemon_db.json> [課題の一覧の画像]
@@ -48,7 +48,7 @@ if (args[0] == "minimap")
 if (args[0] == "travel")
 {
     return FieldCheck.TravelCheck.Travel(args[1], int.Parse(args[2], CultureInfo.InvariantCulture), !args.Contains("--no-flag"), args.Contains("--walls"),
-        args.Contains("--fly") ? AutoGameApprication.FieldSearch.TravelStyle.Fly : AutoGameApprication.FieldSearch.TravelStyle.Glide, args.Contains("--wrong") ? "wrong" : "");
+        args.Contains("--fly") ? AutoGameApprication.FieldSearch.TravelStyle.Fly : AutoGameApprication.FieldSearch.TravelStyle.Glide, args.Contains("--wrong") ? "wrong" : "", args.Contains("--drop"));
 }
 
 FieldTarget target = args[0] is "locate" or "terastal" or "odometer" ? new FieldTarget() : FieldTarget.Load(args[1]);
