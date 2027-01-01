@@ -37,6 +37,7 @@ namespace AutoGameApprication.EggHatching
         public const string NextCommand = "次";
         public const string StartCommand = "開始";
         public const string UserCommand = "ユーザー";
+        public const string GameCommand = "ソフト";
         private const string HatchSubcommand = "孵化";
         private const string FieldSubcommand = "色違い探し";
         private const string PokemonOption = "ポケモン";
@@ -238,22 +239,25 @@ namespace AutoGameApprication.EggHatching
                 .AddOption(BallBuilder())
                 .Build(),
             new SlashCommandBuilder().WithName(UserCommand).WithDescription("ソフトを起動する Switch のユーザーを決める（何も選ばなければ、今の設定を見る）")
-                .AddOption(new SlashCommandOptionBuilder().WithName(SoftwareOption).WithDescription("どのソフトのユーザーか")
-                    .WithType(ApplicationCommandOptionType.String).WithRequired(false)
-                    .AddChoice(ConsoleUserSettings.HomeSoftware, ConsoleUserSettings.HomeSoftware)
-                    .AddChoice(ConsoleUserSettings.GameSoftware, ConsoleUserSettings.GameSoftware))
+                .AddOption(ChoiceBuilder(SoftwareOption, "どのソフトのユーザーか", ConsoleUserSettings.Software))
                 .AddOption(UserOption, ApplicationCommandOptionType.String, "ユーザーの名前か、選ぶ画面で左から何番目か（1〜8）", isRequired: false)
+                .Build(),
+            new SlashCommandBuilder().WithName(GameCommand).WithDescription("自動操作で使うゲームを決める（何も選ばなければ、今の設定を見る）")
+                .AddOption(ChoiceBuilder(SoftwareOption, "使うゲーム", ConsoleUserSettings.Games))
                 .Build()
         };
 
-        /// <summary>ボールの選択肢（Discord の上限の 25 個まで）。</summary>
-        private static SlashCommandOptionBuilder BallBuilder()
+        private static SlashCommandOptionBuilder BallBuilder() =>
+            ChoiceBuilder(BallOption, "親のボール（省くとおまかせ。生まれるポケモンも同じボールになる）", BallIcons.Names);
+
+        /// <summary>決まった中から選ぶ、省ける項目（Discord の上限の 25 個まで）。</summary>
+        private static SlashCommandOptionBuilder ChoiceBuilder(string name, string description, IReadOnlyList<string> choices)
         {
-            var option = new SlashCommandOptionBuilder().WithName(BallOption).WithType(ApplicationCommandOptionType.String)
-                .WithDescription("親のボール（省くとおまかせ。生まれるポケモンも同じボールになる）").WithRequired(false);
-            foreach (string ball in BallIcons.Names.Take(25))
+            var option = new SlashCommandOptionBuilder().WithName(name).WithType(ApplicationCommandOptionType.String)
+                .WithDescription(description).WithRequired(false);
+            foreach (string choice in choices.Take(25))
             {
-                option.AddChoice(ball, ball);
+                option.AddChoice(choice, choice);
             }
 
             return option;
@@ -314,7 +318,8 @@ namespace AutoGameApprication.EggHatching
                 StopCommand => handler.StopAsync(),
                 StartCommand => handler.StartAsync(sub?.Name == FieldSubcommand, Option(PokemonOption), Option(ParentOption), Option(BallOption)),
                 NextCommand => handler.SetNextAsync(Option(PokemonOption) ?? string.Empty, Option(ParentOption), Option(BallOption)),
-                UserCommand => Task.FromResult(ConsoleUserSettings.SetFromDiscord(Option(SoftwareOption), Option(UserOption))),
+                UserCommand => Task.FromResult(ConsoleUserSettings.SetUserFromDiscord(Option(SoftwareOption), Option(UserOption))),
+                GameCommand => Task.FromResult(ConsoleUserSettings.SetGameFromDiscord(Option(SoftwareOption))),
                 _ => Task.FromResult("知らないコマンドです。")
             };
         }
