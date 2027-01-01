@@ -172,7 +172,7 @@ def contact(finder, field, ref):
             over = x[0] < px < x[2] and x[1] < py < x[3]   # プレイヤーやライドポケモンを囲んでいるかもしれない
             if score > .5 and rides_along(finder, f, field, x):
                 continue
-            if score > (.85 if over else .5):
+            if score > (.85 if over else .7):   # 0.7 より下は、隠れた相手のそばの別のポケモンだったことがある
                 found.append((score, x))
             elif score > .5:
                 unsure.append((score, x))

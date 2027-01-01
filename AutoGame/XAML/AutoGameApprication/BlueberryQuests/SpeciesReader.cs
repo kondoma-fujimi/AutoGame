@@ -25,13 +25,61 @@ namespace AutoGameApprication.BlueberryQuests
                 return null;
             }
 
-            // 短い名前は文字認識が見落とすことがあるので、横に 2 つ並べた画像でも読む。
             using var name = new Mat(frame, area);
+            if (ReadName(name) is { } found)
+            {
+                return found;
+            }
+
+            // 白い字が明るい壁や枯れ草に重なると読めない。細くて白い所だけを残して、黒い字に直して読み直す。
+            foreach (int size in new[] { 9, 15 })
+            {
+                using Mat cleaned = KeepWhiteLetters(name, size);
+                if (ReadName(cleaned) is { } again)
+                {
+                    return again;
+                }
+            }
+
+            return null;
+        }
+
+        private string? ReadName(Mat name)
+        {
+            // 短い名前は文字認識が見落とすことがあるので、横に 2 つ並べた画像でも読む。
             using var twice = new Mat();
             Cv2.HConcat(new[] { name, name }, twice);
-            List<string> texts = _ocr.Read(frame, area).Concat(_ocr.Read(twice, new Rect(0, 0, twice.Width, twice.Height)))
+            List<string> texts = _ocr.Read(name, new Rect(0, 0, name.Width, name.Height)).Concat(_ocr.Read(twice, new Rect(0, 0, twice.Width, twice.Height)))
                 .Select(label => label.Text).ToList();
             return Resolve(texts);
+        }
+
+        private static Mat KeepWhiteLetters(Mat name, int size)
+        {
+            Mat[] channels = Cv2.Split(name);
+            try
+            {
+                // 3 色のうちいちばん暗い値は、白い字だけが高くなる。
+                using var white = new Mat();
+                Cv2.Min(channels[0], channels[1], white);
+                Cv2.Min(white, channels[2], white);
+                using Mat kernel = Cv2.GetStructuringElement(MorphShapes.Ellipse, new Size(size, size));
+                using var letters = new Mat();
+                Cv2.MorphologyEx(white, letters, MorphTypes.TopHat, kernel);
+                Cv2.Normalize(letters, letters, 0, 255, NormTypes.MinMax);
+                using var dark = new Mat();
+                Cv2.BitwiseNot(letters, dark);
+                var result = new Mat();
+                Cv2.CvtColor(dark, result, ColorConversionCodes.GRAY2BGR);
+                return result;
+            }
+            finally
+            {
+                foreach (Mat channel in channels)
+                {
+                    channel.Dispose();
+                }
+            }
         }
 
         /// <summary>そのまま同じ名前を優先し、無ければ、読み違いをそろえて 1 匹だけに決まる時に返す。</summary>
