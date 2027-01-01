@@ -15,7 +15,6 @@ namespace AutoGameApprication.EggHatching
         public static readonly Rect MainMenu = new(80, 12, 200, 36);
         public static readonly Rect ChooseGame = new(371, 73, 539, 36);
         public static readonly Rect ChosenGame = new(180, 174, 320, 40);
-        public static readonly Rect LinkedUser = new(800, 137, 300, 72);
         public static readonly Rect Message = new(160, 575, 800, 125);
         public static readonly Rect LeftBoxNumber = new(92, 512, 110, 38);
         public static readonly Rect RightBoxNumber = new(1084, 512, 92, 38);
@@ -181,6 +180,37 @@ namespace AutoGameApprication.EggHatching
                 return (Index: index, Value: (mean.Val0 + mean.Val1 + mean.Val2) / 3);
             }).OrderByDescending(item => item.Value).ToList();
             return ranked[0].Value - ranked[1].Value > 40 ? ranked[0].Index : -1;
+        }
+
+        /// <summary>本体のユーザー選びの、ユーザーのアイコン。</summary>
+        public static Mat UserIcon(Mat baseBgr, int index) => Icon(baseBgr, UserCenters[index], UserCenterY, 60);
+
+        /// <summary>HOME の、つなぐゲームを選ぶ画面の上に出ているユーザーのアイコン。</summary>
+        public static Mat LinkedIcon(Mat baseBgr) => Icon(baseBgr, 775.5, 172, 26.5);
+
+        /// <summary>HOME のユーザーの一覧で、選ばれている行（band）のアイコン。</summary>
+        public static Mat ListIcon(Mat baseBgr, Rect band) => Icon(baseBgr, 886, band.Y + band.Height / 2.0, 20.5);
+
+        /// <summary>丸く切られた本体のアイコンと、四角い HOME のアイコンを比べられるように、真ん中だけを同じ大きさにする。</summary>
+        private static Mat Icon(Mat baseBgr, double x, double y, double halfSize)
+        {
+            double half = halfSize * 0.62;
+            var area = Rect.FromLTRB((int)Math.Round(x - half), (int)Math.Round(y - half), (int)Math.Round(x + half) - 1, (int)Math.Round(y + half) - 1);
+            using var region = new Mat(baseBgr, area);
+            var icon = new Mat();
+            Cv2.Resize(region, icon, new Size(24, 24), 0, 0, InterpolationFlags.Area);
+            return icon;
+        }
+
+        /// <summary>同じ人なら差は 27 まで、違う人なら 49 以上だった。</summary>
+        public static bool IsSameIcon(Mat a, Mat b) => IconDifference(a, b) < 38;
+
+        private static double IconDifference(Mat a, Mat b)
+        {
+            using var gap = new Mat();
+            Cv2.Absdiff(a, b, gap);
+            Scalar mean = Cv2.Mean(gap);
+            return (mean.Val0 + mean.Val1 + mean.Val2) / 3;
         }
 
         public static int UserCount => UserCenters.Length;

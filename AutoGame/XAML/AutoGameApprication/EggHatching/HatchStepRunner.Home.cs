@@ -53,8 +53,8 @@ namespace AutoGameApprication.EggHatching
             try
             {
                 QuitSoftware(users.Game, cancellationToken);
-                string[] linkedName = StartSoftware(ConsoleUserSettings.HomeSoftware, homeUser, gameUser, cancellationToken);
-                OpenHomeBoxes(users.Game, linkedName, cancellationToken);
+                using Mat linkedIcon = StartSoftware(ConsoleUserSettings.HomeSoftware, homeUser, gameUser, cancellationToken);
+                OpenHomeBoxes(users.Game, linkedIcon, cancellationToken);
                 found = SelectInHome(parent, cancellationToken, out string? ball);
                 if (found)
                 {
@@ -63,7 +63,7 @@ namespace AutoGameApprication.EggHatching
 
                 LeaveHome(save: found, cancellationToken);
                 QuitSoftware(ConsoleUserSettings.HomeSoftware, cancellationToken);
-                StartSoftware(users.Game, gameUser, null, cancellationToken);
+                StartSoftware(users.Game, gameUser, null, cancellationToken).Dispose();
                 WaitHome(HomeScreen.GameTitle, "PRESS", 120, $"{users.Game}のタイトル", cancellationToken);
                 Press(SwitchButton.A, 3000, "ゲームを始める", cancellationToken);
                 if (!WaitBrightField(120_000, cancellationToken))
@@ -100,8 +100,8 @@ namespace AutoGameApprication.EggHatching
             Press(SwitchButton.A, 5000, "「終了する」を選ぶ", cancellationToken);
         }
 
-        /// <summary>ソフトを選び、ユーザーを選んで起動する。otherUser を渡すと、そのユーザーの名前を読んで返す。</summary>
-        private string[] StartSoftware(string software, string user, string? otherUser, CancellationToken cancellationToken)
+        /// <summary>ソフトを選び、ユーザーを選んで起動する。otherUser を渡すと、そのユーザーのアイコンを返す（渡さなければ空）。</summary>
+        private Mat StartSoftware(string software, string user, string? otherUser, CancellationToken cancellationToken)
         {
             for (int i = 0; ; i++)
             {
@@ -121,18 +121,19 @@ namespace AutoGameApprication.EggHatching
             Press(SwitchButton.A, 2500, $"{software}を起動する", cancellationToken);
             WaitHome(HomeScreen.WhoPlays, "ソフト", 15, "ユーザーを選ぶ画面", cancellationToken);
             int target = FindUser(user, cancellationToken);
-            string[] otherName = Array.Empty<string>();
+            var otherIcon = new Mat();
             if (otherUser is not null)
             {
-                otherName = HomeWords(HomeScreen.UserName(FindUser(otherUser, cancellationToken)), cancellationToken);
-                int same = Enumerable.Range(0, HomeScreen.UserCount)
-                    .Count(index => IsSameUser(HomeWords(HomeScreen.UserName(index), cancellationToken), otherName));
-                if (same != 1)
+                int other = FindUser(otherUser, cancellationToken);
+                using Mat frame = CaptureBase(cancellationToken);
+                otherIcon = HomeScreen.UserIcon(frame, other);
+                for (int index = 0; index < HomeScreen.UserCount; index++)
                 {
-                    // HOME の中では名前でしか選べないので、似た名前の人がいる時は、別の人のデータにつながないように止まる。
-                    throw new HatchStepException(same == 0
-                        ? "ゲームのユーザーの名前を読めませんでした。"
-                        : "ゲームのユーザーと見分けられない名前のユーザーがいるので、HOME でつなぐ人を決められませんでした。");
+                    using Mat icon = HomeScreen.UserIcon(frame, index);
+                    if (index != other && HomeScreen.IsSameIcon(icon, otherIcon))
+                    {
+                        throw new HatchStepException("ゲームのユーザーと同じアイコンのユーザーがいるので、HOME でつなぐ人を決められませんでした。");
+                    }
                 }
             }
 
@@ -153,7 +154,7 @@ namespace AutoGameApprication.EggHatching
             }
 
             Press(SwitchButton.A, 3000, "このユーザーで始める", cancellationToken);
-            return otherName;
+            return otherIcon;
         }
 
         private int SelectedUser(CancellationToken cancellationToken)
@@ -200,7 +201,7 @@ namespace AutoGameApprication.EggHatching
         // ポケモン HOME
         // ------------------------------------------------------------------
 
-        private void OpenHomeBoxes(string game, string[] linkedName, CancellationToken cancellationToken)
+        private void OpenHomeBoxes(string game, Mat linkedIcon, CancellationToken cancellationToken)
         {
             WaitHome(HomeScreen.PushButton, "PUSH", 90, "HOME のタイトル", cancellationToken);
             Press(SwitchButton.A, 3000, "HOME を始める", cancellationToken);
@@ -209,9 +210,9 @@ namespace AutoGameApprication.EggHatching
             Press(SwitchButton.A, 3000, "「ポケモン」を選ぶ", cancellationToken);
             WaitHome(HomeScreen.ChooseGame, "連動する", 40, "つなぐゲームを選ぶ画面", cancellationToken);
             Sleep(1000, cancellationToken);
-            if (!IsSameUser(HomeWords(HomeScreen.LinkedUser, cancellationToken), linkedName))
+            if (!IsLinkedUser(linkedIcon, cancellationToken))
             {
-                ChooseLinkedUser(linkedName, cancellationToken);
+                ChooseLinkedUser(linkedIcon, cancellationToken);
             }
 
             for (int i = 0; ; i++)
@@ -235,8 +236,18 @@ namespace AutoGameApprication.EggHatching
             WaitBoxes(60, cancellationToken);
         }
 
-        /// <summary>つなぐゲームのユーザーを、linkedName の人に変える。</summary>
-        private void ChooseLinkedUser(string[] linkedName, CancellationToken cancellationToken)
+        private bool IsLinkedUser(Mat linkedIcon, CancellationToken cancellationToken)
+        {
+            using Mat frame = CaptureBase(cancellationToken);
+            using Mat icon = HomeScreen.LinkedIcon(frame);
+            return HomeScreen.IsSameIcon(icon, linkedIcon);
+        }
+
+        /// <summary>
+        /// つなぐゲームのユーザーを、linkedIcon の人に変える。
+        /// 名前は英字と数字の読みちがいが多いので、本体のユーザー選びで見たアイコンと比べる。
+        /// </summary>
+        private void ChooseLinkedUser(Mat linkedIcon, CancellationToken cancellationToken)
         {
             _log("HOME でつなぐゲームのユーザーが違うので、選び直します。");
             Press(SwitchButton.DpadUp, 800, "ユーザーの欄へ", cancellationToken);
@@ -244,9 +255,16 @@ namespace AutoGameApprication.EggHatching
             PressBand("ハイ", 2000, cancellationToken);
             for (int i = 0; ; i++)
             {
-                if (IsSameUser(BandWords(cancellationToken), linkedName))
+                using (Mat frame = CaptureBase(cancellationToken))
                 {
-                    break;
+                    if (HomeScreen.FindBand(frame) is { } band)
+                    {
+                        using Mat icon = HomeScreen.ListIcon(frame, band);
+                        if (HomeScreen.IsSameIcon(icon, linkedIcon))
+                        {
+                            break;
+                        }
+                    }
                 }
 
                 if (i >= 10)
@@ -260,7 +278,7 @@ namespace AutoGameApprication.EggHatching
             Press(SwitchButton.A, 3000, "このユーザーにする", cancellationToken);
             WaitHome(HomeScreen.ChooseGame, "連動する", 20, "つなぐゲームを選ぶ画面", cancellationToken);
             Sleep(1000, cancellationToken);
-            if (!IsSameUser(HomeWords(HomeScreen.LinkedUser, cancellationToken), linkedName))
+            if (!IsLinkedUser(linkedIcon, cancellationToken))
             {
                 throw new HatchStepException("HOME でつなぐゲームのユーザーを変えられませんでした。");
             }
