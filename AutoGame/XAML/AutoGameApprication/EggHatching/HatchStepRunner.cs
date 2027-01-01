@@ -382,8 +382,20 @@ namespace AutoGameApprication.EggHatching
                 return true;
             }
 
-            using Mat frame = CaptureBase(cancellationToken);
-            string? ball = BallIcons.Read(frame, out double difference);
+            // 読みこみ中は灰色の仮のマークが出るので、見分けられるまで少しの間は読み直す。
+            string? ball = null;
+            double difference = 0;
+            for (int i = 0; i < 6 && ball is null; i++)
+            {
+                if (i > 0)
+                {
+                    Sleep(250, cancellationToken);
+                }
+
+                using Mat frame = CaptureBase(cancellationToken);
+                ball = BallIcons.Read(frame, out difference);
+            }
+
             _log($"  {place}の{parent.Name}のボール: {ball ?? "見分けられません"}（差 {difference:F1}、指定: {parent.Ball}）");
             return ball == parent.Ball;
         }
