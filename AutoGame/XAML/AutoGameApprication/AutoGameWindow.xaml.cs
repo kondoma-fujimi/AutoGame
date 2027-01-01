@@ -461,6 +461,11 @@ namespace AutoGameApprication
         /// <summary>町への移動やタマゴ作りをせず、手持ちとボックスに残っているタマゴから孵化を始める。</summary>
         private void ContinueButton_Click(object sender, RoutedEventArgs e) => StartRun(GameState.PrepareHatching);
 
+        private const string RestartHint = " Discord の「/開始 予約」か「/開始 孵化 ポケモン:…」で、始め直せます。";
+
+        private static bool CanRestartAfter(Exception? failure, HatchStepRunner runner) =>
+            failure is HatchStepException or NavigationException && failure is not (ShinyFoundException or ShinyOpponentException) && runner.ShinyKept == 0;
+
         /// <param name="firstStep">始める工程。FlyToTown 以外なら、残りのタマゴだけをかえす。</param>
         /// <param name="fromDiscord">Discord の指示で始めたか（開いたままの画面を閉じてから始める）。</param>
         /// <param name="writeReport">始める前にゲームのレポートを書くか（切りかえで始める時）。</param>
@@ -574,7 +579,7 @@ namespace AutoGameApprication
                         HatchPausedException => $"頼まれたので、切りのいい所で止めました（{runner.HatchedTotal} 匹孵しました）。",
                         ShinyFoundException => $"色違い候補で止めました: {failure.Message}",
                         ParentNotFoundException => $"{failure.Message}Discord の「/次」で、ほかのポケモンを選ぶと続けられます。",
-                        HatchStepException or NavigationException => $"「{step}」で止まりました: {failure.Message}",
+                        HatchStepException or NavigationException => $"「{step}」で止まりました: {failure.Message}{(CanRestartAfter(failure, runner) ? RestartHint : "")}",
                         _ => $"「{step}」でエラーになりました: {failure.Message}"
                     };
                     string kind = failure switch
@@ -610,6 +615,7 @@ namespace AutoGameApprication
                         ShinyFoundException => ReadyForNext.FromRemainingEggs,
                         _ => ReadyForNext.No
                     };
+                    _canRestart = CanRestartAfter(failure, runner);
                     _attention = failure switch
                     {
                         null when runner.ShinyKept > 0 => message,

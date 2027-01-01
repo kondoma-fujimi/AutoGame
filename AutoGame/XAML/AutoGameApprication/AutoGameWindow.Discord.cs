@@ -107,7 +107,7 @@ namespace AutoGameApprication
             {
                 return $"✅ 予約しました: **{target.Describe}**\n" +
                        (FieldPanel.IsRunning || controllerBusy ? "今はほかの操作が動いているので" : "自動孵化は動いていないので") +
-                       $"、まだ始めません。次に自動孵化を Start して、色違いが出た後に切りかえます。{repeat}";
+                       $"、まだ始めません。すぐに始めるなら「/開始 予約」を送ってください。{repeat}";
             }
 
             ShowMode(field: false);

@@ -40,5 +40,8 @@ namespace AutoGameApprication
 
             return _autoGameWindow!.SwitchFromDiscord(field, pokemon, parent, ball, controllerBusy: _switchController?.IsAutomaticMode == true);
         }).Task;
+
+        Task<string> IDiscordCommandHandler.StartNextAsync() => Dispatcher.InvokeAsync(() =>
+            _autoGameWindow?.StartReservedFromDiscord(controllerBusy: _switchController?.IsAutomaticMode == true) ?? "予約はありません。").Task;
     }
 }

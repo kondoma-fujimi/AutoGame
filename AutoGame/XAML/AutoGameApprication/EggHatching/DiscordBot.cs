@@ -20,6 +20,9 @@ namespace AutoGameApprication.EggHatching
         /// <summary>卵孵化（field が false）かフィールドの色違い探し（true）を始める。もう片方が動いていれば、切りのいい所で止めて切りかえる。</summary>
         Task<string> StartAsync(bool field, string? pokemon, string? parent, string? ball);
 
+        /// <summary>止まっている時に、「/次」の予約をすぐに始める。</summary>
+        Task<string> StartNextAsync();
+
         /// <summary>入力の候補に出すポケモン（今のゲームに出るもの）。</summary>
         IReadOnlyList<PokemonEntry> Candidates { get; }
     }
@@ -41,6 +44,7 @@ namespace AutoGameApprication.EggHatching
         public const string GameCommand = "ソフト";
         private const string HatchSubcommand = "孵化";
         private const string FieldSubcommand = "色違い探し";
+        private const string ReservedSubcommand = "予約";
         private const string PokemonOption = "ポケモン";
         private const string ParentOption = "親";
         private const string BallOption = "ボール";
@@ -233,6 +237,8 @@ namespace AutoGameApprication.EggHatching
                     .AddOption(BallBuilder()))
                 .AddOption(new SlashCommandOptionBuilder().WithName(FieldSubcommand).WithDescription("フィールドの色違い探しを始める（孵化は切りのいい所で止める）")
                     .WithType(ApplicationCommandOptionType.SubCommand))
+                .AddOption(new SlashCommandOptionBuilder().WithName(ReservedSubcommand).WithDescription("止まっている時に、「/次」で予約したポケモンの孵化をすぐに始める")
+                    .WithType(ApplicationCommandOptionType.SubCommand))
                 .Build(),
             new SlashCommandBuilder().WithName(NextCommand).WithDescription("色違いが生まれた後、次に孵化させるポケモンを決める")
                 .AddOption(PokemonOption, ApplicationCommandOptionType.String, "次に孵化させるポケモン（「取り消し」で予約を消す）", isRequired: true, isAutocomplete: true)
@@ -339,6 +345,7 @@ namespace AutoGameApprication.EggHatching
             {
                 StatusCommand => handler.GetStatusAsync(),
                 StopCommand => handler.StopAsync(),
+                StartCommand when sub?.Name == ReservedSubcommand => handler.StartNextAsync(),
                 StartCommand => handler.StartAsync(sub?.Name == FieldSubcommand, Option(PokemonOption), Option(ParentOption), Option(BallOption)),
                 NextCommand => handler.SetNextAsync(Option(PokemonOption) ?? string.Empty, Option(ParentOption), Option(BallOption)),
                 UserCommand => Task.FromResult(ConsoleUserSettings.SetUserFromDiscord(Option(SoftwareOption), Option(UserOption))),

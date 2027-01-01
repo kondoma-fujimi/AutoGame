@@ -11,6 +11,7 @@ namespace AutoGameApprication.EggHatching
     internal static class HomeScreen
     {
         public static readonly Rect SoftwareName = new(60, 146, 640, 42);
+        public static readonly Rect CloseConfirm = new(560, 280, 620, 250);
         public static readonly Rect WhoPlays = new(80, 334, 280, 34);
         public static readonly Rect PushButton = new(510, 572, 260, 48);
         public static readonly Rect MainMenu = new(80, 12, 200, 36);

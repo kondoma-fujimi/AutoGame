@@ -60,6 +60,7 @@ namespace AutoGameApprication.EggHatching
             _blockedInHome.Clear();
             try
             {
+                s_outOfGame = true;
                 QuitSoftware(users.Game, cancellationToken);
                 for (bool found = true; found && !moved && refused.Count < MaxHomeTries;)
                 {
@@ -82,8 +83,10 @@ namespace AutoGameApprication.EggHatching
                 {
                     throw new HatchStopException($"{users.Game}を起動し直しましたが、フィールドの画面になりません。");
                 }
+
+                s_outOfGame = false;
             }
-            catch (HatchStepException exception)
+            catch (HatchStepException exception) when (exception is not ParentNotFoundException)
             {
                 throw new HatchStopException($"ポケモン HOME から持ってくる途中で止まりました。{exception.Message}");
             }
@@ -107,6 +110,65 @@ namespace AutoGameApprication.EggHatching
             _parentSearchMisses = 0;
             _log($"ポケモン HOME から「{parent.Describe}」を持ってきました。町へ移動するところから続けます。");
             throw new BroughtFromHomeException();
+        }
+
+        /// <summary>
+        /// HOME へ行くためにゲームを終わらせてから、まだフィールドに戻っていないか。レポートを書いた後にだけ true にする。
+        /// 次に始めるのは別の実行（フィールドの色違い探しのこともある）なので、アプリの中で 1 つだけ持つ。
+        /// </summary>
+        private static volatile bool s_outOfGame;
+
+        /// <summary>
+        /// HOME の途中で止まっていたら、HOME を記録せずに閉じて、ゲームを起動し直し、フィールドに出す。
+        /// 終わらせるのは HOME だけ。ゲームが動いていれば（人が戻した時など）、終わらせずに続きへ戻る。
+        /// </summary>
+        private void ReturnToGameIfNeeded(CancellationToken cancellationToken)
+        {
+            if (!s_outOfGame)
+            {
+                return;
+            }
+
+            if (!WaitBrightField(1500, cancellationToken))
+            {
+                ConsoleUserSettings users = ConsoleUserSettings.Load();
+                _log($"HOME の途中で止まっていたので、記録せずに閉じて、{users.Game}へ戻ります。");
+                Press(SwitchButton.Home, 2000, "本体のホーム画面を開く", cancellationToken);
+                bool isGame = HomeText(HomeScreen.SoftwareName, cancellationToken).Contains(HomeScreen.Key(users.Game), StringComparison.Ordinal);
+                Press(SwitchButton.X, 1500, "ソフトが動いているか確かめる", cancellationToken);
+                bool running = HomeText(HomeScreen.CloseConfirm, cancellationToken).Contains(HomeScreen.Key("終了する"), StringComparison.Ordinal);
+                if (running && isGame)
+                {
+                    Press(SwitchButton.B, 1000, "終わらせずに戻る", cancellationToken);
+                    Press(SwitchButton.A, 3000, $"{users.Game}に戻る", cancellationToken);
+                }
+                else
+                {
+                    if (running)
+                    {
+                        if (!HomeText(HomeScreen.SoftwareName, cancellationToken).Contains("HOME", StringComparison.Ordinal))
+                        {
+                            Press(SwitchButton.B, 1000, "終わらせずに閉じる", cancellationToken);
+                            WaitHome(HomeScreen.SoftwareName, ConsoleUserSettings.HomeSoftware, 3, "ポケモン HOME", cancellationToken);
+                            Press(SwitchButton.X, 1500, "HOME を終わる", cancellationToken);
+                            WaitHome(HomeScreen.CloseConfirm, "終了する", 6, "ソフトを終わる確認", cancellationToken);
+                        }
+
+                        Press(SwitchButton.A, 5000, "HOME を終わる", cancellationToken);
+                    }
+
+                    StartSoftware(users.Game, users.UserOf(users.Game), null, cancellationToken).Dispose();
+                }
+
+                if (!StartFromTitle(cancellationToken))
+                {
+                    throw new HatchStopException($"{users.Game}に戻れませんでした。ゲームの画面を確かめてください。");
+                }
+
+                Sleep(2000, cancellationToken);
+            }
+
+            s_outOfGame = false;
         }
 
         /// <summary>
@@ -140,7 +202,7 @@ namespace AutoGameApprication.EggHatching
             Press(SwitchButton.Home, 2000, "本体のホーム画面を開く", cancellationToken);
             WaitHome(HomeScreen.SoftwareName, software, 10, "本体のホーム画面", cancellationToken);
             Press(SwitchButton.X, 1500, $"{software}を終わる", cancellationToken);
-            WaitHome(new Rect(560, 280, 620, 250), "終了する", 6, "ソフトを終わる確認", cancellationToken);
+            WaitHome(HomeScreen.CloseConfirm, "終了する", 6, "ソフトを終わる確認", cancellationToken);
             Press(SwitchButton.A, 5000, "「終了する」を選ぶ", cancellationToken);
         }
 
