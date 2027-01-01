@@ -24,7 +24,10 @@ def dropped(folder):
 
 
 def load(path):
-    b = cv2.imdecode(np.fromfile(path, np.uint8), cv2.IMREAD_COLOR)
+    return squared(cv2.imdecode(np.fromfile(path, np.uint8), cv2.IMREAD_COLOR))
+
+
+def squared(b):
     h, w = b.shape[:2]
     n = max(h, w)
     square = np.full((n, n, 3), 114, np.uint8)
@@ -41,9 +44,10 @@ def variants(b, small):
 
 
 class Features:
-    def __init__(self, weights):
+    def __init__(self, weights=None, model=None):
         from rfdetr import RFDETRSmall
-        self.net = RFDETRSmall(resolution=(576, 1024), pretrain_weights=weights).model.model.cuda().eval().backbone[0].encoder
+        model = model or RFDETRSmall(resolution=(576, 1024), pretrain_weights=weights)
+        self.net = model.model.model.cuda().eval().backbone[0].encoder
 
     @torch.no_grad()
     def __call__(self, images):
@@ -53,6 +57,21 @@ class Features:
             x = torch.tensor(((x - [.485, .456, .406]) / [.229, .224, .225]).transpose(0, 3, 1, 2), dtype=torch.float32).cuda()
             out.append(F.normalize(torch.cat([F.normalize(v.float().mean((2, 3)), dim=1) for v in self.net(x)], 1), dim=1))
         return torch.cat(out)
+
+
+class Known:
+    """もう何回も戦った種類だと、自信を持って言えるか（Roam.py が、知らない種類を先に追うために使う）。"""
+    def __init__(self, model, path, enough=6, sure=.7):
+        d = torch.load(path)
+        self.features, self.w, self.b, self.sure, self.names = Features(model=model), d["weight"].cuda(), d["bias"].cuda(), sure, d["names"]
+        self.done = [d["battles"][n] >= enough for n in d["names"]]
+
+    def __call__(self, image, boxes):
+        """枠ごとに、十分集まった種類ならその名前、それ以外なら None。"""
+        if not boxes:
+            return []
+        p = (20 * self.features([squared(image[max(0, int(y1)):int(y2), max(0, int(x1)):int(x2)]) for x1, y1, x2, y2 in boxes]) @ self.w.T + self.b).softmax(1)
+        return [self.names[k] if v >= self.sure and self.done[k] else None for v, k in zip(*(t.tolist() for t in p.max(1)))]
 
 
 def fit(x, y, weight, classes):
@@ -117,9 +136,19 @@ def main():
         sure.append((float(p[best]), names[best] == name))
         if names[best] != name:
             wrong.append((name, names[best], float(p[best]), f"{os.path.basename(battles[g][0])} の {battles[g][1]}"))
+    # まるごと抜いた種類（＝初めて見る種類）を、もう十分集まった種類だと思いこむ割合。
+    done, fooled, shown = {n for n in names if per[n] >= 6}, [], [0, 0]
+    for n in names:
+        keep = y != names.index(n)
+        w, b = fit(x[keep], y[keep], weight[keep], len(names))
+        p, k = (20 * x[torch.tensor(plain).cuda() & ~keep] @ w.T + b).softmax(1).max(1)
+        bad = sum(v >= .7 and names[i] in done for v, i in zip(p.tolist(), k.tolist()))
+        shown[0] += bad; shown[1] += len(p)
+        if bad:
+            fooled.append(f"{n} {bad}/{len(p)} 枚")
     os.makedirs(a.out, exist_ok=True)
     w, b = fit(x, y, weight, len(names))
-    torch.save({"names": names, "weight": w.cpu(), "bias": b.cpu(), "size": SIZE}, os.path.join(a.out, "species.pt"))
+    torch.save({"names": names, "weight": w.cpu(), "bias": b.cpu(), "size": SIZE, "battles": dict(per)}, os.path.join(a.out, "species.pt"))
     total = [h for v in hits.values() for h in v]
     lines = ["# 種類の見分け", "", f"学習に使っていない戦闘で確かめた結果: **{len(total)} 回のうち {sum(total)} 回正しい**"
              f"（{len(names)} 種類から 1 つを選ぶ。2 回以上戦った {len(hits)} 種類で確かめた）", "", "| ポケモン | 戦闘 | 正しい |", "|---|---|---|"]
@@ -128,6 +157,7 @@ def main():
         s = [h for p, h in sure if p >= limit]
         lines += ["", f"自信が {limit:.0%} 以上の時だけ答えると、{len(s)}/{len(sure)} 回答え、{sum(s)} 回正しい。"]
     lines += ["", "まちがい: " + ("、".join(f"{n}→{m}（{p:.0%}、{at}）" for n, m, p, at in wrong) or "なし")]
+    lines += ["", f"学習から種類ごと抜いた時に、十分集まった種類だと 70% 以上で思いこんだ画像: {shown[0]}/{shown[1]} 枚（{'、'.join(fooled)}）"]
     open(os.path.join(a.out, "report.md"), "w", encoding="utf-8").write("\n".join(lines) + "\n")
     print("\n".join(lines))
 

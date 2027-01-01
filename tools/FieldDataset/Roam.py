@@ -1,5 +1,5 @@
 """記録中の画面を見ながら歩き、ポケモンにぶつかり、色違いでなければ逃げる。Roam.ps1 から使う。
-引数: 秒数 アプリのプロセス番号 記録の親フォルダ [checked] [ways=S-E-N]"""
+引数: 秒数 アプリのプロセス番号 記録の親フォルダ [checked] [ways=S-E-N] [known=species.pt]"""
 import os,sys,time,ctypes,glob,random,cv2,numpy as np,torch
 os.environ.setdefault("RF_HOME","D:/AutoGameAI/models")
 from rfdetr import RFDETRSmall
@@ -151,9 +151,10 @@ def leave(b):
             if field(b): log("にげた"); return True
             if time.time()-t>4 and menu(b): break
     raise Stop("にげられない")
-def main(sec,checked=False,ways=(),walk=25,stay=120):
+def main(sec,checked=False,ways=(),walk=25,stay=120,known=None):
     """ways があれば、その方角へ walk 秒進み、stay 秒探す、を順にくり返す。進む間は、見えたポケモンを追わない。"""
     m=RFDETRSmall(resolution=(576,1024),pretrain_weights="D:/AutoGameAI/models/rf-detr-small.pth")
+    if known: from TrainSpecies import Known; known=Known(m,known); skiplog=0
     u.SetForegroundWindow(ctypes.c_void_p(H)); time.sleep(.3)
     if not front(): raise Stop("アプリを前面にできない")
     # 止まっている間はメニューを開いておく（その間はポケモンがぶつかってこない）。記録を始めてから閉じる。
@@ -190,6 +191,11 @@ def main(sec,checked=False,ways=(),walk=25,stay=120):
             if 565<(x1+x2)/2<715 and y1>300 and h<350: continue  # 自分を、ほかの物とまちがえた枠
             if y2<250: continue
             c.append((h*(.3+s),x1,y1,x2,y2,float(s),int(k)))
+        if known and c and not going:   # もう十分集まった種類は追わない
+            c=sorted(c,reverse=True)[:8]; seen=now
+            old_names=known(b,[x[1:5] for x in c])
+            if any(old_names) and now-skiplog>5: skiplog=now; log("追わない",*[n for n in old_names if n])
+            c=[x for x,n in zip(c,old_names) if not n]
         move=["U"]
         if going and n is not None and now>ignore:
             off=(n+WAYS[ways[leg%len(ways)]]+180)%360-180; hold("U"); chase=0
@@ -226,7 +232,7 @@ def main(sec,checked=False,ways=(),walk=25,stay=120):
                 if stuck%2: turn=turn or random.choice(["CL","CR"]); hold("D"); time.sleep(.4); hold("U",turn); time.sleep(.8); hold("U"); turn=None; chase=0; ignore=time.time()+2
             old,oldt=g,now
 if __name__=="__main__":
-    try: main(float(sys.argv[1]),"checked" in sys.argv,[w for a in sys.argv[4:] if a.startswith("ways=") for w in a[5:].split("-") if w in WAYS]); log("時間になった")
+    try: main(float(sys.argv[1]),"checked" in sys.argv,[w for a in sys.argv[4:] if a.startswith("ways=") for w in a[5:].split("-") if w in WAYS],known=next((a[6:] for a in sys.argv[4:] if a.startswith("known=") and a[6:]),None)); log("時間になった")
     except Stop as e: log("止めた:",e)
     finally:
         hold()
