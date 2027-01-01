@@ -116,7 +116,7 @@ namespace AutoGameApprication
                 // タマゴは残っていないので、すぐに切りかえて始める。
                 _next = null;
                 ApplyTarget(target);
-                StartRun(GameState.FlyToTown, fromDiscord: true);
+                StartRun(GameState.FlyToTown, fromDiscord: true, writeReport: true);
             }
             else
             {
@@ -131,7 +131,7 @@ namespace AutoGameApprication
             }
 
             return ready == ReadyForNext.FromTown
-                ? $"▶️ **{target.Describe}** の孵化を始めました。{repeat}"
+                ? $"▶️ **{target.Describe}** の孵化を始めます。先にゲームのレポートを書きます（書けなければ、止まって知らせます）。{repeat}"
                 : $"▶️ 始めました。残りのタマゴをかえしてから、**{target.Describe}** に切りかえます。{repeat}";
         }
 

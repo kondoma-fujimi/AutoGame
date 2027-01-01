@@ -32,10 +32,19 @@ namespace AutoGameApprication.EggHatching
         /// <summary>ボックスを指定していない親が見つかったボックス（親の呼び名 → 0 始まりの番号）。孵化用のポケモンが無い時に、親を戻す先にする。</summary>
         private readonly Dictionary<string, int> _foundParentBoxes = new();
 
-        /// <summary>タマゴが無くなった時に、次のポケモンへ切りかえる。切りかえたら true。</summary>
-        private bool TrySwitchToNext()
+        /// <summary>
+        /// タマゴが無くなった時に、ゲームのレポートを書いてから、次のポケモンへ切りかえる。切りかえたら true。
+        /// レポートが書けたか確かめられなければ、予約は残したまま止まる。
+        /// </summary>
+        private bool TrySwitchToNext(CancellationToken cancellationToken)
         {
-            if (!SwitchWhenEggsRunOut || TakeNextTarget?.Invoke() is not { } next)
+            if (!SwitchWhenEggsRunOut || HasNextTarget?.Invoke() != true)
+            {
+                return false;
+            }
+
+            WriteReportOrStop(cancellationToken);
+            if (TakeNextTarget?.Invoke() is not { } next)
             {
                 return false;
             }

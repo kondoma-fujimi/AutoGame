@@ -212,7 +212,7 @@ namespace AutoGameApprication.EggHatching
                         throw new HatchPausedException();
                     }
 
-                    if (TrySwitchToNext())
+                    if (TrySwitchToNext(cancellationToken))
                     {
                         return GameState.FlyToTown;
                     }
