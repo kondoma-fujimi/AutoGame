@@ -39,6 +39,25 @@ namespace AutoGameApprication.Navigation
                 .Where(icon => string.IsNullOrEmpty(type) || string.Equals(icon.Kind, Prefix + type, StringComparison.OrdinalIgnoreCase))
                 .ToList();
 
+        /// <summary>もう旗が立っている結晶。旗が印の上の方を隠して一致度が下がるので、旗の指す所だけを低いしきい値で見る。</summary>
+        public static DetectedIcon? FindFlagged(Mat baseBgr, IReadOnlyList<MapIconTemplate> templates, Rect area, string? type = null)
+        {
+            if (FindFlag(baseBgr, area) is not { } flag)
+            {
+                return null;
+            }
+
+            var near = new Rect((int)flag.X - 32, (int)flag.Y - 32, 64, 64);
+            return MapVision.DetectIcons(baseBgr, templates.Where(icon => IsTerastal(icon.Name)).ToList(), near & area, FlaggedThreshold, IconScales)
+                .OrderByDescending(icon => icon.Score)
+                .Where(icon => string.IsNullOrEmpty(type) || string.Equals(icon.Kind, Prefix + type, StringComparison.OrdinalIgnoreCase))
+                .Cast<DetectedIcon?>()
+                .FirstOrDefault();
+        }
+
+        /// <summary>旗の下の印の一致度は 0.56 くらい（別のタイプは 0.43 まで）。</summary>
+        public const double FlaggedThreshold = 0.48;
+
         /// <summary>画面に見える目的地の旗が指している地点。見えなければ null。カーソルの目が下半分に重なっていてもよい。</summary>
         public static Point2d? FindFlag(Mat baseBgr, Rect area)
         {
@@ -109,6 +128,13 @@ namespace AutoGameApprication.Navigation
                 Point2d player = Cursor + _view;
                 WakeCursor(ref current, cancellationToken);
                 List<DetectedIcon> seen = MapTerastal.Detect(current.Bgr, icons, ShiftArea, type);
+                DetectedIcon? weak = null;
+                if (MapTerastal.FindFlagged(current.Bgr, icons, ShiftArea, type) is { } flagged && seen.All(icon => MapVision.Distance(icon.Center, flagged.Center) > 20))
+                {
+                    seen.Add(flagged);
+                    weak = flagged;
+                }
+
                 if (seen.Count == 0)
                 {
                     string wanted = string.IsNullOrEmpty(type) ? "テラスタル" : $"{MapTerastal.NameOf(type)}のテラスタル";
@@ -119,12 +145,13 @@ namespace AutoGameApprication.Navigation
                 _log($"テラスタルが {seen.Count} 個見えます。一番近い{MapTerastal.NameOf(target.Kind)}（{DescribeDirection(target.Center - Cursor)}）に合わせます。");
                 IReadOnlyList<MapIconTemplate> only = icons.Where(icon => icon.Name == target.Kind).ToList();
                 Point2d at = target.Center + _view;
+                double far = weak == target ? MapTerastal.FlaggedThreshold : MapTerastal.IconThreshold, close = Math.Min(far, 0.6);
                 for (int step = 0; step < 30; step++)
                 {
                     Point2d expected = at - _view;
                     // 動いた量の読み違いを、見えている印の場所で直す。カーソルと重なると見えないことがある。
                     double near = MapVision.Distance(expected, Cursor);
-                    DetectedIcon? found = MapVision.DetectIcons(current.Bgr, only, ShiftArea, near < 45 ? 0.6 : MapTerastal.IconThreshold, MapTerastal.IconScales)
+                    DetectedIcon? found = MapVision.DetectIcons(current.Bgr, only, ShiftArea, near < 45 ? close : far, MapTerastal.IconScales)
                         .Where(icon => MapVision.Distance(icon.Center, expected) <= 45)
                         .OrderBy(icon => MapVision.Distance(icon.Center, expected))
                         .Cast<DetectedIcon?>()

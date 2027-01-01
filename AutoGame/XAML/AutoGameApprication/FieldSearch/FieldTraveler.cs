@@ -41,8 +41,8 @@ namespace AutoGameApprication.FieldSearch
         /// <summary>結晶はすり抜けられない。これより近くで進めなくなったら、前に着いたとみなす。</summary>
         private const double TouchDistance = 12;
 
-        /// <summary>ジャンプから次のジャンプまで。滑空中に B を押すと落ちるので、短くしすぎない。</summary>
-        private const int JumpInterval = 6000;
+        /// <summary>ジャンプから次のジャンプまで。滑空中なら一度落ちるが、次の B でまた滑空する。</summary>
+        private const int JumpInterval = 3500;
 
         /// <summary>ジャンプの B から、滑空の B まで。</summary>
         private const int GlideDelay = 450;
@@ -85,6 +85,9 @@ namespace AutoGameApprication.FieldSearch
 
         /// <summary>旗や結晶の位置で最後に直してから、測れずに見込みで数えた長さ。</summary>
         private double _guessed;
+
+        /// <summary>戦闘などで、フィールドの画面でなかった時間の合計。制限時間に入れない。</summary>
+        private long _waited;
         private double _north;
         private long _lastRead;
         private int _flagSeen;
@@ -124,10 +127,11 @@ namespace AutoGameApprication.FieldSearch
             try
             {
                 EnsureRiding(cancellationToken);
+                _waited = 0;
                 long start = _pad.NowMilliseconds;
                 for (int round = 0; ; round++)
                 {
-                    long left = (long)TimeLimit.TotalMilliseconds - (_pad.NowMilliseconds - start);
+                    long left = (long)TimeLimit.TotalMilliseconds - (_pad.NowMilliseconds - start - _waited);
                     if (left <= 0)
                     {
                         throw new NavigationException($"時間内に着けませんでした（残り {MinimapView.Length(_remaining):F0}）。");
@@ -163,7 +167,8 @@ namespace AutoGameApprication.FieldSearch
             double nearest = double.MaxValue, best = double.MaxValue;
             Point2d detour = default;
             int attempt = 0, remounts = 0;
-            while (_pad.NowMilliseconds - start < timeLimit)
+            long waitedBefore = _waited;
+            while (_pad.NowMilliseconds - start - (_waited - waitedBefore) < timeLimit)
             {
                 if (!Read(cancellationToken))
                 {
@@ -171,8 +176,9 @@ namespace AutoGameApprication.FieldSearch
                     WaitForField(cancellationToken);
                     progressAt = walkingFrom = _pad.NowMilliseconds;
                     _speed = default;
-                    dashAt = progressAt + 500;
-                    jumpAt = progressAt + 1500;
+                    dashAt = progressAt;
+                    // 逃げたばかりの相手が近くにいるので、すぐに飛んで離れる。
+                    jumpAt = progressAt + 250;
                     continue;
                 }
 
@@ -404,6 +410,7 @@ namespace AutoGameApprication.FieldSearch
             {
                 if (Read(cancellationToken))
                 {
+                    _waited += _pad.NowMilliseconds - left;
                     return;
                 }
 

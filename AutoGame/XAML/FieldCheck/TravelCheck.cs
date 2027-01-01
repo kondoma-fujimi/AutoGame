@@ -23,7 +23,7 @@ internal static class TravelCheck
             List<DetectedIcon> found = MapTerastal.Detect(screen, icons, area);
             long milliseconds = clock.ElapsedMilliseconds;
             Point2d? flag = MapTerastal.FindFlag(screen, area);
-            Console.WriteLine($"{Path.GetFileName(path)}: 結晶 {found.Count} 個（{milliseconds} ミリ秒）{string.Join("、", found.Select(icon => $"{MapTerastal.NameOf(icon.Kind)} {icon.Score:F2}"))} 旗 {(flag is { } at ? $"({at.X:F0}, {at.Y:F0})" : "なし")}");
+            Console.WriteLine($"{Path.GetFileName(path)}: 結晶 {found.Count} 個（{milliseconds} ミリ秒）{string.Join("、", found.Select(icon => $"{MapTerastal.NameOf(icon.Kind)} {icon.Score:F2}"))} 旗 {(flag is { } at ? $"({at.X:F0}, {at.Y:F0})" : "なし")} 旗の下 {(MapTerastal.FindFlagged(screen, icons, area) is { } under ? $"{MapTerastal.NameOf(under.Kind)} {under.Score:F2}" : "なし")}");
             foreach (DetectedIcon icon in found)
             {
                 Cv2.Circle(screen, icon.Center.ToPoint(), 24, new Scalar(0, 0, 255), 2);

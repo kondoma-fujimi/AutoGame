@@ -47,7 +47,8 @@ namespace AutoGameApprication.Navigation
                     _log($"色違いの演出はありませんでした（黄色い星 {pad.Encounter.Brightest:P2}）。");
                     try
                     {
-                        return battle.HandleBattle(token);
+                        battle.EscapeQuickly(token);
+                        return true;
                     }
                     catch (HatchStepException exception)
                     {
