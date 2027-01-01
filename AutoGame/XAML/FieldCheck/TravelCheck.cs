@@ -133,7 +133,7 @@ internal static class TravelCheck
             List<Point2d> found = MinimapView.FindCrystals(screen, 0, icons);
             flags += flag is null ? 0 : 1;
             crystals += found.Count > 0 ? 1 : 0;
-            Console.WriteLine($"{Path.GetFileName(file)}: 旗 {(flag is { } at ? $"({at.X:F0}, {at.Y:F0}) 長さ {MinimapView.Length(at):F0}" : "なし")} 結晶 {string.Join(" ", found.Select(c => $"({c.X:F0}, {c.Y:F0})"))} 輪 {FlightRing.Measure(screen):F1}{(FieldScreen.IsMessage(screen) ? " 窓" : "")} {clock.ElapsedMilliseconds}ms");
+            Console.WriteLine($"{Path.GetFileName(file)}: 旗 {(flag is { } at ? $"({at.X:F0}, {at.Y:F0}) 長さ {MinimapView.Length(at):F0}" : "なし")} 結晶 {string.Join(" ", found.Select(c => $"({c.X:F0}, {c.Y:F0})"))} 輪 {FlightRing.Measure(screen):F1}{(FieldScreen.IsMessage(screen) ? " 窓" : "")} 赤さ {RideKeeper.Measure(screen):F1} {clock.ElapsedMilliseconds}ms");
         }
 
         Console.WriteLine($"フィールド {field} 枚、旗 {flags} 枚、結晶 {crystals} 枚");
@@ -141,7 +141,7 @@ internal static class TravelCheck
     }
 
     /// <summary>作り物のフィールドで、目的地まで着けるかをくり返し確かめる。</summary>
-    public static int Travel(string mapPath, int count, bool showFlag, bool walls, TravelStyle style, string flight)
+    public static int Travel(string mapPath, int count, bool showFlag, bool walls, TravelStyle style, string flight, bool drop)
     {
         using Mat small = Cv2.ImRead(mapPath);
         using var world = new Mat();
@@ -151,7 +151,7 @@ internal static class TravelCheck
         Parallel.For(1, count + 1, new ParallelOptions { MaxDegreeOfParallelism = 4 }, seed =>
         {
             var random = new Random(seed);
-            using var field = new SimulatedField(world, random, showFlag, walls, flight);
+            using var field = new SimulatedField(world, random, showFlag, walls, flight, drop);
             var messages = new List<string>();
             var traveler = new FieldTraveler(field, messages.Add) { Style = style, Crystals = showFlag ? field.Crystals : null, Remeasure = _ => field.ToTarget * (1 + random.NextDouble() * 0.02) };
             string result;
@@ -171,7 +171,7 @@ internal static class TravelCheck
 
             lock (small)
             {
-                Console.WriteLine($"{seed}: 距離 {field.StartDistance:F0} → 残り {MinimapView.Length(field.ToTarget):F1}、{field.NowMilliseconds / 1000.0:F0} 秒、壁に当たった {field.Blocked / 1000.0:F0} 秒、地上 {field.OnGround / 1000.0:F0} 秒、乗っている={field.Riding}、{result}");
+                Console.WriteLine($"{seed}: 距離 {field.StartDistance:F0} → 残り {MinimapView.Length(field.ToTarget):F1}、{field.NowMilliseconds / 1000.0:F0} 秒、壁に当たった {field.Blocked / 1000.0:F0} 秒、地上 {field.OnGround / 1000.0:F0} 秒、乗っている={field.Riding}、歩いた {field.OnFoot / 1000.0:F0} 秒、{result}");
                 if (result != "着いた" || Environment.GetEnvironmentVariable("TRAVEL_LOG") is not null)
                 {
                     messages.ForEach(message => Console.WriteLine("   " + message));
@@ -195,6 +195,8 @@ internal static class TravelCheck
         private ushort _buttons;
         private double _leftX, _leftY, _rightX;
         private readonly string _flight;
+        private readonly bool _drop;
+        private readonly Random _random;
         private bool _dashing;
         private bool _flying;
         private bool _gliding;
@@ -203,9 +205,12 @@ internal static class TravelCheck
         private long _ringUntil;
         private bool _arrived;
 
-        public SimulatedField(Mat world, Random random, bool showFlag, bool walls, string flight)
+        public SimulatedField(Mat world, Random random, bool showFlag, bool walls, string flight, bool drop)
         {
             _flight = flight;
+            _drop = drop;
+            _random = new Random(random.Next());
+            _dropAt = 12000;
             _world = world;
             _showFlag = showFlag;
             do
@@ -250,6 +255,11 @@ internal static class TravelCheck
 
         /// <summary>地面にいた時間。ポケモンにぶつかるおそれがある。</summary>
         public double OnGround { get; private set; }
+
+        /// <summary>乗らずにいた時間。</summary>
+        public double OnFoot { get; private set; }
+
+        private long _dropAt;
         public long NowMilliseconds { get; private set; }
 
         public void Send(ushort buttons, byte leftX, byte leftY, byte rightX)
@@ -295,6 +305,15 @@ internal static class TravelCheck
                 NowMilliseconds += 10;
                 _heading += (_rightX + (_flying ? _leftX * 0.26 : 0)) * 95 * 0.01;
                 OnGround += _height <= 0 ? 10 : 0;
+                OnFoot += Riding ? 0 : 10;
+                // 戦闘や落下の後のように、途中で歩きになる。段差は、乗っていてジャンプすれば登れる。
+                if (_drop && NowMilliseconds >= _dropAt && _height <= 0)
+                {
+                    _dropAt = NowMilliseconds + 12000 + _random.Next(10000);
+                    Riding = false;
+                    _dashing = false;
+                }
+
                 _rise = _flying ? -_leftY * 8 : _gliding ? -1.5 : _rise - 0.25;
                 _height = Math.Min(60, _height + _rise * 0.01);
                 if (_height <= 0)
@@ -327,7 +346,7 @@ internal static class TravelCheck
 
                 double speed = (Riding ? _dashing ? 16 : 10 : 5) * Math.Min(1, push);
                 Point2d move = MinimapView.Turn(new Point2d(_leftX, _leftY) * (speed * 0.01 / push), _heading);
-                if (_walls.Any(wall => Crosses(_at, _at + move, wall.From, wall.To)))
+                if (!(_drop && Riding && _height > 1) && _walls.Any(wall => Crosses(_at, _at + move, wall.From, wall.To)))
                 {
                     Blocked += 10;
                     continue;
@@ -367,6 +386,8 @@ internal static class TravelCheck
                 from.CopyTo(to, part);
             }
 
+            // 主人公の体。コライドンに乗ると赤い所が大きい。
+            Cv2.Rectangle(screen, Riding ? new Rect(590, 480, 100, 70) : new Rect(620, 500, 40, 35), new Scalar(40, 50, 190), -1);
             if (NowMilliseconds < _ringUntil)
             {
                 Cv2.Circle(screen, 640, 340, 280, Scalar.All(255), 8);
