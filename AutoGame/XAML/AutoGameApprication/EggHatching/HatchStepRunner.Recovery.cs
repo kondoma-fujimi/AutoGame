@@ -34,7 +34,7 @@ namespace AutoGameApprication.EggHatching
             var retries = new Dictionary<GameState, int>();
             if (CloseScreensFirst)
             {
-                RecoverToField(cancellationToken);
+                CloseScreensBeforeStart(cancellationToken);
             }
 
             while (state != GameState.Completed)
@@ -43,6 +43,7 @@ namespace AutoGameApprication.EggHatching
                 onStep?.Invoke(state);
                 try
                 {
+                    state = PauseOrContinue(state, cancellationToken);
                     GameState next = Run(state, cancellationToken);
                     retries.Remove(state);
                     state = next;

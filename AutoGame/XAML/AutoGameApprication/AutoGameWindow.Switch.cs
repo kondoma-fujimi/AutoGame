@@ -1,0 +1,169 @@
+using AutoGameApprication.Automation;
+using AutoGameApprication.EggHatching;
+using AutoGameApprication.FieldSearch;
+using AutoGameApprication.PokemonData;
+
+namespace AutoGameApprication
+{
+    // Discord の「/開始」。卵孵化とフィールドの色違い探しを、切りのいい所で止めてから切りかえる。
+    // 色違い候補が出ている時や、エラーで止まったままの時は、画面を動かすと失うおそれがあるので切りかえない。
+    public partial class AutoGameWindow
+    {
+        /// <summary>切りかえ先。</summary>
+        private sealed record PendingSwitch(bool Field, NextHatchTarget? Target)
+        {
+            public string Describe => Field ? "フィールドの色違い探し" : Target is null ? "自動孵化" : $"{Target.Describe} の孵化";
+        }
+
+        /// <summary>切りのいい所を待っている切りかえ。</summary>
+        private volatile PendingSwitch? _switch;
+
+        /// <summary>止まったまま、人が確かめるまで触らない方がよいわけ（色違い候補・エラー）。無ければ null。アプリで始めると消える。</summary>
+        private string? _attention;
+
+        /// <param name="controllerBusy">どこかがコントローラーを自動で動かしているか。</param>
+        public string SwitchFromDiscord(bool field, string? pokemon, string? parent, bool controllerBusy)
+        {
+            NextHatchTarget? target = null;
+            if (!field && (!string.IsNullOrWhiteSpace(pokemon) || !string.IsNullOrWhiteSpace(parent)))
+            {
+                GameSettings settings = _mainWindow.Settings;
+                target = NextHatchTarget.Create(pokemon, parent, PokemonDatabase.ForGame(settings.GameTitleId), settings.GameTitle, out string error);
+                if (target is null)
+                {
+                    return $"❌ {(string.IsNullOrWhiteSpace(pokemon) ? "「親」だけでなく「ポケモン」も選んでください。" : error)}";
+                }
+            }
+
+            var change = new PendingSwitch(field, target);
+            if (IsRunning && _runCancellation!.IsCancellationRequested)
+            {
+                return "今止めている途中です。少し待ってからもう一度送ってください。";
+            }
+
+            if (field ? FieldPanel.IsRunning : IsRunning)
+            {
+                // 頼んだ方がもう動いている。反対への切りかえを待っていたら、それをやめて続ける。
+                bool waiting = CancelSwitch();
+                return waiting ? "切りかえをやめて、今のまま続けます。"
+                    : field ? "フィールドの色違い探しは、もう動いています。"
+                    : target is null ? "自動孵化は、もう動いています。"
+                    : "自動孵化は、もう動いています。ポケモンを変えるには「/次」を使ってください（色違いが出た後に切りかわります）。";
+            }
+
+            if (IsRunning || FieldPanel.IsRunning)
+            {
+                if (IsRunning ? _runner?.ShinyKept > 0 : FieldPanel.ShinySeen)
+                {
+                    return "✨ 色違いの候補が出ているので、今は切りかえられません。";
+                }
+
+                _switch = change;
+                if (FieldPanel.IsRunning)
+                {
+                    FieldPanel.RequestStopAtBoundary();
+                }
+
+                AppLog.Write($"Discord から切りかえを頼まれました: {change.Describe}");
+                return $"🔀 切りのいい所で止めて、**{change.Describe}** を始めます。始まったら知らせます。" +
+                       (field ? "\n手持ちのタマゴをかえしてから止まるので、時間がかかることがあります。" : "");
+            }
+
+            if (_attention is not null)
+            {
+                return $"⚠️ 止まったままの画面を確かめるまで、今は切りかえられません。\n{_attention}" +
+                       (_readyForNext != ReadyForNext.No ? "\n孵化を続けるなら「/次」を使えます。" : "");
+            }
+
+            if (controllerBusy)
+            {
+                return "アプリのほかの画面が Switch を操作しているので、今は始められません。";
+            }
+
+            return StartSwitch(change) is { } failure ? $"⚠️ 始められませんでした: {failure}" : $"▶️ **{change.Describe}** を始めました。";
+        }
+
+        /// <summary>切りかえ先を始める。始められなければ、そのわけを返す。</summary>
+        private string? StartSwitch(PendingSwitch change)
+        {
+            ShowMode(change.Field);
+            if (change.Field)
+            {
+                return FieldPanel.TryStart();
+            }
+
+            if (change.Target is { } target)
+            {
+                ApplyTarget(target);
+            }
+
+            StartRun(GameState.FlyToTown, fromDiscord: true);
+            return IsRunning ? null : MessageText.Text;
+        }
+
+        /// <summary>待っている切りかえをやめる。待っていたら true。</summary>
+        private bool CancelSwitch()
+        {
+            bool waiting = _switch is not null;
+            _switch = null;
+            FieldPanel.CancelStopRequest();
+            return waiting;
+        }
+
+        /// <summary>孵化を切りのいい所で止めるか（工程のスレッドから呼ばれる）。色違いを残した後は、切りかえずに続ける。</summary>
+        private bool IsPauseRequested(HatchStepRunner runner)
+        {
+            if (_switch is not { Field: true } change)
+            {
+                return false;
+            }
+
+            if (runner.ShinyKept == 0)
+            {
+                return true;
+            }
+
+            _switch = null;
+            DiscordWebhookNotifier.Instance.NotifyReply($"✨ 色違いの候補が出たので、{change.Describe}への切りかえをやめて、孵化を続けます。");
+            return false;
+        }
+
+        private void OnFieldSearchRunningChanged()
+        {
+            // 色違い探しを動かした後は、孵化が止まった時と場所も画面も違うので、「/次」ですぐには始めない。
+            _readyForNext = ReadyForNext.No;
+            if (FieldPanel.IsRunning)
+            {
+                _attention = null;
+            }
+        }
+
+        private void OnFieldSearchFinished(FieldSearchEnd end, string message)
+        {
+            _attention = end is FieldSearchEnd.Shiny or FieldSearchEnd.Error ? message : null;
+            ContinueSwitch(end == FieldSearchEnd.Finished, message);
+        }
+
+        private void OnHatchFinished(Exception? failure, string message) =>
+            ContinueSwitch(failure is HatchPausedException || (failure is null && _attention is null), message);
+
+        /// <summary>前の操作が終わった後に、待っていた切りかえを行う。切りのいい所で終わっていなければ、やめて知らせる。</summary>
+        private void ContinueSwitch(bool clean, string message)
+        {
+            if (_switch is not { } change)
+            {
+                return;
+            }
+
+            _switch = null;
+            string? failure = !clean ? message
+                : IsRunning || FieldPanel.IsRunning ? "ほかの操作が動いています。"
+                : StartSwitch(change);
+            string result = failure is null
+                ? $"▶️ **{change.Describe}** に切りかえて、始めました。"
+                : $"⚠️ **{change.Describe}** に切りかえられませんでした: {failure}";
+            AppLog.Write(result);
+            DiscordWebhookNotifier.Instance.NotifyReply($"{result}\n時刻: {DateTime.Now:yyyy-MM-dd HH:mm}");
+        }
+    }
+}

@@ -1098,15 +1098,15 @@ namespace AutoGameApprication.EggHatching
                     Warn(reason);
                 }
             }
-            while (DateTimeOffset.UtcNow < end);
+            while (DateTimeOffset.UtcNow < end && !IsPauseRequested);
 
-            if (_ocr is { IsAvailable: true } && _eggsThisPower == 0)
+            if (_ocr is { IsAvailable: true } && _eggsThisPower == 0 && !IsPauseRequested)
             {
                 // 受け取ったタマゴが 0 個なら、孵化の準備でボックスを全部探しても無駄なので、ここで止めて知らせる。
                 throw new HatchStopException("タマゴパワーが続いた間に、バスケットからタマゴを 1 個も受け取れませんでした。ボックスは探さずに止めます。親の組み合わせ、タマゴパワー、バスケットの前へ歩くルートを確認してください。");
             }
 
-            _log($"タマゴパワーが切れたので、バスケットの確認を終わります（{cycle} 回確かめました）。");
+            _log($"{(DateTimeOffset.UtcNow < end ? "切りかえを頼まれた" : "タマゴパワーが切れた")}ので、バスケットの確認を終わります（{cycle} 回確かめました）。");
             EnsurePicnic("受け取った後", cancellationToken);
         }
 

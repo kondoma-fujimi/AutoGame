@@ -16,12 +16,15 @@ namespace AutoGameApprication.EggHatching
         /// <summary>次に孵化させるポケモンを決める。parent が空なら、そのポケモン自身を親にする。</summary>
         Task<string> SetNextAsync(string pokemon, string? parent);
 
+        /// <summary>卵孵化（field が false）かフィールドの色違い探し（true）を始める。もう片方が動いていれば、切りのいい所で止めて切りかえる。</summary>
+        Task<string> StartAsync(bool field, string? pokemon, string? parent);
+
         /// <summary>入力の候補に出すポケモン（今のゲームに出るもの）。</summary>
         IReadOnlyList<PokemonEntry> Candidates { get; }
     }
 
     /// <summary>
-    /// Discord の Bot で「/状態」「/停止」「/次」を受ける。PC から Discord へつなぐので、ルーターの設定やサーバーは要らない。
+    /// Discord の Bot で「/状態」「/停止」「/開始」「/次」を受ける。PC から Discord へつなぐので、ルーターの設定やサーバーは要らない。
     /// 受け付けるのは、通知の設定に入れたユーザー ID の人だけ。メッセージの中身は読まない（特権インテントは使わない）。
     /// トークンとユーザー ID はログに出さない。
     /// </summary>
@@ -32,6 +35,9 @@ namespace AutoGameApprication.EggHatching
         public const string StatusCommand = "状態";
         public const string StopCommand = "停止";
         public const string NextCommand = "次";
+        public const string StartCommand = "開始";
+        private const string HatchSubcommand = "孵化";
+        private const string FieldSubcommand = "色違い探し";
         private const string PokemonOption = "ポケモン";
         private const string ParentOption = "親";
 
@@ -213,6 +219,14 @@ namespace AutoGameApprication.EggHatching
         {
             new SlashCommandBuilder().WithName(StatusCommand).WithDescription("自動孵化の今の様子を見る").Build(),
             new SlashCommandBuilder().WithName(StopCommand).WithDescription("動いている自動孵化・色違い探しを止める").Build(),
+            new SlashCommandBuilder().WithName(StartCommand).WithDescription("自動孵化か、フィールドの色違い探しに切りかえて始める")
+                .AddOption(new SlashCommandOptionBuilder().WithName(HatchSubcommand).WithDescription("自動孵化を始める（色違い探しは切りのいい所で止める）")
+                    .WithType(ApplicationCommandOptionType.SubCommand)
+                    .AddOption(PokemonOption, ApplicationCommandOptionType.String, "孵化させるポケモン（省くと、アプリで選んであるポケモン）", isRequired: false, isAutocomplete: true)
+                    .AddOption(ParentOption, ApplicationCommandOptionType.String, "親にするポケモン（進化した後のポケモンを親にする時だけ）", isRequired: false, isAutocomplete: true))
+                .AddOption(new SlashCommandOptionBuilder().WithName(FieldSubcommand).WithDescription("フィールドの色違い探しを始める（孵化は切りのいい所で止める）")
+                    .WithType(ApplicationCommandOptionType.SubCommand))
+                .Build(),
             new SlashCommandBuilder().WithName(NextCommand).WithDescription("色違いが生まれた後、次に孵化させるポケモンを決める")
                 .AddOption(PokemonOption, ApplicationCommandOptionType.String, "次に孵化させるポケモン（「取り消し」で予約を消す）", isRequired: true, isAutocomplete: true)
                 .AddOption(ParentOption, ApplicationCommandOptionType.String, "親にするポケモン（進化した後のポケモンを親にする時だけ）", isRequired: false, isAutocomplete: true)
@@ -265,12 +279,14 @@ namespace AutoGameApprication.EggHatching
 
         private static Task<string> ExecuteAsync(IDiscordCommandHandler handler, SocketSlashCommand command)
         {
-            string? Option(string name) => command.Data.Options.FirstOrDefault(option => option.Name == name)?.Value as string;
+            SocketSlashCommandDataOption? sub = command.Data.Options.FirstOrDefault(option => option.Type == ApplicationCommandOptionType.SubCommand);
+            string? Option(string name) => (sub?.Options ?? command.Data.Options).FirstOrDefault(option => option.Name == name)?.Value as string;
             AppLog.Write($"[Discord Bot] 「/{command.CommandName}」を受けました。");
             return command.CommandName switch
             {
                 StatusCommand => handler.GetStatusAsync(),
                 StopCommand => handler.StopAsync(),
+                StartCommand => handler.StartAsync(sub?.Name == FieldSubcommand, Option(PokemonOption), Option(ParentOption)),
                 NextCommand => handler.SetNextAsync(Option(PokemonOption) ?? string.Empty, Option(ParentOption)),
                 _ => Task.FromResult("知らないコマンドです。")
             };

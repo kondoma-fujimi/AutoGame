@@ -184,6 +184,16 @@ namespace AutoGameApprication.EggHatching
             _ = Task.Run(async () => AppLog.Write(await SendAsync(url, content.Length > 1900 ? content[..1900] + "…" : content, imagePath, settings.MentionUserId)));
         }
 
+        /// <summary>Discord から頼まれたことの結果。頼んだ人が待っているので、「知らせる時」の設定によらず送る。</summary>
+        public void NotifyReply(string content)
+        {
+            NotificationSettings settings = NotificationSettings.Load();
+            if (settings.Enabled && settings.GetWebhook() is { } url)
+            {
+                _ = Task.Run(async () => AppLog.Write(await SendAsync(url, content.Length > 1900 ? content[..1900] + "…" : content, null, settings.MentionUserId)));
+            }
+        }
+
         private static bool ShouldSend(NotificationSettings settings, HatchStatus status) => status.State switch
         {
             "completed" => settings.OnCompleted,
