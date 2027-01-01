@@ -24,7 +24,7 @@ namespace AutoGameApprication.FieldSearch
     /// 向きは、マップで測った目的地までの長さから動いた量（ミニマップの絵のずれ）を引いて求め、ミニマップに旗が見えればその位置で直す。
     /// くり返しジャンプして滑空し、地面にいるポケモンにぶつかりにくくする。近づかなくなったら、ジャンプ、回り道の順に試す。
     /// </summary>
-    public sealed class FieldTraveler
+    public sealed partial class FieldTraveler
     {
         /// <summary>右スティックをいっぱいに倒した時に、1 秒で回る角度。</summary>
         private const double TurnSpeed = 95;
@@ -167,6 +167,7 @@ namespace AutoGameApprication.FieldSearch
             double nearest = double.MaxValue, best = double.MaxValue;
             Point2d detour = default;
             int attempt = 0, remounts = 0;
+            ResetFlight();
             long waitedBefore = _waited;
             while (_pad.NowMilliseconds - start - (_waited - waitedBefore) < timeLimit)
             {
@@ -179,6 +180,7 @@ namespace AutoGameApprication.FieldSearch
                     dashAt = progressAt;
                     // 逃げたばかりの相手が近くにいるので、すぐに飛んで離れる。
                     jumpAt = progressAt + 250;
+                    ResetFlight();
                     continue;
                 }
 
@@ -190,6 +192,7 @@ namespace AutoGameApprication.FieldSearch
                     || (crystal && distance <= TouchDistance && now > detourUntil && now - progressAt > 3000))
                 {
                     Stop();
+                    ResetFlight();
                     if (_flagMissing > 8 && (!crystal || _guessed > 8) && distance <= ArriveDistance && Remeasure?.Invoke(cancellationToken) is { } measured && MinimapView.Length(measured) > ArriveDistance * 1.5)
                     {
                         // 旗を見ずに着いた時は、数えた長さのずれをマップで確かめる。
@@ -239,8 +242,19 @@ namespace AutoGameApprication.FieldSearch
                     detourUntil = now + length;
                     progressAt = detourUntil;
                     jumpAt = now;
+                    ClimbAgain(now);
                     // 離れてから戻る分を、近づいたと数えられるようにする。
                     nearest = double.MaxValue;
+                }
+
+                if (Fly(now, distance, now <= detourUntil ? detour : _remaining, cancellationToken))
+                {
+                    walkingFrom = now;
+                    // 降りた後は、次のジャンプまで少し待つ。
+                    jumpAt = now + 1500;
+                    dashAt = long.MinValue / 2;
+                    _pad.Wait(40, cancellationToken);
+                    continue;
                 }
 
                 bool near = distance < SlowDistance && now > detourUntil;
@@ -347,11 +361,13 @@ namespace AutoGameApprication.FieldSearch
 
             if (read is not null && _odometer.Update(screen, north) is { } moved)
             {
+                _measuredAt = now;
                 _remaining -= moved;
                 _moved += moved;
                 if (seconds > 0)
                 {
                     _speed = _speed * 0.8 + moved * (0.2 / seconds);
+                    _pace = _pace * 0.8 + MinimapView.Length(moved) * (0.2 / seconds);
                 }
             }
             else

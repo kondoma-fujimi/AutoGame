@@ -18,7 +18,7 @@ namespace AutoGameApprication.Navigation
         /// 一番近いテラスタル（type を渡すとそのタイプ）に旗を立て、そこまで移動する。着いたら結晶の前で止まる（調べない）。
         /// 途中で戦闘になったら、始まりの演出を全部見て色違いでないと分かった時だけ逃げて続ける。それ以外は逃げずに止める。
         /// </summary>
-        public void GoToTerastal(string? type, GameSettings settings, CancellationToken cancellationToken)
+        public void GoToTerastal(string? type, TravelStyle style, GameSettings settings, CancellationToken cancellationToken)
         {
             (Point2d toTarget, string kind) = FlagTerastal(type, cancellationToken);
             List<MapIconTemplate> icons = MapIconTemplate.LoadDefault(allLockIcons: true).Where(icon => icon.Name == kind).ToList();
@@ -26,6 +26,7 @@ namespace AutoGameApprication.Navigation
             var pad = new FieldPad(this);
             var traveler = new FieldTraveler(pad, _log)
             {
+                Style = style,
                 Interrupted = (left, token) =>
                 {
                     if (!battle.IsBattle(token))

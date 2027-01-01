@@ -141,7 +141,7 @@ internal static class TravelCheck
     }
 
     /// <summary>作り物のフィールドで、目的地まで着けるかをくり返し確かめる。</summary>
-    public static int Travel(string mapPath, int count, bool showFlag, bool walls)
+    public static int Travel(string mapPath, int count, bool showFlag, bool walls, TravelStyle style, string flight)
     {
         using Mat small = Cv2.ImRead(mapPath);
         using var world = new Mat();
@@ -151,9 +151,9 @@ internal static class TravelCheck
         Parallel.For(1, count + 1, new ParallelOptions { MaxDegreeOfParallelism = 4 }, seed =>
         {
             var random = new Random(seed);
-            using var field = new SimulatedField(world, random, showFlag, walls);
+            using var field = new SimulatedField(world, random, showFlag, walls, flight);
             var messages = new List<string>();
-            var traveler = new FieldTraveler(field, messages.Add) { Crystals = showFlag ? field.Crystals : null, Remeasure = _ => field.ToTarget * (1 + random.NextDouble() * 0.02) };
+            var traveler = new FieldTraveler(field, messages.Add) { Style = style, Crystals = showFlag ? field.Crystals : null, Remeasure = _ => field.ToTarget * (1 + random.NextDouble() * 0.02) };
             string result;
             try
             {
@@ -171,8 +171,8 @@ internal static class TravelCheck
 
             lock (small)
             {
-                Console.WriteLine($"{seed}: 距離 {field.StartDistance:F0} → 残り {MinimapView.Length(field.ToTarget):F1}、{field.NowMilliseconds / 1000.0:F0} 秒、壁に当たった {field.Blocked / 1000.0:F0} 秒、乗っている={field.Riding}、{result}");
-                if (result != "着いた")
+                Console.WriteLine($"{seed}: 距離 {field.StartDistance:F0} → 残り {MinimapView.Length(field.ToTarget):F1}、{field.NowMilliseconds / 1000.0:F0} 秒、壁に当たった {field.Blocked / 1000.0:F0} 秒、地上 {field.OnGround / 1000.0:F0} 秒、乗っている={field.Riding}、{result}");
+                if (result != "着いた" || Environment.GetEnvironmentVariable("TRAVEL_LOG") is not null)
                 {
                     messages.ForEach(message => Console.WriteLine("   " + message));
                 }
@@ -194,11 +194,17 @@ internal static class TravelCheck
         private double _heading;
         private ushort _buttons;
         private double _leftX, _leftY, _rightX;
+        private readonly string _flight;
         private bool _dashing;
+        private bool _flying;
+        private bool _gliding;
+        private double _height;
+        private double _rise;
         private bool _arrived;
 
-        public SimulatedField(Mat world, Random random, bool showFlag, bool walls)
+        public SimulatedField(Mat world, Random random, bool showFlag, bool walls, string flight)
         {
+            _flight = flight;
             _world = world;
             _showFlag = showFlag;
             do
@@ -240,6 +246,9 @@ internal static class TravelCheck
 
         public bool Riding { get; private set; }
         public double Blocked { get; private set; }
+
+        /// <summary>地面にいた時間。ポケモンにぶつかるおそれがある。</summary>
+        public double OnGround { get; private set; }
         public long NowMilliseconds { get; private set; }
 
         public void Send(ushort buttons, byte leftX, byte leftY, byte rightX)
@@ -251,6 +260,21 @@ internal static class TravelCheck
             {
                 Riding = !Riding;
                 _dashing = false;
+            }
+
+            if (Riding && (pressed & SwitchButton.B.ToMask()) != 0)
+            {
+                // 飛行中と滑空中の B は落ちる。地面ではジャンプ、落ちている間は滑空。
+                _gliding = !_flying && !_gliding && _height > 0;
+                _rise = _height > 0 ? 0 : 9;
+                _flying = false;
+            }
+
+            // 始めるボタンがちがう（wrong）と、何も起きない。
+            if (_gliding && _flight != "wrong" && (pressed & (SwitchButton.ZR.ToMask() | SwitchButton.LeftStickClick.ToMask())) != 0)
+            {
+                _flying = true;
+                _gliding = false;
             }
 
             _dashing |= Riding && (pressed & SwitchButton.LeftStickClick.ToMask()) != 0;
@@ -267,7 +291,29 @@ internal static class TravelCheck
             for (int t = 0; t < milliseconds; t += 10)
             {
                 NowMilliseconds += 10;
-                _heading += _rightX * 95 * 0.01;
+                _heading += (_rightX + (_flying ? _leftX * 0.8 : 0)) * 95 * 0.01;
+                OnGround += _height <= 0 ? 10 : 0;
+                _rise = _flying ? (_flight == "inverted" ? _leftY : -_leftY) * 8 : _gliding ? -1.5 : _rise - 0.25;
+                _height = Math.Min(60, _height + _rise * 0.01);
+                if (_height <= 0)
+                {
+                    _height = _rise = 0;
+                    _flying = _gliding = false;
+                }
+
+                if (_flying)
+                {
+                    Point2d ahead = MinimapView.Turn(new Point2d(0, -0.2), _heading);
+                    if (_height < 12 && _walls.Any(wall => Crosses(_at, _at + ahead, wall.From, wall.To)))
+                    {
+                        Blocked += 10;
+                        continue;
+                    }
+
+                    _at += ahead;
+                    continue;
+                }
+
                 double push = Math.Sqrt(_leftX * _leftX + _leftY * _leftY);
                 if (push < 0.1)
                 {

@@ -20,6 +20,7 @@
     <Compile Include="..\AutoGameApprication\FieldSearch\FieldWatcher.cs" Link="Shared\FieldWatcher.cs" />
     <Compile Include="..\AutoGameApprication\FieldSearch\MinimapView.cs" Link="Shared\MinimapView.cs" />
     <Compile Include="..\AutoGameApprication\FieldSearch\FieldTraveler.cs" Link="Shared\FieldTraveler.cs" />
+    <Compile Include="..\AutoGameApprication\FieldSearch\FieldTraveler.Flight.cs" Link="Shared\FieldTraveler.Flight.cs" />
     <!-- テラスタルの印と旗（MapTerastal）が、マップの操作（MapNavigator）と画面判定を使う -->
     <Compile Include="..\AutoGameApprication\Navigation\Map*.cs" Link="Shared\Navigation\%(Filename)%(Extension)" />
     <Compile Include="..\AutoGameApprication\Navigation\NavigationImages.cs" Link="Shared\Navigation\NavigationImages.cs" />

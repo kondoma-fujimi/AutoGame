@@ -27,6 +27,7 @@ dotnet run -c Release -- odometer lake_island.png 画像フォルダー 出力�
 
 # 作り物のフィールドで、旗の所まで着けるかを 16 回試す（--walls で崖を置く）
 dotnet run -c Release -- travel ..\AutoGameApprication\VisionTemplates\SV\map_clickable.png 16 --walls
+dotnet run -c Release -- travel ..\AutoGameApprication\VisionTemplates\SV\map_clickable.png 16 --fly
 ```
 
 画像は 1 秒 5 枚で記録したもの（`tools/FieldDataset`）を使うと、アプリで見る間隔と同じになる。

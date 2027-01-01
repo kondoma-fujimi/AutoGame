@@ -6,6 +6,7 @@ using System.Windows.Threading;
 using AutoGameApprication.Automation;
 using AutoGameApprication.Automation.Vision;
 using AutoGameApprication.Controller;
+using AutoGameApprication.FieldSearch;
 using AutoGameApprication.Projects;
 using OpenCvSharp;
 using OpenCvSharp.WpfExtensions;
@@ -45,6 +46,9 @@ namespace AutoGameApprication.Navigation
 
             TerastalTypeComboBox.ItemsSource = MapTerastal.Types.Select(type => type.Name).Prepend(AnyTerastal).ToList();
             TerastalTypeComboBox.SelectedIndex = 0;
+            // 並びは TravelStyle と同じ。
+            TerastalStyleComboBox.ItemsSource = new[] { "滑空", "飛行（ZR）", "飛行（左押し込み）" };
+            TerastalStyleComboBox.SelectedIndex = 0;
             LoadMapOptions();
             RefreshLists();
             UpdateAtlasText();
@@ -314,8 +318,9 @@ namespace AutoGameApprication.Navigation
         {
             string name = TerastalTypeComboBox.SelectedItem as string ?? AnyTerastal;
             string? type = MapTerastal.Types.FirstOrDefault(entry => entry.Name == name).Kind;
+            var style = (TravelStyle)Math.Max(0, TerastalStyleComboBox.SelectedIndex);
             GameSettings settings = _mainWindow.Settings;
-            Run($"テラスタルへ移動: {name}", (runner, token) => runner.GoToTerastal(type, settings, token));
+            Run($"テラスタルへ移動: {name}（{TerastalStyleComboBox.SelectedItem}）", (runner, token) => runner.GoToTerastal(type, style, settings, token));
         }
 
         // ------------------------------------------------------------------
