@@ -33,6 +33,25 @@ namespace AutoGameApprication.FieldSearch
             _log = log;
         }
 
+        /// <summary>画面のその場所にいたポケモンが真ん中に来るように、向きを変える。</summary>
+        public void Face(double position, CancellationToken cancellationToken) => Turn((position - 0.5) * ViewDegrees, cancellationToken);
+
+        /// <summary>角度の分だけ向きを変えて、画面が落ち着くまで待つ。プラスが右。</summary>
+        private void Turn(double degrees, CancellationToken cancellationToken)
+        {
+            try
+            {
+                _controller.SendAutomaticReport(0, rightX: (byte)(degrees > 0 ? 0xFF : 0));
+                cancellationToken.WaitHandle.WaitOne((int)(Math.Abs(degrees) * 1000 / TurnSpeed));
+            }
+            finally
+            {
+                _controller.ReleaseAutomaticInputs();
+            }
+
+            cancellationToken.WaitHandle.WaitOne(250);
+        }
+
         /// <summary>今見えている色違いらしいポケモンのうち、いちばん近い（大きく映っている）もの。</summary>
         public Rect? Look(CancellationToken cancellationToken)
         {
@@ -63,17 +82,7 @@ namespace AutoGameApprication.FieldSearch
                     return false;
                 }
 
-                try
-                {
-                    _controller.SendAutomaticReport(0, rightX: 0xFF);
-                    cancellationToken.WaitHandle.WaitOne((int)(step * 1000 / TurnSpeed));
-                }
-                finally
-                {
-                    _controller.ReleaseAutomaticInputs();
-                }
-
-                cancellationToken.WaitHandle.WaitOne(250);
+                Turn(step, cancellationToken);
             }
 
             return false;
@@ -113,7 +122,7 @@ namespace AutoGameApprication.FieldSearch
                     {
                         last = seen;
                         unseen.Restart();
-                        double angle = ((seen.X + seen.Width / 2.0) / view.Width - 0.5) * ViewDegrees;
+                        double angle = (FieldScreen.Position(seen, view.Width) - 0.5) * ViewDegrees;
                         // 0.4 秒で真ん中に来る速さ。大きくずれている間は、回ることを先にする。
                         double turn = Math.Clamp(angle / 0.4 / TurnSpeed, -1, 1);
                         double forward = Math.Abs(angle) > 20 ? 0.4 : 1;
