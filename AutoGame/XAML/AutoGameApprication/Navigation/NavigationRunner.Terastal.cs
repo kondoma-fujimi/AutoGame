@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using AutoGameApprication.Automation.Vision;
+using AutoGameApprication.BlueberryQuests;
 using AutoGameApprication.Controller;
 using AutoGameApprication.EggHatching;
 using AutoGameApprication.FieldSearch;
@@ -15,36 +16,60 @@ namespace AutoGameApprication.Navigation
 
         /// <summary>
         /// 一番近いテラスタル（type を渡すとそのタイプ）に旗を立て、そこまで移動する。着いたら結晶の前で止まる（調べない）。
-        /// 途中で戦闘になったら、色違いかどうかを見分けられないので、逃げずに止める。
+        /// 途中で戦闘になったら、始まりの演出を全部見て色違いでないと分かった時だけ逃げて続ける。それ以外は逃げずに止める。
         /// </summary>
         public void GoToTerastal(string? type, GameSettings settings, CancellationToken cancellationToken)
         {
-            Point2d toTarget = FlagTerastal(type, cancellationToken);
+            (Point2d toTarget, string kind) = FlagTerastal(type, cancellationToken);
+            List<MapIconTemplate> icons = MapIconTemplate.LoadDefault(allLockIcons: true).Where(icon => icon.Name == kind).ToList();
             var battle = new HatchStepRunner(_controller, _copyLatestFrame, _analyzer as TemplateVisionAnalyzer, WindowsOcrLabelReader.Shared, settings, _profile, _log);
-            var traveler = new FieldTraveler(new FieldPad(this), _log)
+            var pad = new FieldPad(this);
+            var traveler = new FieldTraveler(pad, _log)
             {
-                Interrupted = token =>
+                Interrupted = (left, token) =>
                 {
-                    if (battle.IsBattle(token))
+                    if (!battle.IsBattle(token))
                     {
-                        throw new NavigationException("途中でポケモンとの戦闘になったので、逃げずに止めました。色違いでないか画面を確かめてください。");
+                        return false;
+                    }
+
+                    if (pad.Encounter.LooksShiny)
+                    {
+                        throw new NavigationException($"色違いかもしれないポケモンとの戦闘になったので、逃げずに止めました（黄色い星 {pad.Encounter.Brightest:P2}）。画面を確かめてください。");
+                    }
+
+                    // 黄色い砂地などで、戦闘の直前のフィールドが見張りに見えていなければ、始まりの時刻がずれていて当てにできない。
+                    if (!pad.Encounter.SawIntro || Math.Abs(left - pad.LastBrightField) > 1000)
+                    {
+                        throw new NavigationException("途中でポケモンとの戦闘になりました。始まりの演出を見られず、色違いかどうか分からないので、逃げずに止めました。");
+                    }
+
+                    _log($"色違いの演出はありませんでした（黄色い星 {pad.Encounter.Brightest:P2}）。");
+                    try
+                    {
+                        return battle.HandleBattle(token);
+                    }
+                    catch (HatchStepException exception)
+                    {
+                        throw new NavigationException(exception.Message);
                     }
                 },
-                Remeasure = MeasureFlag
+                Remeasure = MeasureFlag,
+                Crystals = (screen, north) => MinimapView.FindCrystals(screen, north, icons)
             };
             traveler.Travel(toTarget, cancellationToken);
             _log("テラスタルに着きました。");
         }
 
-        /// <summary>旗を立ててマップを閉じ、主人公から結晶までの向きと長さ（ミニマップの px）を返す。</summary>
-        public Point2d FlagTerastal(string? type, CancellationToken cancellationToken)
+        /// <summary>旗を立ててマップを閉じ、主人公から結晶までの向きと長さ（ミニマップの px）と、結晶の見本の名前を返す。</summary>
+        public (Point2d ToTarget, string Kind) FlagTerastal(string? type, CancellationToken cancellationToken)
         {
             OpenMapAndZoom(cancellationToken);
             (DetectedIcon icon, Point2d fromPlayer) = CreateNavigator().AlignToTerastal(type, cancellationToken);
             SetFlag(cancellationToken);
             _log($"{MapTerastal.NameOf(icon.Kind)}のテラスタルに旗を立てました。");
             CloseMap(cancellationToken);
-            return fromPlayer * MinimapView.PixelsPerMapPixel;
+            return (fromPlayer * MinimapView.PixelsPerMapPixel, icon.Kind);
         }
 
         /// <summary>カーソルの所に旗を立てる。印の上ではメニューが出ることがあるので、「目的地に設定する」を選ぶ。</summary>
@@ -170,6 +195,11 @@ namespace AutoGameApprication.Navigation
                 _runner = runner;
             }
 
+            /// <summary>戦闘の始まりに、色違いの演出が出るかを見張る。</summary>
+            public EncounterWatcher Encounter { get; } = new();
+
+            public long LastBrightField { get; private set; } = long.MinValue / 2;
+
             public long NowMilliseconds => (long)Stopwatch.GetElapsedTime(0).TotalMilliseconds;
 
             public void Send(ushort buttons, byte leftX, byte leftY, byte rightX) =>
@@ -182,7 +212,15 @@ namespace AutoGameApprication.Navigation
             public Mat Capture(CancellationToken cancellationToken)
             {
                 using Mat frame = _runner.WaitFrame(cancellationToken);
-                return MapVision.ToBaseBgr(frame);
+                Mat screen = MapVision.ToBaseBgr(frame);
+                long now = NowMilliseconds;
+                Encounter.Add(screen, now);
+                if (FieldScreen.IsBrightField(screen))
+                {
+                    LastBrightField = now;
+                }
+
+                return screen;
             }
         }
     }

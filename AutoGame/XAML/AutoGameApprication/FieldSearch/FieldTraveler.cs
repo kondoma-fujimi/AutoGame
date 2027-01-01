@@ -38,6 +38,9 @@ namespace AutoGameApprication.FieldSearch
         /// <summary>旗が消えた時に、これより近ければ着いたとみなす（着くと旗は消える）。</summary>
         private const double FlagGoneDistance = 12;
 
+        /// <summary>結晶はすり抜けられない。これより近くで進めなくなったら、前に着いたとみなす。</summary>
+        private const double TouchDistance = 12;
+
         /// <summary>ジャンプから次のジャンプまで。滑空中に B を押すと落ちるので、短くしすぎない。</summary>
         private const int JumpInterval = 6000;
 
@@ -48,6 +51,9 @@ namespace AutoGameApprication.FieldSearch
 
         /// <summary>歩く速さは 1 秒に約 5px。進めているのにこれより遅ければ、ライドポケモンに乗っていない。</summary>
         private const double WalkingSpeed = 6.5;
+
+        /// <summary>動いた量を測れない所での、ライド中の速さの見込み（実機の湖で 1 秒に約 8px）。</summary>
+        private const double UnmeasuredSpeed = 8;
 
         /// <summary>この時間ずっと歩く速さなら、乗り直す。</summary>
         private const int WalkingTime = 5000;
@@ -70,10 +76,21 @@ namespace AutoGameApprication.FieldSearch
 
         private Point2d _remaining;
         private Point2d _speed;
+
+        /// <summary>スティックを倒している向き（北が上）と強さ。離していれば 0。</summary>
+        private Point2d _push;
+
+        /// <summary>ミニマップの絵のずれだけで測った、動いた量の合計。旗や結晶での直しは入れない。</summary>
+        private Point2d _moved;
+
+        /// <summary>旗や結晶の位置で最後に直してから、測れずに見込みで数えた長さ。</summary>
+        private double _guessed;
         private double _north;
         private long _lastRead;
         private int _flagSeen;
         private int _flagMissing;
+        private int _crystalSeen;
+        private int _crystalMissing;
 
         public FieldTraveler(IFieldPad pad, Action<string> log)
         {
@@ -81,11 +98,17 @@ namespace AutoGameApprication.FieldSearch
             _log = log;
         }
 
-        /// <summary>フィールドでない画面（戦闘など）が続いた時に呼ぶ。続けられなければ例外を投げる。</summary>
-        public Action<CancellationToken>? Interrupted { get; init; }
+        /// <summary>
+        /// フィールドでない画面（戦闘など）が続く間、くり返し呼ぶ。渡すのは、フィールドでなくなった時刻。
+        /// 片付けて続けられる時は true、まだ分からない時は false。続けられなければ例外を投げる。
+        /// </summary>
+        public Func<long, CancellationToken, bool>? Interrupted { get; init; }
 
         /// <summary>進み方を全部試しても近づけない時に、マップを開いて目的地までの長さを測り直す。分からなければ null。</summary>
         public Func<CancellationToken, Point2d?>? Remeasure { get; init; }
+
+        /// <summary>画面と北の向きを渡すと、ミニマップに見える目的地の印（結晶）の候補を、主人公からの位置（北が上）で返す。</summary>
+        public Func<Mat, double, IReadOnlyList<Point2d>>? Crystals { get; init; }
 
         public TimeSpan TimeLimit { get; init; } = TimeSpan.FromMinutes(8);
 
@@ -96,7 +119,7 @@ namespace AutoGameApprication.FieldSearch
         public void Travel(Point2d toTarget, CancellationToken cancellationToken)
         {
             _remaining = toTarget;
-            _flagSeen = _flagMissing = 0;
+            _flagSeen = _flagMissing = _crystalSeen = _crystalMissing = 0;
             _odometer.Reset();
             try
             {
@@ -115,7 +138,7 @@ namespace AutoGameApprication.FieldSearch
                         return;
                     }
 
-                    _pad.Release();
+                    Stop();
                     if (round >= 2 || Remeasure?.Invoke(cancellationToken) is not { } measured)
                     {
                         throw new NavigationException($"回り道をしても目的地に近づけませんでした（残り {MinimapView.Length(_remaining):F0}）。");
@@ -128,7 +151,7 @@ namespace AutoGameApprication.FieldSearch
             }
             finally
             {
-                _pad.Release();
+                Stop();
                 _odometer.Dispose();
             }
         }
@@ -144,9 +167,10 @@ namespace AutoGameApprication.FieldSearch
             {
                 if (!Read(cancellationToken))
                 {
-                    _pad.Release();
+                    Stop();
                     WaitForField(cancellationToken);
-                    progressAt = _pad.NowMilliseconds;
+                    progressAt = walkingFrom = _pad.NowMilliseconds;
+                    _speed = default;
                     dashAt = progressAt + 500;
                     jumpAt = progressAt + 1500;
                     continue;
@@ -154,14 +178,18 @@ namespace AutoGameApprication.FieldSearch
 
                 long now = _pad.NowMilliseconds;
                 double distance = MinimapView.Length(_remaining);
-                if (distance <= ArriveDistance || (_flagSeen >= 5 && _flagMissing >= 8 && distance <= FlagGoneDistance))
+                bool crystal = _crystalSeen >= 5;
+                if (distance <= ArriveDistance
+                    || (_flagSeen >= 5 && _flagMissing >= 8 && !crystal && distance <= FlagGoneDistance)
+                    || (crystal && distance <= TouchDistance && now > detourUntil && now - progressAt > 3000))
                 {
-                    _pad.Release();
-                    if (_flagMissing > 8 && distance <= ArriveDistance && Remeasure?.Invoke(cancellationToken) is { } measured && MinimapView.Length(measured) > ArriveDistance * 1.5)
+                    Stop();
+                    if (_flagMissing > 8 && (!crystal || _guessed > 8) && distance <= ArriveDistance && Remeasure?.Invoke(cancellationToken) is { } measured && MinimapView.Length(measured) > ArriveDistance * 1.5)
                     {
                         // 旗を見ずに着いた時は、数えた長さのずれをマップで確かめる。
                         _log($"マップで確かめると、あと {MinimapView.Length(measured):F0} ありました。続けて向かいます。");
                         _remaining = measured;
+                        _guessed = 0;
                         _odometer.Reset();
                         nearest = double.MaxValue;
                         progressAt = _pad.NowMilliseconds;
@@ -169,13 +197,14 @@ namespace AutoGameApprication.FieldSearch
                         continue;
                     }
 
+                    _log($"止まります（残り {distance:F0}、旗が消えてから {_flagMissing} 枚、結晶が見えなくなってから {_crystalMissing} 枚、見込みで数えた長さ {_guessed:F0}）。");
                     return true;
                 }
 
                 if (now >= logAt)
                 {
                     logAt = now + 10000;
-                    _log($"テラスタルまで残り {distance:F0}（ミニマップの旗: {(_flagMissing == 0 && _flagSeen > 0 ? "見えている" : "見えない")}）。");
+                    _log($"テラスタルまで残り {distance:F0}（ミニマップの旗: {(_flagMissing == 0 && _flagSeen > 0 ? "見えている" : "見えない")}、結晶: {(_crystalMissing == 0 && _crystalSeen > 0 ? "見えている" : "見えない")}）。");
                 }
 
                 if (distance < nearest - ProgressStep)
@@ -254,9 +283,16 @@ namespace AutoGameApprication.FieldSearch
             return false;
         }
 
+        private void Stop()
+        {
+            _push = default;
+            _pad.Release();
+        }
+
         /// <summary>direction（北が上）の向きへ進む。画面も同じ向きへ回す。</summary>
         private void Steer(Point2d direction, double strength, ushort buttons)
         {
+            _push = direction * (strength / Math.Max(MinimapView.Length(direction), 1e-6));
             Point2d onScreen = MinimapView.Turn(direction, _north);
             double angle = Math.Atan2(onScreen.X, -onScreen.Y);
             double degrees = angle * 180 / Math.PI;
@@ -290,6 +326,14 @@ namespace AutoGameApprication.FieldSearch
             long now = _pad.NowMilliseconds;
             double seconds = Math.Clamp((now - _lastRead) / 1000.0, 0, 0.5);
             _lastRead = now;
+            Point2d? anchor = null;
+            if (found is { } seen)
+            {
+                Point2d mark = MinimapView.Turn(seen, north);
+                anchor = MinimapView.Turn(new Point2d(mark.X, mark.Y + MinimapView.FlagAnchorY), -north);
+            }
+
+            Point2d? crystal = NearestCrystal(screen, north, anchor);
             if (read is null)
             {
                 _odometer.Reset();
@@ -298,6 +342,7 @@ namespace AutoGameApprication.FieldSearch
             if (read is not null && _odometer.Update(screen, north) is { } moved)
             {
                 _remaining -= moved;
+                _moved += moved;
                 if (seconds > 0)
                 {
                     _speed = _speed * 0.8 + moved * (0.2 / seconds);
@@ -305,37 +350,56 @@ namespace AutoGameApprication.FieldSearch
             }
             else
             {
-                // 水の上など、模様が無くて測れない所。直前の速さで進んでいるとみなす。
-                _remaining -= _speed * seconds;
+                // 水の上など、模様が無くて測れない所。倒している向きへ、ふつうの速さで進んでいるとみなす。
+                // 止まっていても近づいたことになるが、着く前に旗や結晶で直るか、マップで測り直す。
+                _remaining -= _push * (UnmeasuredSpeed * seconds);
+                _guessed += UnmeasuredSpeed * seconds * MinimapView.Length(_push);
             }
 
-            if (found is not { } flag)
+            _flagMissing = found is null ? _flagMissing + 1 : 0;
+            _flagSeen += found is null ? 0 : 1;
+            _crystalMissing = crystal is null ? _crystalMissing + 1 : 0;
+            _crystalSeen += crystal is null ? 0 : 1;
+            if (crystal is { } exact)
             {
-                _flagMissing++;
-                return true;
+                _remaining = exact;
+                _guessed = 0;
             }
-
-            _flagSeen++;
-            _flagMissing = 0;
-            double length = MinimapView.Length(flag);
-            if (length < MinimapView.EdgeRadius)
+            else if (found is { } flag && anchor is { } pointed)
             {
-                _remaining = flag;
-            }
-            else
-            {
-                // ふちの旗は向きだけを使う。長さは、少なくともふちまではある。
-                _remaining = flag * (Math.Max(MinimapView.Length(_remaining), length) / length);
+                double length = MinimapView.Length(flag);
+                // ふちの旗は向きだけを使う。長さは、少なくともふちの近くまではある。
+                _guessed = length < MinimapView.EdgeRadius ? 0 : _guessed;
+                _remaining = length < MinimapView.EdgeRadius
+                    ? pointed
+                    : flag * (Math.Max(MinimapView.Length(_remaining), MinimapView.EdgeDistance) / length);
             }
 
             return true;
         }
 
+        /// <summary>目的地の結晶の印。旗が見えればその下のもの、着いて旗が消えた後は、残りの位置に一番近いもの。</summary>
+        private Point2d? NearestCrystal(Mat screen, double north, Point2d? anchor)
+        {
+            if (Crystals is null || (anchor is null && (_crystalSeen == 0 || MinimapView.Length(_remaining) > 110)))
+            {
+                return null;
+            }
+
+            Point2d expected = anchor ?? _remaining;
+            // 旗が無い間は動いた量の読み違いがたまるので、広めに探す。同じタイプの結晶がこれほど近くに並ぶことは無い。
+            double limit = anchor is null ? 40 : 8;
+            return Crystals(screen, north)
+                .Where(at => MinimapView.Length(at - expected) <= limit)
+                .OrderBy(at => MinimapView.Length(at - expected))
+                .Select(at => (Point2d?)at)
+                .FirstOrDefault();
+        }
+
         /// <summary>フィールドの画面に戻るまで待つ。戻らなければ、戦闘かどうかを Interrupted に確かめてもらう。</summary>
         private void WaitForField(CancellationToken cancellationToken)
         {
-            long start = _pad.NowMilliseconds;
-            bool asked = false;
+            long start = _pad.NowMilliseconds, left = start, askAt = start + 2500;
             while (true)
             {
                 if (Read(cancellationToken))
@@ -343,13 +407,18 @@ namespace AutoGameApprication.FieldSearch
                     return;
                 }
 
-                long waited = _pad.NowMilliseconds - start;
-                if (waited > 2500 && !asked)
+                // 戦闘の始まりの演出は数秒続き、コマンドが出るまでは戦闘と分からないので、くり返し確かめる。
+                if (_pad.NowMilliseconds >= askAt)
                 {
-                    asked = true;
-                    Interrupted?.Invoke(cancellationToken);
+                    if (Interrupted?.Invoke(left, cancellationToken) == true)
+                    {
+                        start = _pad.NowMilliseconds;
+                    }
+
+                    askAt = _pad.NowMilliseconds + 1000;
                 }
-                else if (waited > 30000)
+
+                if (_pad.NowMilliseconds - start > 30000)
                 {
                     throw new NavigationException("フィールドの画面に戻らないので止めました。画面を確かめてください。");
                 }
@@ -364,6 +433,12 @@ namespace AutoGameApprication.FieldSearch
         private void EnsureRiding(CancellationToken cancellationToken)
         {
             double before = MeasureSpeed(cancellationToken);
+            if (before > WalkingSpeed + 0.5)
+            {
+                _log($"もうライドポケモンに乗っています（速さ {before:F1}）。");
+                return;
+            }
+
             PressPlus(cancellationToken);
             double after = MeasureSpeed(cancellationToken);
             _log($"ライドポケモンに乗りました（速さ {before:F1} → {after:F1}）。");
@@ -378,7 +453,7 @@ namespace AutoGameApprication.FieldSearch
         {
             _pad.Send(SwitchButton.Plus.ToMask(), 0x80, 0x80, 0x80);
             _pad.Wait(PressTime, cancellationToken);
-            _pad.Release();
+            Stop();
             _pad.Wait(2500, cancellationToken);
         }
 
@@ -400,7 +475,7 @@ namespace AutoGameApprication.FieldSearch
                 _pad.Wait(40, cancellationToken);
                 if (!Read(cancellationToken))
                 {
-                    _pad.Release();
+                    Stop();
                     WaitForField(cancellationToken);
                     break;
                 }
@@ -409,15 +484,15 @@ namespace AutoGameApprication.FieldSearch
                 if (measureFrom == 0 && now - start >= 800)
                 {
                     measureFrom = now;
-                    from = _remaining;
+                    from = _moved;
                 }
                 else if (measureFrom > 0 && now - measureFrom >= 500)
                 {
-                    best = MinimapView.Length(from - _remaining) * 1000 / (now - measureFrom);
+                    best = MinimapView.Length(_moved - from) * 1000 / (now - measureFrom);
                 }
             }
 
-            _pad.Release();
+            Stop();
             return best;
         }
     }

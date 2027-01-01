@@ -60,7 +60,8 @@ namespace AutoGameApprication.Navigation
             Cv2.CvtColor(region, hsv, ColorConversionCodes.BGR2HSV);
             using var red = new Mat();
             using var cream = new Mat();
-            Cv2.InRange(hsv, new Scalar(3, 145, 160), new Scalar(13, 225, 235), red);
+            // 朱色とオレンジの間でゆっくり点滅する。
+            Cv2.InRange(hsv, new Scalar(3, 145, 160), new Scalar(20, 225, 245), red);
             Cv2.InRange(hsv, new Scalar(10, 10, 185), new Scalar(40, 75, 240), cream);
             using var closed = new Mat();
             using Mat kernel = Cv2.GetStructuringElement(MorphShapes.Ellipse, new Size(7, 7));

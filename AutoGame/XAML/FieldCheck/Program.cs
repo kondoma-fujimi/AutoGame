@@ -4,7 +4,17 @@ using AutoGameApprication.FieldSearch;
 using OpenCvSharp;
 
 // 使い方は README.md を参照。
-if (args.Length < 3 || args[0] is not ("scan" or "watch" or "locate" or "terastal" or "odometer" or "travel"))
+if (args is ["battles", _, _, _, ..])
+{
+    return FieldCheck.Battles.Run(args[1], args[2], args[3], args.Length > 4 ? int.Parse(args[4], CultureInfo.InvariantCulture) : 1000);
+}
+
+if (args is ["quests"])
+{
+    return FieldCheck.QuestTextCheck.Run();
+}
+
+if (args.Length < 3 || args[0] is not ("scan" or "watch" or "locate" or "terastal" or "odometer" or "minimap" or "travel"))
 {
     Console.WriteLine("""
         使い方:
@@ -18,10 +28,21 @@ if (args.Length < 3 || args[0] is not ("scan" or "watch" or "locate" or "terasta
               マップのテラスタルの印と、目的地の旗を探します。
           odometer <地図.png> <画像フォルダー> [出力フォルダー] [何枚おきに見るか]
               ミニマップのずれから積み上げた動いた量を、地図で読んだ場所と比べます。
+          minimap <MapIcons のフォルダー> <フィールドの画像フォルダー> <electric など>
+              ミニマップの旗と、そのタイプの結晶の印の位置（画面の向き）を並べます。
           travel <map_clickable.png> <回数> [--no-flag] [--walls]
               作り物のフィールドで、旗の所まで着けるかを確かめます。
+          battles <pokemon_db.json> <記録フォルダー、またはその親> <出力フォルダー> [何ミリ秒おきに見るか]
+              戦闘を探し、相手の名前とぶつかる直前の画像の番号を battles.csv に書きます。
+          quests
+              ブルーレクリエーションの課題の文を読み分けられるかを確かめます。
         """);
     return 1;
+}
+
+if (args[0] == "minimap")
+{
+    return FieldCheck.TravelCheck.Minimap(args[1], args.Length > 3 ? args[3] : "normal", Directory.GetFiles(args[2], "*.png"));
 }
 
 if (args[0] == "travel")

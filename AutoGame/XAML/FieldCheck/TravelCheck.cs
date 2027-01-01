@@ -113,6 +113,33 @@ internal static class TravelCheck
         return 0;
     }
 
+    /// <summary>フィールドの画像で、ミニマップの旗と結晶の印がどこに見えるかを並べる。</summary>
+    public static int Minimap(string iconDirectory, string type, string[] files)
+    {
+        List<MapIconTemplate> icons = MapIconTemplate.LoadFrom(iconDirectory, allLockIcons: true).Where(icon => icon.Name == "terastal_" + type).ToList();
+        int flags = 0, crystals = 0, field = 0;
+        foreach (string file in files)
+        {
+            using Mat image = Cv2.ImRead(file);
+            using Mat screen = MapVision.ToBaseBgr(image);
+            if (MinimapView.ReadNorth(screen) is not { } north || !FieldScreen.HasBrightMarker(screen))
+            {
+                continue;
+            }
+
+            field++;
+            var clock = Stopwatch.StartNew();
+            Point2d? flag = MinimapView.FindFlag(screen, 0);
+            List<Point2d> found = MinimapView.FindCrystals(screen, 0, icons);
+            flags += flag is null ? 0 : 1;
+            crystals += found.Count > 0 ? 1 : 0;
+            Console.WriteLine($"{Path.GetFileName(file)}: 旗 {(flag is { } at ? $"({at.X:F0}, {at.Y:F0}) 長さ {MinimapView.Length(at):F0}" : "なし")} 結晶 {string.Join(" ", found.Select(c => $"({c.X:F0}, {c.Y:F0})"))} {clock.ElapsedMilliseconds}ms");
+        }
+
+        Console.WriteLine($"フィールド {field} 枚、旗 {flags} 枚、結晶 {crystals} 枚");
+        return 0;
+    }
+
     /// <summary>作り物のフィールドで、目的地まで着けるかをくり返し確かめる。</summary>
     public static int Travel(string mapPath, int count, bool showFlag, bool walls)
     {
@@ -126,7 +153,7 @@ internal static class TravelCheck
             var random = new Random(seed);
             using var field = new SimulatedField(world, random, showFlag, walls);
             var messages = new List<string>();
-            var traveler = new FieldTraveler(field, messages.Add) { Remeasure = _ => field.ToTarget * (1 + random.NextDouble() * 0.02) };
+            var traveler = new FieldTraveler(field, messages.Add) { Crystals = showFlag ? field.Crystals : null, Remeasure = _ => field.ToTarget * (1 + random.NextDouble() * 0.02) };
             string result;
             try
             {
@@ -168,6 +195,7 @@ internal static class TravelCheck
         private ushort _buttons;
         private double _leftX, _leftY, _rightX;
         private bool _dashing;
+        private bool _arrived;
 
         public SimulatedField(Mat world, Random random, bool showFlag, bool walls)
         {
@@ -205,6 +233,11 @@ internal static class TravelCheck
 
         public Point2d ToTarget => _target - _at;
         public double StartDistance { get; }
+
+        /// <summary>結晶の印。主人公の丸と重なるほど近いと見えない。</summary>
+        public IReadOnlyList<Point2d> Crystals(Mat screen, double north) =>
+            MinimapView.Length(ToTarget) is > 12 and < 80 ? new[] { ToTarget } : Array.Empty<Point2d>();
+
         public bool Riding { get; private set; }
         public double Blocked { get; private set; }
         public long NowMilliseconds { get; private set; }
@@ -291,8 +324,10 @@ internal static class TravelCheck
             {
                 Point2d flag = MinimapView.Turn(ToTarget, north);
                 double length = MinimapView.Length(flag);
-                flag *= Math.Min(1, 85 / Math.Max(length, 1));
-                if (length > 3)
+                // 実機と同じく、中では指す所の 28px 上、外ではふちに出て、着くと消える。
+                flag = length < 80 ? new Point2d(flag.X, flag.Y - MinimapView.FlagAnchorY) : flag * (92 / length);
+                _arrived |= length <= 20;
+                if (!_arrived)
                 {
                     DrawFlag(screen, new Point(center.X + flag.X, center.Y + flag.Y));
                 }

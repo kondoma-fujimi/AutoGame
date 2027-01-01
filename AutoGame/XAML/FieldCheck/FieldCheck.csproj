@@ -27,6 +27,11 @@
     <Compile Include="..\AutoGameApprication\Automation\Vision\*.cs" Link="Shared\Vision\%(Filename)%(Extension)" />
     <Compile Include="..\AutoGameApprication\Controller\*.cs" Exclude="..\AutoGameApprication\Controller\ControllerPad.cs;..\AutoGameApprication\Controller\KeepAwakeService.cs" Link="Shared\Controller\%(Filename)%(Extension)" />
     <Compile Include="..\AutoGameApprication\AppLog.cs" Link="Shared\AppLog.cs" />
+    <Compile Include="..\AutoGameApprication\EggHatching\BattleScreen.cs" Link="Shared\BattleScreen.cs" />
+    <Compile Include="..\AutoGameApprication\Navigation\WindowsOcrLabelReader.cs" Link="Shared\WindowsOcrLabelReader.cs" />
+    <Compile Include="..\AutoGameApprication\BlueberryQuests\QuestText.cs" Link="Shared\QuestText.cs" />
+    <Compile Include="..\AutoGameApprication\BlueberryQuests\SpeciesReader.cs" Link="Shared\SpeciesReader.cs" />
+    <Compile Include="..\AutoGameApprication\BlueberryQuests\EncounterWatcher.cs" Link="Shared\EncounterWatcher.cs" />
   </ItemGroup>
 
   <ItemGroup>

@@ -11,8 +11,14 @@ namespace AutoGameApprication.FieldSearch
         /// <summary>「N」の印が回る輪。</summary>
         private const int RingInner = 78, RingOuter = 111;
 
-        /// <summary>これより外に見える旗は、ミニマップの外にある目的地の向きだけを示しているとみなす。</summary>
-        public const double EdgeRadius = 68;
+        /// <summary>
+        /// ミニマップの外にある目的地の旗は、ふち（真ん中から約 92px）に出て、向きだけを示す。これより外の旗はそうみなす。
+        /// 中にある目的地の旗は、指している所より 28px 上に描かれる。
+        /// </summary>
+        public const double EdgeRadius = 88;
+
+        /// <summary>ふちに旗が出ている目的地は、少なくともこれだけ離れている。</summary>
+        public const double EdgeDistance = 60;
 
         /// <summary>マップの左から 2 番目の縮尺の 1px が、ミニマップの何 px か（湖の小島で測った。3 番目の縮尺が 1.15 倍の大きさ）。</summary>
         public const double PixelsPerMapPixel = 2 / 1.15;
@@ -53,6 +59,18 @@ namespace AutoGameApprication.FieldSearch
                 .Select(item => (Point2d?)item.At)
                 .FirstOrDefault();
         }
+
+        /// <summary>ミニマップに見える結晶の印の、主人公からの位置（北が上）。icons は探すタイプの見本だけを渡す。</summary>
+        public static List<Point2d> FindCrystals(Mat screen, double north, IReadOnlyList<MapIconTemplate> icons) =>
+            MapVision.DetectIcons(screen, icons, new Rect(CenterX - 110, CenterY - 110, 220, 220), CrystalThreshold, MapTerastal.IconScales)
+                .Select(icon => Turn(new Point2d(icon.Center.X - CenterX, icon.Center.Y - CenterY), -north))
+                .ToList();
+
+        /// <summary>印の上の方が旗に隠れるので低い（隠れていると 0.69〜0.73、全部見えると 0.89〜0.97）。その分、呼び出し側で場所も確かめる。</summary>
+        private const double CrystalThreshold = 0.62;
+
+        /// <summary>ミニマップの旗の真ん中から、指している所までの下向きの長さ。</summary>
+        public const double FlagAnchorY = 28;
 
         /// <summary>画面の向き（Y は下が +）で、時計回りに degrees 度回す。</summary>
         public static Point2d Turn(Point2d vector, double degrees)
