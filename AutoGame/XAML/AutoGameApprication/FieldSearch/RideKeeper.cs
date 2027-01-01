@@ -10,8 +10,8 @@ namespace AutoGameApprication.FieldSearch
     /// </summary>
     public sealed class RideKeeper
     {
-        /// <summary>赤さ（%）の真ん中の値。歩きは 0〜3.3、乗っている時は 5〜16（2027-01-01 の実機の画面。夜の雪原でも同じ）。</summary>
-        private const double OnFoot = 4, Riding = 5.5;
+        /// <summary>赤さ（%）の真ん中の値。歩きは 0〜4.4、乗っている時は 5〜20（2027-01-01 の実機の画面）。サバンナの泥の赤茶色は色相 8〜12 なので、数えない。</summary>
+        private const double OnFoot = 4.8, Riding = 5.5;
 
         /// <summary>この時間に見た画面の、真ん中の値で決める。ジャンプなどの一瞬の姿勢では決めない。</summary>
         private const int Window = 1500;
@@ -34,7 +34,7 @@ namespace AutoGameApprication.FieldSearch
             using var low = new Mat();
             using var high = new Mat();
             Cv2.CvtColor(body, hsv, ColorConversionCodes.BGR2HSV);
-            Cv2.InRange(hsv, new Scalar(0, 90, 50), new Scalar(12, 255, 255), low);
+            Cv2.InRange(hsv, new Scalar(0, 90, 50), new Scalar(6, 255, 255), low);
             Cv2.InRange(hsv, new Scalar(160, 90, 50), new Scalar(180, 255, 255), high);
             Cv2.BitwiseOr(low, high, low);
             return 100.0 * Cv2.CountNonZero(low) / (body.Rows * body.Cols);
