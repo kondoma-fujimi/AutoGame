@@ -1242,7 +1242,8 @@ namespace AutoGameApprication.EggHatching
                 return again;
             }
 
-            throw new HatchStepException($"ピクニックを開き直して歩き直しても、バスケットが開きません。ルート「{S.BasketRoute}」がバスケットの前まで届いているか確認してください。");
+            // 始めた場所がずれていると、その場で何度やり直しても届かないので、町からやり直す。
+            throw new HatchRestartException($"ピクニックを開き直して歩き直しても、バスケットが開きません。ルート「{S.BasketRoute}」がバスケットの前まで届いているか確認してください。");
         }
 
         /// <summary>バスケットの会話の文か（操作の案内「…をもどす」「…をやめる」などは含めない）。</summary>

@@ -32,6 +32,7 @@ namespace AutoGameApprication.EggHatching
         {
             GameState state = start;
             var retries = new Dictionary<GameState, int>();
+            int restartsInRow = 0;
             if (CloseScreensFirst)
             {
                 CloseScreensBeforeStart(cancellationToken);
@@ -51,6 +52,12 @@ namespace AutoGameApprication.EggHatching
                     state = PauseOrContinue(state, cancellationToken);
                     GameState next = Run(state, cancellationToken);
                     retries.Remove(state);
+                    if (state is GameState.WaitEggGeneration or GameState.Hatching)
+                    {
+                        // 先へ進めたので、町からのやり直しの回数は数え直す（長く動かす間の、関係の無い失敗を足し合わせないため）。
+                        restartsInRow = 0;
+                    }
+
                     state = next;
                     continue;
                 }
@@ -86,15 +93,16 @@ namespace AutoGameApprication.EggHatching
                         continue;
                     }
 
-                    if (Restarts >= Math.Max(0, S.RestartLimit))
+                    if (restartsInRow >= Math.Max(0, S.RestartLimit))
                     {
                         throw new HatchStopException($"「{DisplayName(state)}」で止まり、町からのやり直しも {S.RestartLimit} 回しても進みませんでした: {exception.Message}");
                     }
 
                     Restarts++;
+                    restartsInRow++;
                     retries.Clear();
-                    _log($"「{DisplayName(state)}」で止まりました（{exception.Message}）。町へ戻ってやり直します（{Restarts}/{S.RestartLimit} 回目）。");
-                    onRecover?.Invoke($"「{DisplayName(state)}」で止まったので、町へ戻ってやり直します（{Restarts}/{S.RestartLimit} 回目）: {exception.Message}");
+                    _log($"「{DisplayName(state)}」で止まりました（{exception.Message}）。町へ戻ってやり直します（{restartsInRow}/{S.RestartLimit} 回目）。");
+                    onRecover?.Invoke($"「{DisplayName(state)}」で止まったので、町へ戻ってやり直します（{restartsInRow}/{S.RestartLimit} 回目）: {exception.Message}");
                     RecoverToField(cancellationToken);
                     state = PrepareRestart(state, cancellationToken);
                 }
@@ -109,8 +117,19 @@ namespace AutoGameApprication.EggHatching
             switch (failed)
             {
                 case GameState.WaitEggGeneration:
-                    // ピクニックを終えるとバスケットのタマゴを受け取れなくなるので、ピクニックのまま待つところからやり直す。
-                    return GameState.WaitEggGeneration;
+                    // 前はピクニックのまま待つ所からやり直していたが、始めた場所がずれていると何度やっても届かない（2027-01-02 に 12 回続けて失敗）。
+                    // もう受け取ったタマゴがあれば孵化へ進み、無ければ、ピクニックを終えて、町へ飛んで食事からやり直す。
+                    if (_eggsThisPower > 0)
+                    {
+                        _log($"受け取ったタマゴ {_eggsThisPower} 個の孵化へ進みます。");
+                        return GameState.SetupParty;
+                    }
+
+                    _atBasket = false;
+                    _atTownStart = false;
+                    _atHatchSpot = false;
+                    QuitPicnicIfOpen(cancellationToken);
+                    return GameState.FlyToTown;
                 case GameState.SetupParty:
                 case GameState.PrepareHatching:
                     // ボックスの操作だけなので、移動はせずにその場でやり直す。
