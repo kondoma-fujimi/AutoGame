@@ -124,8 +124,20 @@ namespace AutoGameApprication.EggHatching
 
             Press(SwitchButton.A, 300, "「やめようか？」に はい", cancellationToken);
             int onField = 0;
+            var answered = Stopwatch.StartNew();
             for (var clock = Stopwatch.StartNew(); onField < 2; Sleep(100, cancellationToken))
             {
+                // 確認が出きる前の A は効かず、「やめようか？」が出たままになることがあるので、残っていればもう一度答える。
+                if (answered.ElapsedMilliseconds > 1500)
+                {
+                    if (ReadDialog(cancellationToken).Contains("やめよう", StringComparison.Ordinal))
+                    {
+                        Press(SwitchButton.A, 300, "「やめようか？」が残っているので、もう一度 はい", cancellationToken);
+                    }
+
+                    answered.Restart();
+                }
+
                 using Mat frame = CaptureBase(cancellationToken);
                 onField = FieldScreen.Prepare(frame) ? onField + 1 : 0;
                 if (clock.ElapsedMilliseconds > 10000)

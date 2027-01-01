@@ -2593,6 +2593,11 @@ namespace AutoGameApprication.EggHatching
             }
 
             Press(SwitchButton.A, S.PicnicQuitDoneWaitMilliseconds, "「やめようか？」に はい", cancellationToken);
+            for (int again = 0; again < 2 && _ocr is not null && ReadDialog(cancellationToken).Contains("やめよう", StringComparison.Ordinal); again++)
+            {
+                Press(SwitchButton.A, S.PicnicQuitDoneWaitMilliseconds, "「やめようか？」が残っているので、もう一度 はい", cancellationToken);
+            }
+
             if (Analyze(cancellationToken).Screen == GameScreen.Picnic)
             {
                 throw new HatchStepException("ピクニックを終われませんでした。ピクニックを終わるボタンと待ち時間の設定を確認してください。");
