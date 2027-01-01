@@ -47,7 +47,7 @@ namespace AutoGameApprication.Navigation
             TerastalTypeComboBox.ItemsSource = MapTerastal.Types.Select(type => type.Name).Prepend(AnyTerastal).ToList();
             TerastalTypeComboBox.SelectedIndex = 0;
             // 並びは TravelStyle と同じ。
-            TerastalStyleComboBox.ItemsSource = new[] { "滑空", "飛行（ZR）", "飛行（左押し込み）" };
+            TerastalStyleComboBox.ItemsSource = new[] { "滑空", "飛行" };
             TerastalStyleComboBox.SelectedIndex = 0;
             LoadMapOptions();
             RefreshLists();

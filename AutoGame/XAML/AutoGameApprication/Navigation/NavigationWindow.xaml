@@ -73,7 +73,7 @@
                         <Button x:Name="FlyButton" Content="▶ そらをとぶ" Style="{StaticResource DexMainButtonStyle}" Padding="8,2" Margin="0,2,4,2" Click="FlyButton_Click" />
                         <Button x:Name="GoToButton" Content="▶ とぶ＋着いた後のルート" Style="{StaticResource DexMainButtonStyle}" Padding="8,2" Margin="0,2,4,2" Click="GoToButton_Click" />
                         <ComboBox x:Name="TerastalTypeComboBox" Width="110" Margin="8,2,4,2" ToolTip="向かうテラスタル（テラレイドの結晶）のタイプ" />
-                        <ComboBox x:Name="TerastalStyleComboBox" Width="150" Margin="0,2,4,2" ToolTip="テラスタルまでの進み方。飛行は、コライドン・ミライドンが「ひこう」を覚えている時だけ使えます。飛べなければ滑空で進みます" />
+                        <ComboBox x:Name="TerastalStyleComboBox" Width="80" Margin="0,2,4,2" ToolTip="テラスタルまでの進み方。飛行は、ライド技の「ひこう」を覚えている時だけ使えます。飛べない所は滑空で進みます" />
                         <Button x:Name="TerastalButton" Content="▶ テラスタルへ移動" Style="{StaticResource DexMainButtonStyle}" Padding="8,2" Margin="0,2,4,2" Click="TerastalButton_Click"
                                 ToolTip="フィールドから始めます。マップで一番近いテラスタルに旗を立て、ライドポケモンでそこまで移動します。戦闘になったら、始まりに色違いの演出が無かった時だけ逃げて続けます。演出があった時と、始まりを見られなかった時は、逃げずに止まります" />
                     </WrapPanel>

@@ -133,7 +133,7 @@ internal static class TravelCheck
             List<Point2d> found = MinimapView.FindCrystals(screen, 0, icons);
             flags += flag is null ? 0 : 1;
             crystals += found.Count > 0 ? 1 : 0;
-            Console.WriteLine($"{Path.GetFileName(file)}: 旗 {(flag is { } at ? $"({at.X:F0}, {at.Y:F0}) 長さ {MinimapView.Length(at):F0}" : "なし")} 結晶 {string.Join(" ", found.Select(c => $"({c.X:F0}, {c.Y:F0})"))} {clock.ElapsedMilliseconds}ms");
+            Console.WriteLine($"{Path.GetFileName(file)}: 旗 {(flag is { } at ? $"({at.X:F0}, {at.Y:F0}) 長さ {MinimapView.Length(at):F0}" : "なし")} 結晶 {string.Join(" ", found.Select(c => $"({c.X:F0}, {c.Y:F0})"))} 輪 {FlightRing.Measure(screen):F1}{(FieldScreen.IsMessage(screen) ? " 窓" : "")} {clock.ElapsedMilliseconds}ms");
         }
 
         Console.WriteLine($"フィールド {field} 枚、旗 {flags} 枚、結晶 {crystals} 枚");
@@ -200,6 +200,7 @@ internal static class TravelCheck
         private bool _gliding;
         private double _height;
         private double _rise;
+        private long _ringUntil;
         private bool _arrived;
 
         public SimulatedField(Mat world, Random random, bool showFlag, bool walls, string flight)
@@ -270,10 +271,11 @@ internal static class TravelCheck
                 _flying = false;
             }
 
-            // 始めるボタンがちがう（wrong）と、何も起きない。
-            if (_gliding && _flight != "wrong" && (pressed & (SwitchButton.ZR.ToMask() | SwitchButton.LeftStickClick.ToMask())) != 0)
+            // 左スティックを前に倒していないと、飛行にならない。
+            if (_gliding && _flight != "wrong" && _leftY < -0.5 && (pressed & SwitchButton.LeftStickClick.ToMask()) != 0)
             {
                 _flying = true;
+                _ringUntil = NowMilliseconds + 600;
                 _gliding = false;
             }
 
@@ -291,9 +293,9 @@ internal static class TravelCheck
             for (int t = 0; t < milliseconds; t += 10)
             {
                 NowMilliseconds += 10;
-                _heading += (_rightX + (_flying ? _leftX * 0.8 : 0)) * 95 * 0.01;
+                _heading += (_rightX + (_flying ? _leftX * 0.26 : 0)) * 95 * 0.01;
                 OnGround += _height <= 0 ? 10 : 0;
-                _rise = _flying ? (_flight == "inverted" ? _leftY : -_leftY) * 8 : _gliding ? -1.5 : _rise - 0.25;
+                _rise = _flying ? -_leftY * 8 : _gliding ? -1.5 : _rise - 0.25;
                 _height = Math.Min(60, _height + _rise * 0.01);
                 if (_height <= 0)
                 {
@@ -303,10 +305,13 @@ internal static class TravelCheck
 
                 if (_flying)
                 {
-                    Point2d ahead = MinimapView.Turn(new Point2d(0, -0.2), _heading);
+                    Point2d ahead = MinimapView.Turn(new Point2d(0, _leftY < -0.3 ? -0.085 : -0.125), _heading);
+                    // 崖に当たると、はりついて飛行が終わる。
                     if (_height < 12 && _walls.Any(wall => Crosses(_at, _at + ahead, wall.From, wall.To)))
                     {
                         Blocked += 10;
+                        _flying = false;
+                        _height = 0;
                         continue;
                     }
 
@@ -360,6 +365,11 @@ internal static class TravelCheck
                 using var part = new Mat(mask, source);
                 using var to = new Mat(screen, inside);
                 from.CopyTo(to, part);
+            }
+
+            if (NowMilliseconds < _ringUntil)
+            {
+                Cv2.Circle(screen, 640, 340, 280, Scalar.All(255), 8);
             }
 
             double north = -_heading;

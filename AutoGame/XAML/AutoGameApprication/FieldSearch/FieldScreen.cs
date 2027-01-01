@@ -5,6 +5,17 @@ namespace AutoGameApprication.FieldSearch
     /// <summary>フィールドの画面かどうかと、枠の中と外の色を調べる。位置は 1280×720 での値。</summary>
     public static class FieldScreen
     {
+        /// <summary>会話などのメッセージの窓が出ているか。窓の左上の黄色い角と、下のふちの暗い帯で見分ける。画面は 1280x720。</summary>
+        public static bool IsMessage(Mat screen)
+        {
+            using var corner = new Mat(screen, new Rect(324, 521, 18, 4));
+            using var band = new Mat(screen, new Rect(360, 622, 500, 14));
+            Scalar yellow = Cv2.Mean(corner);
+            Cv2.MeanStdDev(band, out Scalar dark, out Scalar spread);
+            return yellow.Val0 < 100 && yellow.Val1 > 150 && yellow.Val2 > 180
+                && dark.Val0 < 75 && dark.Val1 < 65 && dark.Val2 < 55 && Math.Max(spread.Val0, Math.Max(spread.Val1, spread.Val2)) < 10;
+        }
+
         private const int MapX = 1160, MapY = 600, MapRadius = 100;
 
         /// <summary>ミニマップの真ん中にある黄色い丸の、ふだんの赤の明るさ。</summary>

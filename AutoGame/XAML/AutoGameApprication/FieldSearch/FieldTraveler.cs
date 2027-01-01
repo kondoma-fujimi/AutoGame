@@ -266,7 +266,12 @@ namespace AutoGameApprication.FieldSearch
                 {
                     remounts++;
                     _log("歩く速さのままなので、ライドポケモンに乗り直します。");
-                    PressPlus(cancellationToken);
+                    if (PressPlus(cancellationToken) == false)
+                    {
+                        _log("乗っていたのに降りたので、乗り直します。");
+                        PressPlus(cancellationToken);
+                    }
+
                     _odometer.Reset();
                     _speed = default;
                     progressAt = walkingFrom = _pad.NowMilliseconds;
@@ -279,7 +284,7 @@ namespace AutoGameApprication.FieldSearch
                 if (!near)
                 {
                     long sinceJump = now - jumpAt;
-                    if (sinceJump >= JumpInterval)
+                    if (sinceJump >= JumpInterval && now >= _airborneUntil)
                     {
                         jumpAt = now;
                         sinceJump = 0;
@@ -327,6 +332,12 @@ namespace AutoGameApprication.FieldSearch
         private bool Read(CancellationToken cancellationToken)
         {
             using Mat screen = _pad.Capture(cancellationToken);
+            _message = FieldScreen.IsMessage(screen);
+            if (_ring is { } ring)
+            {
+                _ring = Math.Max(ring, FlightRing.Measure(screen));
+            }
+
             // 「N」が旗などに隠れている間は、前に読んだ向きを使う。旗も同じ向きで読むので、画面の上での進む向きは変わらない。
             double? read = MinimapView.ReadNorth(screen);
             bool bright = read is null ? FieldScreen.IsBrightField(screen) : FieldScreen.HasBrightMarker(screen);
@@ -430,6 +441,16 @@ namespace AutoGameApprication.FieldSearch
                     return;
                 }
 
+                // 崖のそばで乗ろうとすると「ここではライドできない！」と出て、閉じるまで動けない。
+                if (_message)
+                {
+                    _log("メッセージが出ているので、B で閉じます。");
+                    Press(default, SwitchButton.B, PressTime, cancellationToken);
+                    Stop();
+                    _pad.Wait(600, cancellationToken);
+                    continue;
+                }
+
                 // 戦闘の始まりの演出は数秒続き、コマンドが出るまでは戦闘と分からないので、くり返し確かめる。
                 if (_pad.NowMilliseconds >= askAt)
                 {
@@ -453,6 +474,8 @@ namespace AutoGameApprication.FieldSearch
         /// <summary>
         /// ライドポケモンに乗る。＋は乗る・降りるの切り替えなので、押す前と後の速さを比べて、速い方にする。
         /// </summary>
+        private bool _message;
+
         private void EnsureRiding(CancellationToken cancellationToken)
         {
             double before = MeasureSpeed(cancellationToken);
@@ -462,7 +485,21 @@ namespace AutoGameApprication.FieldSearch
                 return;
             }
 
-            PressPlus(cancellationToken);
+            bool? mounted = PressPlus(cancellationToken);
+            if (mounted == true)
+            {
+                _log("ライドポケモンに乗りました。");
+                return;
+            }
+
+            if (mounted == false)
+            {
+                _log("乗っていたのに降りたので、乗り直します。");
+                PressPlus(cancellationToken);
+                return;
+            }
+
+            // 暗い所やほかの色のライドポケモンでは、色で決まらない。
             double after = MeasureSpeed(cancellationToken);
             _log($"ライドポケモンに乗りました（速さ {before:F1} → {after:F1}）。");
             if (after < before * 0.8)
@@ -472,12 +509,31 @@ namespace AutoGameApprication.FieldSearch
             }
         }
 
-        private void PressPlus(CancellationToken cancellationToken)
+        /// <summary>＋を押す。コライドンの赤い体が見えるようになれば true（乗った）、見えなくなれば false（降りた）、決められなければ null。</summary>
+        private bool? PressPlus(CancellationToken cancellationToken)
         {
+            double before = RideColor(cancellationToken);
             _pad.Send(SwitchButton.Plus.ToMask(), 0x80, 0x80, 0x80);
             _pad.Wait(PressTime, cancellationToken);
             Stop();
             _pad.Wait(2500, cancellationToken);
+            double change = RideColor(cancellationToken) - before;
+            return change > 3.5 ? true : change < -3.5 ? false : null;
+        }
+
+        /// <summary>画面の真ん中の、主人公の体のあたりの赤さ（%）。歩いている時は約 1（リュック）、コライドンに乗っていると 5〜20。</summary>
+        private double RideColor(CancellationToken cancellationToken)
+        {
+            using Mat screen = _pad.Capture(cancellationToken);
+            using var body = new Mat(screen, new Rect(560, 330, 170, 385));
+            using var hsv = new Mat();
+            using var red = new Mat();
+            using var purple = new Mat();
+            Cv2.CvtColor(body, hsv, ColorConversionCodes.BGR2HSV);
+            Cv2.InRange(hsv, new Scalar(0, 120, 50), new Scalar(12, 255, 255), red);
+            Cv2.InRange(hsv, new Scalar(172, 120, 50), new Scalar(180, 255, 255), purple);
+            Cv2.BitwiseOr(red, purple, red);
+            return 100.0 * Cv2.CountNonZero(red) / (body.Rows * body.Cols);
         }
 
         /// <summary>目的地へ少し進み、1 秒に動いた量（ミニマップの px）を返す。</summary>
@@ -488,13 +544,26 @@ namespace AutoGameApprication.FieldSearch
                 WaitForField(cancellationToken);
             }
 
+            double speed = MeasureSpeed(1, cancellationToken);
+            if (speed <= WalkingSpeed + 0.5)
+            {
+                // 向きを変えている途中は、乗っていても遅い。
+                speed = Math.Max(speed, MeasureSpeed(1, cancellationToken));
+            }
+
+            // 歩くより遅いのは、崖などに当たっている時。反対の向きへ動いて確かめる。
+            return speed < 4 ? Math.Max(speed, MeasureSpeed(-1, cancellationToken)) : speed;
+        }
+
+        private double MeasureSpeed(int sign, CancellationToken cancellationToken)
+        {
             long start = _pad.NowMilliseconds;
             long measureFrom = 0;
             Point2d from = default;
             double best = 0;
             while (_pad.NowMilliseconds - start < 1800)
             {
-                Steer(_remaining, 1, 0);
+                Steer(_remaining * sign, 1, 0);
                 _pad.Wait(40, cancellationToken);
                 if (!Read(cancellationToken))
                 {
