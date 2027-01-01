@@ -4,7 +4,7 @@
 .DESCRIPTION
   Roam.ps1 -Seconds 540 -Force
   Roam.ps1 -Checked -Force   もう戦闘が始まっている時。相手が普通の色だと目で確かめてから付ける
-  Roam.ps1 -Ways S-E -Force   南へ 25 秒進んで 2 分探す、東へ進んで 2 分探す、をくり返す（N NE E SE S SW W NW）
+  Roam.ps1 -Ways S-E -Force   南へ 40 秒進んで 2 分探す（4 回戦ったら切り上げる）、東へ進んで探す、をくり返す（N NE E SE S SW W NW）
   Roam.ps1 -Known species.pt -Force   TrainSpecies.py の結果で、もう十分集まった種類を追わない
   アプリが 2 つ起動しているときは -AppId でプロセス番号を選ぶ
 #>

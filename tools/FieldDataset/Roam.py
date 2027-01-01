@@ -151,8 +151,8 @@ def leave(b):
             if field(b): log("にげた"); return True
             if time.time()-t>4 and menu(b): break
     raise Stop("にげられない")
-def main(sec,checked=False,ways=(),walk=25,stay=120,known=None):
-    """ways があれば、その方角へ walk 秒進み、stay 秒探す、を順にくり返す。進む間は、見えたポケモンを追わない。"""
+def main(sec,checked=False,ways=(),walk=40,stay=120,known=None,most=4):
+    """ways があれば、その方角へ walk 秒進み、stay 秒探す（most 回戦ったら、そこは切り上げる）、を順にくり返す。進む間は、見えたポケモンを追わない。"""
     m=RFDETRSmall(resolution=(576,1024),pretrain_weights="D:/AutoGameAI/models/rf-detr-small.pth")
     if known: from TrainSpecies import Known; known=Known(m,known); skiplog=0
     u.SetForegroundWindow(ctypes.c_void_p(H)); time.sleep(.3)
@@ -164,7 +164,7 @@ def main(sec,checked=False,ways=(),walk=25,stay=120,known=None):
         leave(b)
     elif not field(b): tap("B"); time.sleep(1.5)
     t0=time.time(); out=0; old=None; oldt=0; chase=0; ignore=0; turn=None; turnend=0; stuck=0; edgelog=0; seen=t0
-    leg=-1; legt=0
+    leg=-1; legt=0; legb=0
     while time.time()-t0<sec:
         if os.path.exists(HALT): log("止める合図"); break
         b=frame(); now=time.time()
@@ -180,8 +180,8 @@ def main(sec,checked=False,ways=(),walk=25,stay=120,known=None):
             continue
         out=0
         with torch.autocast("cuda",torch.float16): p=m.predict(b[...,::-1].copy(),threshold=.15)
-        if ways and now-legt>walk+stay:
-            leg+=1; legt=now; log(f"場所を変える: {ways[leg%len(ways)]} へ {walk:.0f} 秒 枚{last}")
+        if ways and (now-legt>walk+stay or battles-legb>=most and now-legt>walk):
+            leg+=1; legt=now; legb=battles; log(f"場所を変える: {ways[leg%len(ways)]} へ {walk:.0f} 秒 枚{last}")
         going=ways and now-legt<walk; n=north(b) if going else None
         c=[]
         for x,s,k in zip(p.xyxy,p.confidence,p.class_id):
