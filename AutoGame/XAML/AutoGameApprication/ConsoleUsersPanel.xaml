@@ -1,0 +1,15 @@
+<UserControl x:Class="AutoGameApprication.ConsoleUsersPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel>
+        <TextBlock Text="ソフトを起動する Switch のユーザー" FontWeight="Bold" Margin="0,4,0,2" />
+        <StackPanel x:Name="UserRows" Margin="8,4,0,0" />
+        <StackPanel Orientation="Horizontal" Margin="8,4,0,0">
+            <TextBlock Text="使うソフト：" VerticalAlignment="Center" />
+            <ComboBox x:Name="GameComboBox" Width="160" Margin="4,0,0,0"
+                      ToolTip="ポケモン HOME を開いた後に、起動し直すゲーム" />
+        </StackPanel>
+        <TextBlock TextWrapping="Wrap" Margin="8,2,0,8" Foreground="Gray"
+                   Text="ユーザーの名前か、ユーザーを選ぶ画面で左から何番目か（1〜8）を入れてください。Discord の「/ユーザー」と「/ソフト」でも変えられます。" />
+    </StackPanel>
+</UserControl>

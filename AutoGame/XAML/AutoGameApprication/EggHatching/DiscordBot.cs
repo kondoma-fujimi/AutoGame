@@ -1,3 +1,4 @@
+using System.IO;
 using AutoGameApprication.PokemonData;
 using Discord;
 using Discord.Net;
@@ -299,11 +300,33 @@ namespace AutoGameApprication.EggHatching
                     reply = "アプリでエラーが起きて、指示を行えませんでした。アプリのログを確かめてください。";
                 }
 
-                await command.FollowupAsync(reply.Length > 1900 ? reply[..1900] + "…" : reply, allowedMentions: AllowedMentions.None);
+                string text = reply.Length > 1900 ? reply[..1900] + "…" : reply;
+                if (command.CommandName is UserCommand or GameCommand && await RenderUserSettingsAsync() is { } png)
+                {
+                    using var picture = new MemoryStream(png);
+                    await command.FollowupWithFileAsync(picture, "switch_users.png", text, allowedMentions: AllowedMentions.None);
+                    return;
+                }
+
+                await command.FollowupAsync(text, allowedMentions: AllowedMentions.None);
             }
             catch (Exception exception)
             {
                 AppLog.Write($"[Discord Bot] 返事を送れませんでした（{exception.GetType().Name}）。");
+            }
+        }
+
+        /// <summary>今の設定の画面の画像。作れなければ null（返事は文字だけにする）。</summary>
+        private static async Task<byte[]?> RenderUserSettingsAsync()
+        {
+            try
+            {
+                return await System.Windows.Application.Current.Dispatcher.InvokeAsync(ConsoleUsersPanel.RenderSaved);
+            }
+            catch (Exception exception)
+            {
+                AppLog.Write($"[Discord Bot] 設定の画像を作れませんでした（{exception.GetType().Name}）。");
+                return null;
             }
         }
 

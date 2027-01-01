@@ -1,5 +1,4 @@
 using System.Windows;
-using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Threading;
 using AutoGameApprication.EggHatching;
@@ -10,7 +9,6 @@ namespace AutoGameApprication
     public partial class NotificationSettingsWindow : Window
     {
         private NotificationSettings _settings;
-        private readonly Dictionary<string, TextBox> _userBoxes = new();
         private readonly DispatcherTimer _botStateTimer = new() { Interval = TimeSpan.FromMilliseconds(500) };
 
         public NotificationSettingsWindow()
@@ -25,21 +23,6 @@ namespace AutoGameApprication
             HourlyCheckBox.IsChecked = _settings.Hourly;
             MentionUserIdTextBox.Text = _settings.MentionUserId;
             BotEnabledCheckBox.IsChecked = _settings.BotEnabled;
-            ConsoleUserSettings users = ConsoleUserSettings.Load();
-            foreach (string software in ConsoleUserSettings.Software)
-            {
-                var box = new TextBox { Text = users.UserOf(software), MaxLength = 20, Margin = new Thickness(4, 2, 0, 2) };
-                AutomationProperties.SetName(box, $"{software} のユーザー");
-                var label = new TextBlock { Text = $"{software}：", Width = 110, VerticalAlignment = VerticalAlignment.Center };
-                var row = new DockPanel();
-                row.Children.Add(label);
-                row.Children.Add(box);
-                UsersPanel.Children.Add(row);
-                _userBoxes[software] = box;
-            }
-
-            GameComboBox.ItemsSource = ConsoleUserSettings.Games;
-            GameComboBox.SelectedItem = users.Game;
             ShowSaved();
             _botStateTimer.Tick += (_, _) => ShowBotState();
             _botStateTimer.Start();
@@ -147,11 +130,7 @@ namespace AutoGameApprication
                 _settings.OnRetry = OnRetryCheckBox.IsChecked == true;
                 _settings.Hourly = HourlyCheckBox.IsChecked == true;
                 _settings.Save();
-                new ConsoleUserSettings
-                {
-                    Users = _userBoxes.ToDictionary(item => item.Key, item => ConsoleUserSettings.Clean(item.Value.Text) ?? string.Empty),
-                    Game = GameComboBox.SelectedItem as string ?? ConsoleUserSettings.Games[0]
-                }.Save();
+                UsersPanel.Save();
                 WebhookPasswordBox.Clear();
                 BotTokenPasswordBox.Clear();
                 _ = DiscordBot.Instance.RestartAsync();
