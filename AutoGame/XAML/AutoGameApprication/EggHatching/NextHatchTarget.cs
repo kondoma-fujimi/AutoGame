@@ -91,6 +91,9 @@ namespace AutoGameApprication.EggHatching
                 ClearIcon(egg, parent1: false);
             }
 
+            // メタモンの国は、相手の親に合わせて選ばせる（指定なしなら、国際孵化になる子をボックスから探す）。
+            (replaceParent1 ? egg.Parent2 : egg.Parent1).Language = Automation.Vision.NameLanguage.Unknown;
+
             // 孵ったポケモンを入れるボックスは、前のまま使う。
             egg.Hatch.DexNo = Hatch.DexNo;
             egg.Hatch.PokemonName = Hatch.Name;
