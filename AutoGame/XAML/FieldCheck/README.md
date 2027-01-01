@@ -16,3 +16,13 @@ dotnet run -c Release -- locate lake_island.png 画像フォルダー 出力フ�
 ```
 
 画像は 1 秒 5 枚で記録したもの（`tools/FieldDataset`）を使うと、アプリで見る間隔と同じになる。
+
+```powershell
+# 記録（フォルダー 1 つ、またはその親）から戦闘を探し、相手の名前、ぶつかる直前の画像の番号、色違いかを battles.csv に書く
+dotnet run -c Release -- battles ..\AutoGameApprication\PokemonData\pokemon_db.json 記録フォルダー 出力フォルダー
+
+# ブルーレクリエーションの課題の文を読み分けられるかを確かめる
+dotnet run -c Release -- quests
+```
+
+`battles.csv` の `color` は、戦闘の始まりの黄色い星の演出で決める（`shiny`・`normal`、始まりが写っていなければ `unknown`）。1 秒 1 枚の記録では、演出を見落とすことがある。

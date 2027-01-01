@@ -11,6 +11,8 @@ namespace AutoGameApprication.EggHatching
         /// <summary>相手の名前と HP は、カメラに合わせて画面の上の方を左右に動く。</summary>
         private static readonly Rect EnemyPanelArea = new(0, 50, 1280, 150);
 
+        private static readonly Rect WholePanelArea = new(0, 50, 1280, 590);
+
         private const int BarLength = 134;
         private const int LineLength = 120;
         private const int BarHeight = 20;
@@ -21,7 +23,7 @@ namespace AutoGameApprication.EggHatching
         /// <summary>相手の HP のバーが見つからなければ null。</summary>
         public static BattleState? Read(Mat frame)
         {
-            if (FindEnemyBar(frame) is not { } bar)
+            if (FindEnemyBar(frame, EnemyPanelArea) is not { } bar)
             {
                 return null;
             }
@@ -31,9 +33,9 @@ namespace AutoGameApprication.EggHatching
         }
 
         /// <summary>バーの上下の白い線（長さ 120 以上、間かく 20）を探す。</summary>
-        private static Point? FindEnemyBar(Mat frame)
+        private static Point? FindEnemyBar(Mat frame, Rect panel)
         {
-            using var area = new Mat(frame, EnemyPanelArea);
+            using var area = new Mat(frame, panel);
             using var gray = new Mat();
             using var lines = new Mat();
             using var column = Cv2.GetStructuringElement(MorphShapes.Rect, new Size(1, 7));
@@ -55,7 +57,22 @@ namespace AutoGameApprication.EggHatching
             Cv2.Max(lower, lowerNext, bottom);
             Cv2.Min(top, bottom, both);
             Cv2.MinMaxLoc(both, out _, out double best, out _, out Point at);
-            return best >= 0.9 ? new Point(at.X + EnemyPanelArea.X, at.Y + EnemyPanelArea.Y) : null;
+            return best >= 0.9 ? new Point(at.X + panel.X, at.Y + panel.Y) : null;
+        }
+
+        /// <summary>
+        /// 相手の名前が出ている所（HP のバーのすぐ上）。見つからなければ null。
+        /// 相手が低い所にいると、バーは画面の下の方にも出るので、自分の HP より上の全部を探す。
+        /// </summary>
+        public static Rect? FindEnemyName(Mat frame)
+        {
+            if (FindEnemyBar(frame, WholePanelArea) is not { } bar)
+            {
+                return null;
+            }
+
+            Rect name = new Rect(bar.X - 8, bar.Y - 38, BarLength + 24, 36) & new Rect(0, 0, frame.Width, frame.Height);
+            return name.Width > 100 && name.Height > 30 ? name : null;
         }
 
         /// <summary>緑・オレンジ・赤で塗られている割合。</summary>
