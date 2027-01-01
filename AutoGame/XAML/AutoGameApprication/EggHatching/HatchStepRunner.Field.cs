@@ -141,6 +141,63 @@ namespace AutoGameApprication.EggHatching
             QuitPicnicIfOpen(cancellationToken);
         }
 
+        /// <summary>
+        /// ゲームのレポートを書いて、フィールドに戻る。書けたら true。
+        /// 近くのポケモンを待たせているので、うまくいかない時は止まらず、書かないまま閉じて false。
+        /// </summary>
+        public bool WriteReport(CancellationToken cancellationToken)
+        {
+            // 戦闘中の X はボールを選ぶ画面になり、レポートは書けない。
+            if (IsInBattle(cancellationToken))
+            {
+                return false;
+            }
+
+            bool written = false;
+            Press(SwitchButton.X, S.ButtonWaitMilliseconds, "メニューを開く", cancellationToken);
+            if (TryWaitScreen(screen => screen == GameScreen.MainMenu, TimeSpan.FromSeconds(4), cancellationToken))
+            {
+                Press(SwitchButton.R, 600, "「レポート」を選ぶ", cancellationToken);
+                if (WaitDialog("レポート", TimeSpan.FromSeconds(4), cancellationToken))
+                {
+                    Press(SwitchButton.A, 600, "レポートを書く", cancellationToken);
+                    // 「しっかり 書き残した！」。小さい「っ」は「つ」と読むことがある。
+                    written = WaitDialog("かり", TimeSpan.FromSeconds(6), cancellationToken);
+                    // 書いている途中で会話を閉じようとしないように、書き終わりの文が出そろうのを待つ。
+                    Sleep(1000, cancellationToken);
+                }
+            }
+
+            for (int i = 0; i < 6; i++)
+            {
+                using (Mat frame = CaptureBase(cancellationToken))
+                {
+                    if (FieldScreen.IsBrightField(frame))
+                    {
+                        break;
+                    }
+                }
+
+                Press(SwitchButton.B, 800, "レポートとメニューを閉じる", cancellationToken, confirm: false);
+            }
+
+            return written;
+        }
+
+        private bool WaitDialog(string word, TimeSpan timeout, CancellationToken cancellationToken)
+        {
+            for (var clock = Stopwatch.StartNew(); clock.Elapsed < timeout; Sleep(200, cancellationToken))
+            {
+                if (ReadDialog(cancellationToken).Contains(word, StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+
+            _log($"会話に「{word}」が見つかりませんでした: {ReadDialog(cancellationToken)}");
+            return false;
+        }
+
         /// <summary>逃げてよい相手か確かめる。探しているポケモンか、名前が読めなければ止める。</summary>
         private void StopIfWanted(string wanted, CancellationToken cancellationToken)
         {

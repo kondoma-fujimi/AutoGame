@@ -63,6 +63,9 @@ namespace AutoGameApprication.FieldSearch
         public static double ColorRatio(Mat frame, Rect box, FieldColor color) =>
             Ratio(frame, box, null, color, box.Width * box.Height * 0.2) ?? 0;
 
+        /// <summary>画面の左端を 0、右端を 1 とした、枠の真ん中の場所。</summary>
+        public static double Position(Rect box, int width) => (box.X + box.Width / 2.0) / width;
+
         /// <summary>枠のすぐ外側で、指定した色の部分の割合。外側がほとんど見えない時は、断らないように 1。</summary>
         public static double AroundRatio(Mat frame, Rect box, FieldColor color)
         {
