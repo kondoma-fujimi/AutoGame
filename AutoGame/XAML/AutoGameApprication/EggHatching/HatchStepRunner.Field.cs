@@ -128,6 +128,9 @@ namespace AutoGameApprication.EggHatching
             _log("ピクニックを終わりました。");
         }
 
+        /// <summary>戦闘中か（何も押さない）。</summary>
+        public bool IsBattle(CancellationToken cancellationToken) => _ocr is not null && IsInBattle(cancellationToken);
+
         /// <summary>戦闘中なら逃げて true を返す。逃げてはいけない相手なら HatchStopException で止める。</summary>
         public bool HandleBattle(CancellationToken cancellationToken) => EscapeIfInBattle(cancellationToken);
 

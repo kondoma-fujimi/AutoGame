@@ -38,10 +38,6 @@ namespace AutoGameApprication.FieldSearch
         /// <summary>ミニマップのうち使う所。主人公の丸、前を示す光の扇、外の輪は除く。</summary>
         private readonly Mat _usable = new(Size, Size, MatType.CV_8UC1, Scalar.All(0));
 
-        /// <summary>「N」の印が回る輪。</summary>
-        private readonly Mat _ring = new(RingHalf * 2 + 1, RingHalf * 2 + 1, MatType.CV_8UC1, Scalar.All(0));
-        private const int RingHalf = 112;
-
         public MinimapLocator(string mapPath)
         {
             _map = Cv2.ImDecode(File.ReadAllBytes(mapPath), ImreadModes.Color);
@@ -60,8 +56,6 @@ namespace AutoGameApprication.FieldSearch
             Cv2.Circle(_usable, new Point(Half, Half), 77, Scalar.All(255), -1);
             Cv2.Circle(_usable, new Point(Half, Half), 11, Scalar.All(0), -1);
             Cv2.Ellipse(_usable, new Point(Half, Half), new Size(120, 120), -90, -33, 33, Scalar.All(0), -1);
-            Cv2.Circle(_ring, new Point(RingHalf, RingHalf), 111, Scalar.All(255), -1);
-            Cv2.Circle(_ring, new Point(RingHalf, RingHalf), 78, Scalar.All(0), -1);
         }
 
         public static string FolderPath => Path.Combine(AppContext.BaseDirectory, "VisionTemplates", "SV", "FieldMaps");
@@ -71,7 +65,7 @@ namespace AutoGameApprication.FieldSearch
         {
             using var screen = new Mat();
             Cv2.Resize(frame, screen, new Size(1280, 720), 0, 0, InterpolationFlags.Area);
-            if (ReadNorth(screen) is not { } north)
+            if (MinimapView.ReadNorth(screen) is not { } north)
             {
                 return null;
             }
@@ -216,25 +210,6 @@ namespace AutoGameApprication.FieldSearch
             return bend <= 0 ? 0 : 0.5 * (before - after) / bend;
         }
 
-        private double? ReadNorth(Mat screen)
-        {
-            using Mat corner = new Mat(screen, new Rect(CenterX - RingHalf, CenterY - RingHalf, RingHalf * 2 + 1, RingHalf * 2 + 1) & new Rect(0, 0, screen.Width, screen.Height));
-            using var part = new Mat();
-            Cv2.CvtColor(corner, part, ColorConversionCodes.BGR2HSV);
-            using var green = new Mat();
-            Cv2.InRange(part, new Scalar(55, 150, 150), new Scalar(75, 255, 255), green);
-            using Mat ring = new Mat(_ring, new Rect(0, 0, part.Width, part.Height));
-            Cv2.BitwiseAnd(green, ring, green);
-            Moments moments = Cv2.Moments(green, true);
-            if (moments.M00 is < 300 or > 1500)
-            {
-                return null;
-            }
-
-            double angle = Math.Atan2(moments.M10 / moments.M00 - RingHalf, RingHalf - moments.M01 / moments.M00) * 180 / Math.PI;
-            return (angle + 360) % 360;
-        }
-
-        public void Dispose() => DisposeAll(_value.Concat(new[] { _map, _known, _knownBytes, _square, _usable, _ring }));
+        public void Dispose() => DisposeAll(_value.Concat(new[] { _map, _known, _knownBytes, _square, _usable }));
     }
 }

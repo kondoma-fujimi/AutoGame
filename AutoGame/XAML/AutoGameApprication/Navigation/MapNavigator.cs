@@ -32,7 +32,7 @@ namespace AutoGameApprication.Navigation
     /// 位置は「地図座標 = 画面座標 + View」で管理する。View はスティックを倒すたびに
     /// マップの絵が動いた量（位相限定相関）で更新し、アイコンが見えたらその位置で合わせ直す。
     /// </summary>
-    public sealed class MapNavigator
+    public sealed partial class MapNavigator
     {
         // スティックを倒してもこれより動かなければ、マップの端に着いたとみなす（1 回に動かそうとした量に対する割合）。
         private const double EdgeRatio = 0.2;

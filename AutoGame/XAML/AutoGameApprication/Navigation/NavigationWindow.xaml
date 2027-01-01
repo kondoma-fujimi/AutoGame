@@ -72,6 +72,9 @@
                     <WrapPanel Grid.Row="4">
                         <Button x:Name="FlyButton" Content="▶ そらをとぶ" Style="{StaticResource DexMainButtonStyle}" Padding="8,2" Margin="0,2,4,2" Click="FlyButton_Click" />
                         <Button x:Name="GoToButton" Content="▶ とぶ＋着いた後のルート" Style="{StaticResource DexMainButtonStyle}" Padding="8,2" Margin="0,2,4,2" Click="GoToButton_Click" />
+                        <ComboBox x:Name="TerastalTypeComboBox" Width="110" Margin="8,2,4,2" ToolTip="向かうテラスタル（テラレイドの結晶）のタイプ" />
+                        <Button x:Name="TerastalButton" Content="▶ テラスタルへ移動" Style="{StaticResource DexMainButtonStyle}" Padding="8,2" Margin="0,2,4,2" Click="TerastalButton_Click"
+                                ToolTip="フィールドから始めます。マップで一番近いテラスタルに旗を立て、ライドポケモンでそこまで移動します。戦闘になったら、逃げずに止まります" />
                     </WrapPanel>
                 </Grid>
             </GroupBox>

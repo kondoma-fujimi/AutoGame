@@ -19,7 +19,7 @@ namespace AutoGameApprication.Navigation
     /// コントローラーは呼び出す側で自動操作モード（EnterAutomaticMode）にしておく。
     /// 自動孵化の状態遷移からも、このクラスをそのまま呼べるようにしている。
     /// </summary>
-    public sealed class NavigationRunner
+    public sealed partial class NavigationRunner
     {
         private SwitchController _controller;
         private readonly LatestFrameCopier _copyLatestFrame;

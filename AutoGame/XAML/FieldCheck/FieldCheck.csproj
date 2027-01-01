@@ -18,6 +18,14 @@
     <Compile Include="..\AutoGameApprication\FieldSearch\ShinyConfirmer.cs" Link="Shared\ShinyConfirmer.cs" />
     <Compile Include="..\AutoGameApprication\FieldSearch\MinimapLocator.cs" Link="Shared\MinimapLocator.cs" />
     <Compile Include="..\AutoGameApprication\FieldSearch\FieldWatcher.cs" Link="Shared\FieldWatcher.cs" />
+    <Compile Include="..\AutoGameApprication\FieldSearch\MinimapView.cs" Link="Shared\MinimapView.cs" />
+    <Compile Include="..\AutoGameApprication\FieldSearch\FieldTraveler.cs" Link="Shared\FieldTraveler.cs" />
+    <!-- テラスタルの印と旗（MapTerastal）が、マップの操作（MapNavigator）と画面判定を使う -->
+    <Compile Include="..\AutoGameApprication\Navigation\Map*.cs" Link="Shared\Navigation\%(Filename)%(Extension)" />
+    <Compile Include="..\AutoGameApprication\Navigation\NavigationImages.cs" Link="Shared\Navigation\NavigationImages.cs" />
+    <Compile Include="..\AutoGameApprication\Automation\VisionModels.cs" Link="Shared\VisionModels.cs" />
+    <Compile Include="..\AutoGameApprication\Automation\Vision\*.cs" Link="Shared\Vision\%(Filename)%(Extension)" />
+    <Compile Include="..\AutoGameApprication\Controller\*.cs" Exclude="..\AutoGameApprication\Controller\ControllerPad.cs;..\AutoGameApprication\Controller\KeepAwakeService.cs" Link="Shared\Controller\%(Filename)%(Extension)" />
     <Compile Include="..\AutoGameApprication\AppLog.cs" Link="Shared\AppLog.cs" />
   </ItemGroup>
 
