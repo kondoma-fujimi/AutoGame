@@ -1,11 +1,11 @@
 """記録中の画面を見ながら歩き、ポケモンにぶつかり、色違いでなければ逃げる。Roam.ps1 から使う。
-引数: 秒数 アプリのプロセス番号 記録の親フォルダ [checked] [ways=S-E-N] [known=species.pt]"""
+引数: 秒数 アプリのプロセス番号 記録の親フォルダ [checked] [ways=S-E-N] [known=species.pt] [ride] [area=savanna visits=visits.json]"""
 import os,sys,time,ctypes,glob,random,cv2,numpy as np,torch
 os.environ.setdefault("RF_HOME","D:/AutoGameAI/models")
 from rfdetr import RFDETRSmall
 sys.stdout.reconfigure(encoding="utf-8")
 PID,DS=int(sys.argv[2]),sys.argv[3]
-K=dict(U=[0x57],D=[0x53],L=[0x41],R=[0x44],CL=[0xBB],CR=[0xDD],A=[0x48],B=[0x4A],X=[0x4B],DU=[0x42],DD=[0x56])
+K=dict(U=[0x57],D=[0x53],L=[0x41],R=[0x44],CL=[0xBB],CR=[0xDD],A=[0x48],B=[0x4A],X=[0x4B],DU=[0x42],DD=[0x56],Y=[0x4C],ZL=[0x49],PLUS=[0x54])
 u=ctypes.windll.user32; held=set(); HALT=os.path.join(os.path.dirname(os.path.abspath(__file__)),"Roam.stop")
 def log(*a): print(time.strftime("%H:%M:%S"),*a,flush=True)
 def hwnd():
@@ -86,6 +86,41 @@ def north(b):
     if q.sum()<150: return None
     x,y=((NX-1159)[q]/NR[q]).mean(),((600-NY)[q]/NR[q]).mean()
     return float(np.degrees(np.arctan2(x,y))) if np.hypot(x,y)>.85 else None
+def riding(b):
+    """コライドンに乗っているか。プレイヤーの下の赤い体で見分ける（乗っている時 0.077 以上、歩いている時 0.059 以下）。"""
+    h=cv2.cvtColor(b[440:700,530:750],cv2.COLOR_BGR2HSV); return (((h[...,0]<8)|(h[...,0]>172))&(h[...,1]>95)&(h[...,2]>30)).mean()>.068
+def mount_up():
+    """メニューのコライドンの欄の下の黄色い線（乗っている時だけ出る）で確かめ、乗っていなければ乗る。"""
+    hold(); time.sleep(.2); tap("X"); time.sleep(1.4); b=frame()
+    if field(b) or menu(b): return
+    on=np.median(cv2.cvtColor(b[711:718,60:390],cv2.COLOR_BGR2HSV)[...,2])>200
+    tap("B"); t=time.time()
+    while time.time()-t<3:
+        b=frame()
+        if field(b): break
+    log("乗っている" if on else "乗る",last)
+    if not on and field(b): time.sleep(.3); tap("PLUS",150); time.sleep(1.5)
+def where():
+    """地図を開いて、自分の場所を読む。読めなければ None。フィールドにもどってから返る。"""
+    from Explore import is_map,locate
+    hold(); time.sleep(.3); at=None
+    if not field(frame()): return None
+    tap("Y"); t=time.time(); n=0
+    while time.time()-t<9:
+        b=frame()
+        if is_map(b):
+            at=locate(b)
+            if at: break
+        elif time.time()-t>2 and field(b): break
+        elif time.time()-t>1.8+n and n<4: tap("ZL"); n+=1
+    if field(b): return None   # 空中や壁では地図が開かない。B を押すと飛び降りてしまう
+    for _ in range(5):
+        tap("B"); t=time.time()
+        while time.time()-t<2.2:
+            b=frame()
+            if field(b): return at
+            if menu(b): return at   # 開いている間に戦闘が始まった。battle が始まりから見直す
+    raise Stop("地図を閉じられない")
 WAYS=dict(N=0,NE=45,E=90,SE=135,S=180,SW=225,W=270,NW=315)
 battles=0
 def fight():
@@ -151,8 +186,9 @@ def leave(b):
             if field(b): log("にげた"); return True
             if time.time()-t>4 and menu(b): break
     raise Stop("にげられない")
-def main(sec,checked=False,ways=(),walk=40,stay=120,known=None,most=4):
-    """ways があれば、その方角へ walk 秒進み、stay 秒探す（most 回戦ったら、そこは切り上げる）、を順にくり返す。進む間は、見えたポケモンを追わない。"""
+def main(sec,checked=False,ways=(),walk=40,stay=120,known=None,most=4,ride=False,visits=None):
+    """ways があれば、その方角へ walk 秒進み、stay 秒探す（most 回戦ったら、そこは切り上げる）、を順にくり返す。進む間は、見えたポケモンを追わない。
+    visits があれば、ways の代わりに、まだ探していない所へ順に向かう。ride なら、コライドンに乗って動く。"""
     m=RFDETRSmall(resolution=(576,1024),pretrain_weights="D:/AutoGameAI/models/rf-detr-small.pth")
     if known: from TrainSpecies import Known; known=Known(m,known); skiplog=0
     u.SetForegroundWindow(ctypes.c_void_p(H)); time.sleep(.3)
@@ -165,6 +201,17 @@ def main(sec,checked=False,ways=(),walk=40,stay=120,known=None,most=4):
     elif not field(b): tap("B"); time.sleep(1.5)
     t0=time.time(); out=0; old=None; oldt=0; chase=0; ignore=0; turn=None; turnend=0; stuck=0; edgelog=0; seen=t0
     leg=-1; legt=0; legb=0
+    foot=0; mount=0; goal=None; at=None; way=0; look=0; gone=0   # gone: 今の行き先へ向かい始めた時刻。探している間は 0
+    if visits:
+        from Explore import heading; stay=75
+        def choose():
+            nonlocal goal,gone,look
+            goal=visits.next(at); gone=look=time.time()
+            if not goal: raise Stop("エリアを全部回った")
+            log(f"行き先 {goal} 今 {at[0]:.0f},{at[1]:.0f} 全体 {visits.summary()} 枚{last}")
+        at=where() or where()
+        if not at: raise Stop("地図で自分の場所が分からない")
+        choose(); way=heading(at,goal)
     while time.time()-t0<sec:
         if os.path.exists(HALT): log("止める合図"); break
         b=frame(); now=time.time()
@@ -179,10 +226,30 @@ def main(sec,checked=False,ways=(),walk=40,stay=120,known=None,most=4):
                 out=0; old=None; chase=0; turn=None; seen=time.time()
             continue
         out=0
+        if ride:
+            if riding(b): foot=0
+            else: foot+=1
+            if foot>=8 and now-mount>20: foot=0; mount_up(); mount=time.time(); old=None; continue
+        if visits:
+            if gone and now-look>18 or not gone and (now-legt>stay or battles-legb>=most):
+                new=where(); look=time.time(); old=None; seen=look
+                if not new: log("場所を読めない",last); continue
+                moved=np.hypot(new[0]-at[0],new[1]-at[1]); at=new
+                if not gone:
+                    if np.hypot(at[0]-spot[0],at[1]-spot[1])>6: visits.add("searched",spot,battles=0,session=os.path.basename(ses),frame=last)
+                    visits.add("searched",at,battles=battles-legb,session=os.path.basename(ses),frame=last); choose()
+                elif np.hypot(at[0]-goal[0],at[1]-goal[1])<11:
+                    log("着いた",goal,f"{at[0]:.0f},{at[1]:.0f}",last); gone=0; legt=look; legb=battles; spot=at
+                else:
+                    visits.add("passed",at)
+                    if look-gone>150: log("着けないので、ここで探す",goal,f"{at[0]:.0f},{at[1]:.0f}"); visits.add("failed",goal); gone=0; legt=look; legb=battles; spot=at
+                way=heading(at,goal); log(f"場所 {at[0]:.0f},{at[1]:.0f} 動き {moved:.0f} 方角 {way:.0f}"); continue
         with torch.autocast("cuda",torch.float16): p=m.predict(b[...,::-1].copy(),threshold=.15)
-        if ways and (now-legt>walk+stay or battles-legb>=most and now-legt>walk):
+        if ways and not visits and (now-legt>walk+stay or battles-legb>=most and now-legt>walk):
             leg+=1; legt=now; legb=battles; log(f"場所を変える: {ways[leg%len(ways)]} へ {walk:.0f} 秒 枚{last}")
-        going=ways and now-legt<walk; n=north(b) if going else None
+        going=gone if visits else ways and now-legt<walk
+        if ways and not visits: way=WAYS[ways[leg%len(ways)]]
+        n=north(b) if going else None
         c=[]
         for x,s,k in zip(p.xyxy,p.confidence,p.class_id):
             x1,y1,x2,y2=map(float,x); w,h=x2-x1,y2-y1
@@ -198,7 +265,7 @@ def main(sec,checked=False,ways=(),walk=40,stay=120,known=None,most=4):
             c=[x for x,n in zip(c,old_names) if not n]
         move=["U"]
         if going and n is not None and now>ignore:
-            off=(n+WAYS[ways[leg%len(ways)]]+180)%360-180; hold("U"); chase=0
+            off=(n+way+180)%360-180; hold("U"); chase=0
             if abs(off)>12: hold("U","CR" if off>0 else "CL"); time.sleep(min(.35,abs(off)/100)); hold("U")
         elif c and now>ignore and not going:
             seen=now; _,x1,y1,x2,y2,s,k=max(c); dx=(x1+x2)/2-640
@@ -223,16 +290,20 @@ def main(sec,checked=False,ways=(),walk=40,stay=120,known=None,most=4):
             if abs(off)>75:
                 if now-edgelog>5: log(f"仕切りに近い 距離{w[0]:.0f} 向き{w[1]:.0f} 足元{w[2]:.2f} 枚{last}"); edgelog=now
                 hold("U","CR" if off>0 else "CL"); time.sleep(min(1.5,abs(off)/100)); hold("U"); chase=0; ignore=time.time()+1.5; turn=None
-                if going: legt=now-walk
+                if going and not visits: legt=now-walk
         g=cv2.resize(cv2.cvtColor(b[:420],cv2.COLOR_BGR2GRAY),(80,26)).astype(int)
         if old is None: old,oldt=g,now
         elif now-oldt>1.2:
             if np.abs(g-old).mean()<3.5:
-                stuck+=1; log("進まない",last); hold("U","B"); time.sleep(.15); hold("U"); time.sleep(.5)
+                stuck+=1; log("進まない",last)
+                if ride and going and stuck%3: hold("U","B"); time.sleep(.15); hold("U"); time.sleep(3); old=None; continue   # 壁に飛びついて、そのまま登る
+                hold("U","B"); time.sleep(.15); hold("U"); time.sleep(.5)
                 if stuck%2: turn=turn or random.choice(["CL","CR"]); hold("D"); time.sleep(.4); hold("U",turn); time.sleep(.8); hold("U"); turn=None; chase=0; ignore=time.time()+2
             old,oldt=g,now
 if __name__=="__main__":
-    try: main(float(sys.argv[1]),"checked" in sys.argv,[w for a in sys.argv[4:] if a.startswith("ways=") for w in a[5:].split("-") if w in WAYS],known=next((a[6:] for a in sys.argv[4:] if a.startswith("known=") and a[6:]),None)); log("時間になった")
+    opt=dict(a.split("=",1) for a in sys.argv[4:] if "=" in a); visits=None
+    if opt.get("area"): from Explore import Visits; visits=Visits(opt["visits"],opt["area"])
+    try: main(float(sys.argv[1]),"checked" in sys.argv,[w for a in sys.argv[4:] if a.startswith("ways=") for w in a[5:].split("-") if w in WAYS],known=next((a[6:] for a in sys.argv[4:] if a.startswith("known=") and a[6:]),None),ride="ride" in sys.argv,visits=visits); log("時間になった")
     except Stop as e: log("止めた:",e)
     finally:
         hold()
