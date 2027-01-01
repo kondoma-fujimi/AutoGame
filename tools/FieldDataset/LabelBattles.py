@@ -132,8 +132,10 @@ def closeup(finder, first, last):
             continue
         if has_battle_frame(b):
             break
-        big = [x for x in finder.creatures(f) if 2500 < area(x) < .85 * W * H]
+        big = [x for x in finder.creatures(f) if 2500 < area(x) < .85 * W * H
+               and x[0] < 800 and x[2] > 480 and x[1] < 520 and x[3] > 200]
         if big:
+            # 相手は画面の真ん中に大写しになる。端に写った別のポケモンは、大きくても使わない。
             x = max(big, key=lambda x: area(x) * x[4])
             h, mass = colors(b, x)
             if mass > .15:
