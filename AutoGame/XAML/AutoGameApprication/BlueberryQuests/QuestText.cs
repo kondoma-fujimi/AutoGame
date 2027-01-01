@@ -32,6 +32,9 @@ namespace AutoGameApprication.BlueberryQuests
     {
         /// <summary>ポケモンの種類（タイプ）を見分けないと進められない課題か。</summary>
         public bool NeedsSpecies => Kind is QuestKind.Catch or QuestKind.Photo && Type is not null;
+
+        /// <summary>このタイプのポケモンで、タイプの指定を満たすか。指定が無ければ、どのポケモンでもよい。</summary>
+        public bool AcceptsTypes(IEnumerable<string> types) => Type is null || types.Contains(Type);
     }
 
     /// <summary>

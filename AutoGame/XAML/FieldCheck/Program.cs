@@ -9,9 +9,9 @@ if (args is ["battles", _, _, _, ..])
     return FieldCheck.Battles.Run(args[1], args[2], args[3], args.Length > 4 ? int.Parse(args[4], CultureInfo.InvariantCulture) : 1000);
 }
 
-if (args is ["quests"])
+if (args is ["quests", _])
 {
-    return FieldCheck.QuestTextCheck.Run();
+    return FieldCheck.QuestTextCheck.Run(args[1]);
 }
 
 if (args.Length < 3 || args[0] is not ("scan" or "watch" or "locate"))
@@ -26,8 +26,8 @@ if (args.Length < 3 || args[0] is not ("scan" or "watch" or "locate"))
               ミニマップから読んだ場所と向きを positions.csv に書きます。
           battles <pokemon_db.json> <記録フォルダー、またはその親> <出力フォルダー> [何ミリ秒おきに見るか]
               戦闘を探し、相手の名前とぶつかる直前の画像の番号を battles.csv に書きます。
-          quests
-              ブルーレクリエーションの課題の文を読み分けられるかを確かめます。
+          quests <pokemon_db.json>
+              ブルーレクリエーションの課題の文を読み分け、図鑑から合うタイプを引けるかを確かめます。
         """);
     return 1;
 }

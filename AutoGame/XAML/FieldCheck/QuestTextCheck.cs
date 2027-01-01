@@ -1,3 +1,4 @@
+using System.Text.Json;
 using AutoGameApprication.BlueberryQuests;
 using static AutoGameApprication.BlueberryQuests.QuestKind;
 
@@ -34,7 +35,7 @@ internal static class QuestTextCheck
         ("", Unknown, null, QuestArea.None, QuestState.None, null)
     ];
 
-    public static int Run()
+    public static int Run(string database)
     {
         int wrong = 0;
         foreach (var item in Cases)
@@ -48,6 +49,41 @@ internal static class QuestTextCheck
         }
 
         Console.WriteLine($"{Cases.Length} 文のうち {Cases.Length - wrong} 文が正しく読み分けられました。");
-        return wrong == 0 ? 0 : 1;
+        return wrong + CheckTypes(database) == 0 ? 0 : 1;
+    }
+
+    /// <summary>図鑑の全部にタイプがあり、課題で使う名前と同じで、知っているポケモンのタイプと合うか。</summary>
+    private static int CheckTypes(string database)
+    {
+        using JsonDocument json = JsonDocument.Parse(File.ReadAllText(database));
+        Dictionary<string, string[]> types = json.RootElement.GetProperty("pokemon").EnumerateArray().ToDictionary(
+            item => item.GetProperty("name").GetString()!,
+            item => item.GetProperty("types").EnumerateArray().Select(type => type.GetString()!).ToArray());
+        int wrong = types.Count(item => item.Value.Length is not (1 or 2));
+        foreach (string type in types.Values.SelectMany(value => value).Distinct())
+        {
+            wrong += QuestText.Parse($"{type}タイプの ポケモンを 1匹 捕まえよう！").Type == type ? 0 : 1;
+        }
+
+        (string Name, string Types)[] known =
+        [
+            ("ヘイラッシャ", "みず"), ("ギャラドス", "みず/ひこう"), ("ストライク", "むし/ひこう"), ("カラミンゴ", "ひこう/かくとう"),
+            ("トロピウス", "くさ/ひこう"), ("ミガルーサ", "みず/エスパー"), ("シャリタツ", "ドラゴン/みず"), ("マリル", "みず/フェアリー"),
+            ("クレベース", "こおり"), ("ピカチュウ", "でんき"), ("ゲンガー", "ゴースト/どく"), ("ハガネール", "はがね/じめん"),
+            ("ウルガモス", "むし/ほのお"), ("バンギラス", "いわ/あく"), ("カビゴン", "ノーマル")
+        ];
+        foreach ((string name, string expected) in known)
+        {
+            if (string.Join("/", types[name]) != expected)
+            {
+                wrong++;
+                Console.WriteLine($"ちがう: {name} → {string.Join("/", types[name])}");
+            }
+        }
+
+        Quest water = QuestText.Parse("みずタイプの ポケモンを 1匹 捕まえよう！");
+        wrong += water.AcceptsTypes(types["ギャラドス"]) && !water.AcceptsTypes(types["ストライク"]) ? 0 : 1;
+        Console.WriteLine($"図鑑 {types.Count} 種のタイプを確かめました。まちがい {wrong}。");
+        return wrong;
     }
 }

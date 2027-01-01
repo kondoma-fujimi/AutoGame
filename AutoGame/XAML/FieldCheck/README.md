@@ -22,7 +22,7 @@ dotnet run -c Release -- locate lake_island.png 画像フォルダー 出力フ�
 dotnet run -c Release -- battles ..\AutoGameApprication\PokemonData\pokemon_db.json 記録フォルダー 出力フォルダー
 
 # ブルーレクリエーションの課題の文を読み分けられるかを確かめる
-dotnet run -c Release -- quests
+dotnet run -c Release -- quests ..\AutoGameApprication\PokemonData\pokemon_db.json
 ```
 
 `battles.csv` の `color` は、戦闘の始まりの黄色い星の演出で決める（`shiny`・`normal`、始まりが写っていなければ `unknown`）。1 秒 1 枚の記録では、演出を見落とすことがある。
