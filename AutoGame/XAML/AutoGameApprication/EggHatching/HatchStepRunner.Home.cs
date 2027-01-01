@@ -65,8 +65,7 @@ namespace AutoGameApprication.EggHatching
                 QuitSoftware(ConsoleUserSettings.HomeSoftware, cancellationToken);
                 StartSoftware(users.Game, gameUser, null, cancellationToken).Dispose();
                 WaitHome(HomeScreen.GameTitle, "PRESS", 120, $"{users.Game}のタイトル", cancellationToken);
-                Press(SwitchButton.A, 3000, "ゲームを始める", cancellationToken);
-                if (!WaitBrightField(120_000, cancellationToken))
+                if (!StartFromTitle(cancellationToken))
                 {
                     throw new HatchStopException($"{users.Game}を起動し直しましたが、フィールドの画面になりません。");
                 }
@@ -85,6 +84,28 @@ namespace AutoGameApprication.EggHatching
             _parentSearchMisses = 0;
             _log($"ポケモン HOME から「{parent.Describe}」を持ってきました。町へ移動するところから続けます。");
             throw new BroughtFromHomeException();
+        }
+
+        /// <summary>
+        /// タイトル画面からフィールドに出るまで進める。「PRESS A BUTTON」が出てすぐの A は受け付けられないことがあるので、
+        /// 文字が出ている間だけ、A を押し直す（フィールドに出た後に余分な A を押さないため）。
+        /// </summary>
+        private bool StartFromTitle(CancellationToken cancellationToken)
+        {
+            Sleep(2000, cancellationToken);
+            for (var clock = Stopwatch.StartNew(); clock.Elapsed.TotalSeconds < 180;)
+            {
+                if (HomeText(HomeScreen.GameTitle, cancellationToken).Contains("PRESS", StringComparison.Ordinal))
+                {
+                    Press(SwitchButton.A, 4000, "ゲームを始める", cancellationToken);
+                }
+                else if (WaitBrightField(1000, cancellationToken))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         // ------------------------------------------------------------------
