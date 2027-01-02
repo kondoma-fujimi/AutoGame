@@ -1079,7 +1079,15 @@ namespace AutoGameApprication.EggHatching
             for (int i = 0; i < 20; i++)
             {
                 bool menu = Analyze(cancellationToken).Screen == GameScreen.RestaurantMenu;
-                if (menu || (_ocr is { IsAvailable: true } && ReadDialog(cancellationToken).Length > 0))
+                bool dialog = !menu && _ocr is { IsAvailable: true } && ReadDialog(cancellationToken).Length > 0;
+                if (dialog)
+                {
+                    // 消えかけの会話で B を押すと、フィールドに戻ってからの B になって「しゃがむ」。少し待っても出ている時だけ押す。
+                    Sleep(700, cancellationToken);
+                    dialog = ReadDialog(cancellationToken).Length > 0;
+                }
+
+                if (menu || dialog)
                 {
                     quiet = 0;
                     Press(SwitchButton.B, 900, menu ? "注文せずにメニューを閉じる" : "店員の会話を送る", cancellationToken);
