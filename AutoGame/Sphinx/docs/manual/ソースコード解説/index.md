@@ -45,6 +45,7 @@ Discord のコマンド ──> DiscordBot ──> ControlWindow ──> AutoGam
 | `EggHatching/` | 自動孵化の工程、戦闘、Discord | `HatchStepRunner*.cs`、`DiscordBot.cs`、`DiscordNotifier.cs` |
 | `Navigation/` | そらをとぶ、ルートの記録と再生、文字認識 | `NavigationRunner.cs`、`WindowsOcrLabelReader.cs` |
 | `FieldSearch/` | フィールドの色違い探し | `FieldSearchPanel.xaml.cs`、`FieldScreen.cs` |
+| `Swsh/` | ソード・シールドの AUTO 画面 | `SwshAutoWindow.xaml` |
 | `BlueberryQuests/` | ブルーレクリエーションの課題の読み取り | `QuestScreen.cs` |
 | `PokemonData/` | ポケモンの名前や画像のデータ | `PokemonDatabase.cs` |
 | `Recording/`、`Dataset/` | 動画の録画、学習用の画像と操作の記録 | `HatchVideoDirector.cs`、`GameplayRecorder.cs` |
@@ -62,6 +63,15 @@ Discord のコマンド ──> DiscordBot ──> ControlWindow ──> AutoGam
 - `MainWindow`：ゲーム画面。キャプチャの映像、設定（`Settings`）、プロジェクトファイルの場所を持ちます。
 - `ControlWindow`：ゲーム操作画面。`SwitchController` を持ち、AUTO 画面などを開きます。Discord の指示もここが受けます。
 - `AutoGameWindow`：AUTO 画面。「卵孵化」（`HatchPanel`）と「フィールドの色違い探し」（`FieldPanel`）を切りかえます。
+
+AUTO 画面はプロジェクトのゲームで分かれます。「Auto」を押すと `ControlWindow.ShowAutoWindow` が選びます。
+
+| プロジェクト | 開く画面 |
+| --- | --- |
+| ソード・シールド | `Swsh/SwshAutoWindow`（今は骨組みだけ） |
+| それ以外 | `AutoGameWindow`（スカーレット・バイオレット用） |
+
+剣盾に機能を足す時は、`SwshAutoWindow.xaml` のメニューに `RadioButton` とパネルを足し、`ShowMode` で切りかえます。卵孵化の中身は `SwshHatchPanel` に作ります。
 
 同じクラスが `partial` で複数のファイルに分かれています。たとえば `HatchStepRunner` は 11 個のファイルで 1 つのクラスです。`private` のメソッドが見つからない時は、`HatchStepRunner.*.cs` の別のファイルを探してください。
 

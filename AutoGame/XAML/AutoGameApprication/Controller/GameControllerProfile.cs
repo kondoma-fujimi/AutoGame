@@ -110,6 +110,13 @@ namespace AutoGameApprication.Controller
         /// <summary>読み込み済みのタイトル一覧（order、表示名の順）。</summary>
         public static IReadOnlyList<GameControllerProfile> Profiles => _profiles ??= LoadAll(DirectoryPath);
 
+        /// <summary>ソード・シールドの識別子（GameTitles/pokemon_swsh.json の id）。</summary>
+        public const string SwordShieldId = "pokemon_swsh";
+
+        /// <summary>プロジェクトのゲームがソード・シールドか。識別子の無い古い設定ファイルは、タイトル名で見る。</summary>
+        public static bool IsSwordShield(string? gameTitleId, string? gameTitle) =>
+            string.Equals(Find(gameTitleId, gameTitle)?.Id, SwordShieldId, StringComparison.OrdinalIgnoreCase);
+
         public static IReadOnlyList<GameControllerProfile> LoadAll(string directory)
         {
             var profiles = new List<GameControllerProfile>();

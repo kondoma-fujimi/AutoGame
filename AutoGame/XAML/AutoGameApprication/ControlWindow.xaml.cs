@@ -20,7 +20,14 @@ namespace AutoGameApprication
         private readonly MainWindow _mainWindow;
         private Navigation.NavigationWindow? _navigationWindow;
         private SwitchController? _switchController;
+        /// <summary>スカーレット・バイオレットの AUTO 画面。</summary>
         private AutoGameWindow? _autoGameWindow;
+
+        /// <summary>ソード・シールドの AUTO 画面。</summary>
+        private Swsh.SwshAutoWindow? _swshAutoWindow;
+
+        private bool IsSwordShield => Controller.GameTitleCatalog.IsSwordShield(_mainWindow.Settings.GameTitleId, _mainWindow.Settings.GameTitle);
+
         private readonly Controller.KeepAwakeService _keepAwake;
         private readonly DispatcherTimer _lampTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };
         private bool _updatingComPorts;
@@ -68,7 +75,7 @@ namespace AutoGameApprication
 
         private void AutoButton_Click(object sender, RoutedEventArgs e)
         {
-            ShowAutoGameWindow();
+            ShowAutoWindow();
         }
 
         private void ManualButton_Click(object sender, RoutedEventArgs e)
@@ -193,6 +200,13 @@ namespace AutoGameApprication
 
                 // 開いていたプロジェクトの変更を失わないよう、切り替える前に保存する
                 SaveProjectOnClose();
+
+                // ゲームが変わる時は、前のゲームの AUTO 画面を閉じる。閉じる時に入力を設定へ書きこむので、設定を入れかえる前に行う。
+                if (Controller.GameTitleCatalog.IsSwordShield(settings.GameTitleId, settings.GameTitle) != IsSwordShield)
+                {
+                    _autoGameWindow?.Close();
+                    _swshAutoWindow?.Close();
+                }
 
                 _mainWindow.Settings = settings;
                 _mainWindow.ProjectFilePath = dialog.FileName;
@@ -577,6 +591,39 @@ namespace AutoGameApprication
             _switchController = null;
         }
 
+        /// <summary>プロジェクトのゲームに合わせた AUTO 画面を開く。</summary>
+        private void ShowAutoWindow()
+        {
+            if (IsSwordShield)
+            {
+                ShowSwshAutoWindow();
+            }
+            else
+            {
+                ShowAutoGameWindow();
+            }
+        }
+
+        private void ShowSwshAutoWindow()
+        {
+            if (_swshAutoWindow is null)
+            {
+                _swshAutoWindow = new Swsh.SwshAutoWindow { Owner = _mainWindow };
+                _swshAutoWindow.Closed += (_, _) => _swshAutoWindow = null;
+                WindowArranger.Arrange(_swshAutoWindow);
+            }
+
+            if (!_swshAutoWindow.IsVisible)
+            {
+                _swshAutoWindow.Show();
+            }
+            else
+            {
+                _swshAutoWindow.Activate();
+            }
+        }
+
+        /// <summary>スカーレット・バイオレットの AUTO 画面を開く。</summary>
         private void ShowAutoGameWindow()
         {
             if (_autoGameWindow is null)
@@ -624,6 +671,12 @@ namespace AutoGameApprication
 
         private void FieldSearchMenuItem_Click(object sender, RoutedEventArgs e)
         {
+            if (IsSwordShield)
+            {
+                StatusText.Text = "フィールドの色違い探しは、スカーレット・バイオレットのプロジェクトで使えます";
+                return;
+            }
+
             ShowAutoGameWindow();
             _autoGameWindow!.ShowFieldSearch();
         }
