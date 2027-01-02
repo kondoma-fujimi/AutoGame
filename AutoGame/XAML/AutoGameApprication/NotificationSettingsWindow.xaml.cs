@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Threading;
 using AutoGameApprication.EggHatching;
 
@@ -129,6 +130,7 @@ namespace AutoGameApprication
                 _settings.OnRetry = OnRetryCheckBox.IsChecked == true;
                 _settings.Hourly = HourlyCheckBox.IsChecked == true;
                 _settings.Save();
+                UsersPanel.Save();
                 WebhookPasswordBox.Clear();
                 BotTokenPasswordBox.Clear();
                 _ = DiscordBot.Instance.RestartAsync();

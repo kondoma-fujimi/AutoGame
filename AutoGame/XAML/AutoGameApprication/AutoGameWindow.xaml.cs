@@ -190,6 +190,7 @@ namespace AutoGameApprication
             try
             {
                 RepeatUntilShinyCheckBox.IsChecked = (EggSettings.Steps ??= new HatchStepSettings()).RepeatUntilShiny;
+                EggPowerComboBox.SelectedIndex = EggSettings.Steps.UseEggPower ? 0 : 1;
             }
             finally
             {
@@ -205,6 +206,17 @@ namespace AutoGameApprication
             }
 
             (EggSettings.Steps ??= new HatchStepSettings()).RepeatUntilShiny = RepeatUntilShinyCheckBox.IsChecked == true;
+        }
+
+        /// <summary>孵化パワーのあり・なしも、変えた時にすぐ書き込む（孵化中に変えたら、次に町でタマゴを集める時から変わる）。</summary>
+        private void EggPowerComboBox_Changed(object sender, SelectionChangedEventArgs e)
+        {
+            if (_showingRepeatUntilShiny || !IsInitialized)
+            {
+                return;
+            }
+
+            (EggSettings.Steps ??= new HatchStepSettings()).UseEggPower = EggPowerComboBox.SelectedIndex != 1;
         }
 
         private IEnumerable<ComboBox> PokemonComboBoxes => new[] { Parent1ComboBox, Parent2ComboBox, HatcherComboBox, HatchComboBox };
@@ -276,12 +288,14 @@ namespace AutoGameApprication
             if (entry is not null)
             {
                 selection.DexNo = entry.DexNo;
+                selection.Ball = selection.PokemonName == entry.Name ? selection.Ball : string.Empty;
                 selection.PokemonName = entry.Name;
             }
             else if (string.IsNullOrWhiteSpace(pokemonComboBox.Text))
             {
                 selection.DexNo = 0;
                 selection.PokemonName = string.Empty;
+                selection.Ball = string.Empty;
             }
 
             selection.BoxIndex = boxComboBox.SelectedIndex;
@@ -459,6 +473,11 @@ namespace AutoGameApprication
         /// <summary>町への移動やタマゴ作りをせず、手持ちとボックスに残っているタマゴから孵化を始める。</summary>
         private void ContinueButton_Click(object sender, RoutedEventArgs e) => StartRun(GameState.PrepareHatching);
 
+        private const string RestartHint = " Discord の「/開始 予約」か「/開始 孵化 ポケモン:…」で、始め直せます。";
+
+        private static bool CanRestartAfter(Exception? failure, HatchStepRunner runner) =>
+            failure is HatchStepException or NavigationException && failure is not (ShinyFoundException or ShinyOpponentException) && runner.ShinyKept == 0;
+
         /// <param name="firstStep">始める工程。FlyToTown 以外なら、残りのタマゴだけをかえす。</param>
         /// <param name="fromDiscord">Discord の指示で始めたか（開いたままの画面を閉じてから始める）。</param>
         /// <param name="writeReport">始める前にゲームのレポートを書くか（切りかえで始める時）。</param>
@@ -572,7 +591,7 @@ namespace AutoGameApprication
                         HatchPausedException => $"頼まれたので、切りのいい所で止めました（{runner.HatchedTotal} 匹孵しました）。",
                         ShinyFoundException => $"色違い候補で止めました: {failure.Message}",
                         ParentNotFoundException => $"{failure.Message}Discord の「/次」で、ほかのポケモンを選ぶと続けられます。",
-                        HatchStepException or NavigationException => $"「{step}」で止まりました: {failure.Message}",
+                        HatchStepException or NavigationException => $"「{step}」で止まりました: {failure.Message}{(CanRestartAfter(failure, runner) ? RestartHint : "")}",
                         _ => $"「{step}」でエラーになりました: {failure.Message}"
                     };
                     string kind = failure switch
@@ -608,6 +627,7 @@ namespace AutoGameApprication
                         ShinyFoundException => ReadyForNext.FromRemainingEggs,
                         _ => ReadyForNext.No
                     };
+                    _canRestart = CanRestartAfter(failure, runner);
                     _attention = failure switch
                     {
                         null when runner.ShinyKept > 0 => message,

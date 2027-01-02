@@ -112,6 +112,24 @@ namespace AutoGameApprication.EggHatching
 
         // ---- 2. 卵パワーを得る（レストラン） ----
 
+        /// <summary>レストランで食事をして、タマゴパワーをつけてからタマゴを集めるか。オフなら食事をしない（お金はかからないが、タマゴはできにくい）。</summary>
+        public bool UseEggPower { get; set; } = true;
+
+        /// <summary>
+        /// 食事をしない時に、ポケモンセンターの前からピクニックをする場所まで歩くルート。
+        /// 空欄なら、いつものルートでレストランに入り、注文せずにメニューを閉じてから、食事の後のルートを歩く。
+        /// </summary>
+        public string NoPowerRoute { get; set; } = string.Empty;
+
+        /// <summary>食事をしない時に、この数のタマゴが集まるまでピクニックを続ける。</summary>
+        public int NoPowerEggTarget { get; set; } = 30;
+
+        /// <summary>食事をしない時に、バスケットを確かめる間隔（分）。</summary>
+        public double NoPowerWaitMinutes { get; set; } = 10;
+
+        /// <summary>食事をしない時に、この時間（分）タマゴが 1 個も増えなければ、集めるのをやめる（ずっと待ち続けないため）。</summary>
+        public double NoPowerStallMinutes { get; set; } = 60;
+
         /// <summary>
         /// 町の中でレストランの店員の前まで歩くルート（キャラクター移動で記録したもの）。
         /// 町へは最初の工程のそらをとぶで着いているので、ここでは歩くだけ。空欄なら歩かずに、店員の前に立っている前提で話しかける。
@@ -298,6 +316,8 @@ namespace AutoGameApprication.EggHatching
             EggBox = Math.Max(1, EggBox);
             ParentReturnBox = Math.Max(0, ParentReturnBox);
             EggPowerMinutes = Math.Max(0, EggPowerMinutes);
+            NoPowerEggTarget = Math.Max(1, NoPowerEggTarget);
+            NoPowerStallMinutes = Math.Max(5, NoPowerStallMinutes);
             HatcherBox = Math.Max(0, HatcherBox);
             HatcherName ??= string.Empty;
             ReleaseMaxShinyRatio = ReleaseMaxShinyRatio is > 0 and <= 1 ? ReleaseMaxShinyRatio : 0.5;

@@ -51,6 +51,7 @@ namespace AutoGameApprication.EggHatching
         /// <summary>切りかえ先を始める前に、レポートを書く。書けたと確かめられなければ、始めずに止まる。</summary>
         public void WriteReportOrStop(CancellationToken cancellationToken)
         {
+            ReturnToGameIfNeeded(cancellationToken);
             // ボックスなどが開いたままだと X の働きが変わるので、先に閉じる。戦闘中なら逃げずに止まる。
             StopIfInBattle(cancellationToken);
             CloseLeftoverScreen(cancellationToken);
@@ -66,6 +67,7 @@ namespace AutoGameApprication.EggHatching
         /// <summary>離れた所の指示で始める前の画面の片付け。戦闘中なら、相手が色違いかもしれないので、逃げずに止まる。</summary>
         private void CloseScreensBeforeStart(CancellationToken cancellationToken)
         {
+            ReturnToGameIfNeeded(cancellationToken);
             StopIfInBattle(cancellationToken);
             RecoverToField(cancellationToken);
         }

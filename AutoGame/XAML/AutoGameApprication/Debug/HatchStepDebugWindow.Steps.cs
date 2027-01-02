@@ -125,6 +125,10 @@ namespace AutoGameApprication
                     break;
 
                 case GameState.GetEggPower:
+                    AddBool("食事をして孵化パワーをつける", () => s.UseEggPower, v => s.UseEggPower = v,
+                        "オフなら食事をせずにタマゴを集めます。自動操作の画面の「孵化パワー」と同じ設定です");
+                    AddChoice("食事をしない時に、ピクニックの場所まで歩くルート", RouteChoices(), () => s.NoPowerRoute, v => s.NoPowerRoute = v,
+                        "ポケモンセンターの前からのルート。「（歩かない）」なら、いつものルートでレストランに入り、注文せずにメニューを閉じてから、食事の後のルートを歩きます");
                     AddChoice("レストランの店員の前まで歩くルート", RouteChoices(), () => s.RestaurantRoute, v => s.RestaurantRoute = v,
                         "キャラクター移動で記録したルート。ポケモンセンターの前から店のドアに入るところまでで足ります（入ると店員の会話が始まります）。そらをとぶで着いた直後でなければ、先に町へそらをとぶで戻ってから歩きます。「（歩かない）」なら今の場所で A を押します");
                     AddInt("メニューが出なければ歩き直す最大の回数", () => s.RestaurantRouteAttempts, v => s.RestaurantRouteAttempts = v, 1, 10,
@@ -150,6 +154,11 @@ namespace AutoGameApprication
                     AddDouble("バスケットを確かめる間隔（分）", () => s.EggWaitMinutes, v => s.EggWaitMinutes = v, 0.1, 120);
                     AddDouble("タマゴパワーが続く時間（分）", () => s.EggPowerMinutes, v => s.EggPowerMinutes = v, 0, 120,
                         "食事をしてからこの時間が過ぎるまで、バスケットを確かめ続けます（この工程だけ実行したときは、始めた時から数えます）");
+                    AddInt("食事をしない時に集めるタマゴの数", () => s.NoPowerEggTarget, v => s.NoPowerEggTarget = v, 1, 300,
+                        "この数が集まるまでピクニックを続けてから、孵化へ進みます");
+                    AddDouble("食事をしない時にバスケットを確かめる間隔（分）", () => s.NoPowerWaitMinutes, v => s.NoPowerWaitMinutes = v, 0.1, 120);
+                    AddDouble("食事をしない時、タマゴが増えなければやめる時間（分）", () => s.NoPowerStallMinutes, v => s.NoPowerStallMinutes = v, 5, 600,
+                        "この時間 1 個も増えなければ、集まった分の孵化へ進みます。1 個も無ければ、止めて知らせます");
                     AddChoice("バスケットの前へ歩くルート", RouteChoices(), () => s.BasketRoute, v => s.BasketRoute = v,
                         "キャラクター移動で記録したルート。ピクニックを始めた位置からテーブルを回り込み、横の黄色い台のバスケットの前まで歩くものを選んでください。同じピクニックの 2 回目からは歩きません。「（歩かない）」ならその場で A を押します");
                     AddInt("バスケットで A を押す最大の回数", () => s.BasketAPresses, v => s.BasketAPresses = v, 1, 200,

@@ -20,6 +20,9 @@ namespace AutoGameApprication.EggHatching
         /// 例: 英語のタマゲタケ（Foongus）を使うなら Latin。
         /// </summary>
         public AutoGameApprication.Automation.Vision.NameLanguage Language { get; set; }
+
+        /// <summary>親のボール（BallIcons の名前）。空なら指定なし。Discord から選び、別のポケモンを選ぶと消える。</summary>
+        public string Ball { get; set; } = string.Empty;
     }
 
     /// <summary>孵化メニューの設定。プロジェクトファイルに保存する。</summary>
