@@ -190,6 +190,7 @@ namespace AutoGameApprication
             try
             {
                 RepeatUntilShinyCheckBox.IsChecked = (EggSettings.Steps ??= new HatchStepSettings()).RepeatUntilShiny;
+                EggPowerComboBox.SelectedIndex = EggSettings.Steps.UseEggPower ? 0 : 1;
             }
             finally
             {
@@ -205,6 +206,17 @@ namespace AutoGameApprication
             }
 
             (EggSettings.Steps ??= new HatchStepSettings()).RepeatUntilShiny = RepeatUntilShinyCheckBox.IsChecked == true;
+        }
+
+        /// <summary>孵化パワーのあり・なしも、変えた時にすぐ書き込む（孵化中に変えたら、次に町でタマゴを集める時から変わる）。</summary>
+        private void EggPowerComboBox_Changed(object sender, SelectionChangedEventArgs e)
+        {
+            if (_showingRepeatUntilShiny || !IsInitialized)
+            {
+                return;
+            }
+
+            (EggSettings.Steps ??= new HatchStepSettings()).UseEggPower = EggPowerComboBox.SelectedIndex != 1;
         }
 
         private IEnumerable<ComboBox> PokemonComboBoxes => new[] { Parent1ComboBox, Parent2ComboBox, HatcherComboBox, HatchComboBox };

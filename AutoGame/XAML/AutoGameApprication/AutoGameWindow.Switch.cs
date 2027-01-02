@@ -10,9 +10,9 @@ namespace AutoGameApprication
     public partial class AutoGameWindow
     {
         /// <summary>切りかえ先。</summary>
-        private sealed record PendingSwitch(bool Field, NextHatchTarget? Target)
+        private sealed record PendingSwitch(bool Field, NextHatchTarget? Target, bool? EggPower = null)
         {
-            public string Describe => Field ? "フィールドの色違い探し" : Target is null ? "自動孵化" : $"{Target.Describe} の孵化";
+            public string Describe => Field ? "フィールドの色違い探し" : Target is null ? $"自動孵化{NextHatchTarget.DescribePower(EggPower)}" : $"{Target.Describe} の孵化";
         }
 
         /// <summary>切りのいい所を待っている切りかえ。</summary>
@@ -30,20 +30,21 @@ namespace AutoGameApprication
         private bool MustNotTouch => _attention is not null && !_canRestart;
 
         /// <param name="controllerBusy">どこかがコントローラーを自動で動かしているか。</param>
-        public string SwitchFromDiscord(bool field, string? pokemon, string? parent, string? ball, bool controllerBusy)
+        public string SwitchFromDiscord(bool field, string? pokemon, string? parent, string? ball, string? power, bool controllerBusy)
         {
             NextHatchTarget? target = null;
             if (!field && (!string.IsNullOrWhiteSpace(pokemon) || !string.IsNullOrWhiteSpace(parent) || !string.IsNullOrWhiteSpace(ball)))
             {
                 GameSettings settings = _mainWindow.Settings;
-                target = NextHatchTarget.Create(pokemon, parent, ball, PokemonDatabase.ForGame(settings.GameTitleId), settings.GameTitle, out string error);
+                target = NextHatchTarget.Create(pokemon, parent, ball, power, PokemonDatabase.ForGame(settings.GameTitleId), settings.GameTitle, out string error);
                 if (target is null)
                 {
                     return $"❌ {(string.IsNullOrWhiteSpace(pokemon) ? "「ポケモン」も選んでください。" : error)}";
                 }
             }
 
-            var change = new PendingSwitch(field, target);
+            bool? eggPower = field ? null : NextHatchTarget.ParsePower(power);
+            var change = new PendingSwitch(field, target, eggPower);
             if (IsRunning && _runCancellation!.IsCancellationRequested)
             {
                 return "今止めている途中です。少し待ってからもう一度送ってください。";
@@ -53,6 +54,12 @@ namespace AutoGameApprication
             {
                 // 頼んだ方がもう動いている。反対への切りかえを待っていたら、それをやめて続ける。
                 bool waiting = CancelSwitch();
+                if (!field && target is null && eggPower is { } changed)
+                {
+                    SetEggPower(changed);
+                    return $"✅ {(waiting ? "切りかえをやめて、" : "")}次に町でタマゴを集める時から、**孵化パワー{(changed ? NextHatchTarget.PowerOn : NextHatchTarget.PowerOff)}** にします。今の孵化はそのまま続けます。";
+                }
+
                 return waiting ? "切りかえをやめて、今のまま続けます。"
                     : field ? "フィールドの色違い探しは、もう動いています。"
                     : target is null ? "自動孵化は、もう動いています。"
@@ -138,9 +145,20 @@ namespace AutoGameApprication
             {
                 ApplyTarget(target);
             }
+            else if (change.EggPower is { } eggPower)
+            {
+                SetEggPower(eggPower);
+            }
 
             StartRun(GameState.FlyToTown, fromDiscord: true, writeReport: true);
             return IsRunning ? null : MessageText.Text;
+        }
+
+        /// <summary>食事をしてタマゴパワーをつけるかを変え、画面の表示も合わせる。</summary>
+        private void SetEggPower(bool on)
+        {
+            (EggSettings.Steps ??= new HatchStepSettings()).UseEggPower = on;
+            ShowRepeatUntilShiny();
         }
 
         /// <summary>待っている切りかえをやめる。待っていたら true。</summary>

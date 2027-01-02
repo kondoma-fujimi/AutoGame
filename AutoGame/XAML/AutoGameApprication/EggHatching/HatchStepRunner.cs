@@ -887,6 +887,27 @@ namespace AutoGameApprication.EggHatching
         private void GetEggPower(CancellationToken cancellationToken)
         {
             RequireAnalyzer("レストランのメニュー画面");
+            _powered = S.UseEggPower;
+            if (!_powered)
+            {
+                _log("孵化パワーは「なし」なので、食事をせずにピクニックの場所へ行きます。");
+                if (!string.IsNullOrWhiteSpace(S.NoPowerRoute))
+                {
+                    MovementRoute direct = _settings.Navigation.FindRoute(S.NoPowerRoute)
+                        ?? throw new HatchStopException($"キャラクター移動にルート「{S.NoPowerRoute}」がありません。");
+                    if (!_atTownStart)
+                    {
+                        FlyToTownStart(CreateNavigationRunner(), cancellationToken);
+                    }
+
+                    Confirm($"ルート「{direct.Name}」でピクニックの場所へ歩く", cancellationToken);
+                    _atTownStart = false;
+                    CreateNavigationRunner().PlayRoute(direct, cancellationToken);
+                    StartCountingWithoutPower();
+                    return;
+                }
+            }
+
             // 町へは最初の工程（そらをとぶ）で着いているので、ここではレストランまで歩くだけ。
             string routeName = S.RestaurantRoute;
             if (string.IsNullOrWhiteSpace(routeName) && !string.IsNullOrWhiteSpace(S.RestaurantDestination))
@@ -934,6 +955,14 @@ namespace AutoGameApprication.EggHatching
 
                 _log($"レストランのメニューが出ないので、そらをとぶからやり直します（{attempt + 1}/{attempts} 回目）。");
                 FinishDialog(cancellationToken);
+            }
+
+            if (!_powered)
+            {
+                LeaveRestaurantMenu(cancellationToken);
+                PlayAfterMealRoute(cancellationToken);
+                StartCountingWithoutPower();
+                return;
             }
 
             SelectDish(cancellationToken);
@@ -1007,15 +1036,65 @@ namespace AutoGameApprication.EggHatching
                 _log("タマゴパワーは確かめずに進みます（設定でオフ）。");
             }
 
-            if (!string.IsNullOrWhiteSpace(S.AfterMealRoute))
+            PlayAfterMealRoute(cancellationToken);
+            _log($"タマゴパワーがつきました（{S.EggPowerMinutes:0.#} 分続きます）。");
+        }
+
+        /// <summary>この回は食事をしたか。「2. 卵パワーを得る」を始めた時に決める（途中で設定を変えても、次の回から変わる）。null ならまだ決めていない。</summary>
+        private bool? _poweredThisRound;
+
+        private bool _powered
+        {
+            get => _poweredThisRound ?? S.UseEggPower;
+            set => _poweredThisRound = value;
+        }
+
+        private void StartCountingWithoutPower()
+        {
+            EggPowerStartedAt = DateTimeOffset.UtcNow;
+            _eggsThisPower = 0;
+        }
+
+        private void PlayAfterMealRoute(CancellationToken cancellationToken)
+        {
+            if (string.IsNullOrWhiteSpace(S.AfterMealRoute))
             {
-                MovementRoute afterMeal = _settings.Navigation.FindRoute(S.AfterMealRoute)
-                    ?? throw new HatchStopException($"キャラクター移動にルート「{S.AfterMealRoute}」がありません。");
-                Confirm($"ルート「{afterMeal.Name}」でレストランと町を出る", cancellationToken);
-                CreateNavigationRunner().PlayRoute(afterMeal, cancellationToken);
+                return;
             }
 
-            _log($"タマゴパワーがつきました（{S.EggPowerMinutes:0.#} 分続きます）。");
+            MovementRoute afterMeal = _settings.Navigation.FindRoute(S.AfterMealRoute)
+                ?? throw new HatchStopException($"キャラクター移動にルート「{S.AfterMealRoute}」がありません。");
+            Confirm($"ルート「{afterMeal.Name}」でレストランと町を出る", cancellationToken);
+            CreateNavigationRunner().PlayRoute(afterMeal, cancellationToken);
+        }
+
+        /// <summary>
+        /// 注文せずにレストランのメニューを閉じ、店員の会話が終わるまで待つ。
+        /// メニューが出ている間は A を押さない（注文してしまうため）。フィールドの B は「しゃがむ」なので、何も出ていなければ押さない。
+        /// </summary>
+        private void LeaveRestaurantMenu(CancellationToken cancellationToken)
+        {
+            _log("注文せずに、メニューを閉じます。");
+            int quiet = 0;
+            for (int i = 0; i < 20; i++)
+            {
+                bool menu = Analyze(cancellationToken).Screen == GameScreen.RestaurantMenu;
+                if (menu || (_ocr is { IsAvailable: true } && ReadDialog(cancellationToken).Length > 0))
+                {
+                    quiet = 0;
+                    Press(SwitchButton.B, 900, menu ? "注文せずにメニューを閉じる" : "店員の会話を送る", cancellationToken);
+                    continue;
+                }
+
+                if (++quiet >= 3)
+                {
+                    return;
+                }
+
+                Sleep(600, cancellationToken);
+            }
+
+            throw new HatchStepException("レストランのメニューか店員の会話が閉じません（注文はしていません）。");
         }
 
         /// <summary>A を押してレストランのメニューが出るのを待つ。出たら true、時間内に出なければ false。</summary>
@@ -1109,7 +1188,13 @@ namespace AutoGameApprication.EggHatching
                 _log("タマゴパワーがついた時刻が分からないので、今から数えます。");
             }
 
-            DateTimeOffset end = started + TimeSpan.FromMinutes(S.EggPowerMinutes);
+            bool powered = _powered;
+            string period = powered ? "タマゴパワー" : "タマゴを集める時間";
+            var length = TimeSpan.FromMinutes(powered ? S.EggPowerMinutes : S.NoPowerPicnicMinutes);
+            // パワーなしではタマゴができにくいので、続けて空でも、知らせるまで長めに待つ。
+            int emptyWarnCycles = powered ? S.EmptyBasketWarnCycles : S.EmptyBasketWarnCycles * 3;
+            bool extended = powered;
+            DateTimeOffset end = started + length;
             var interval = TimeSpan.FromMinutes(Math.Max(0.1, S.EggWaitMinutes));
             int cycle = 0;
             int emptyStreak = 0;
@@ -1119,7 +1204,7 @@ namespace AutoGameApprication.EggHatching
                 EnsurePicnic("待つ前", cancellationToken);
                 TimeSpan remaining = end - DateTimeOffset.UtcNow;
                 TimeSpan wait = remaining < interval ? (remaining > TimeSpan.Zero ? remaining : TimeSpan.Zero) : interval;
-                _log($"[{cycle} 回目] {wait.TotalMinutes:0.#} 分待ってからバスケットを確かめます（タマゴパワーの残り {Math.Max(0, remaining.TotalMinutes):0.#} 分）。");
+                _log($"[{cycle} 回目] {wait.TotalMinutes:0.#} 分待ってからバスケットを確かめます（{period}の残り {Math.Max(0, remaining.TotalMinutes):0.#} 分）。");
                 var clock = Stopwatch.StartNew();
                 while (clock.Elapsed < wait)
                 {
@@ -1149,12 +1234,19 @@ namespace AutoGameApprication.EggHatching
                     : $"[{cycle} 回目] バスケットはまだ空でした。");
 
                 emptyStreak = receivedNow == 0 && result == BasketResult.Empty ? emptyStreak + 1 : 0;
-                if (S.EmptyBasketWarnCycles > 0 && emptyStreak == S.EmptyBasketWarnCycles)
+                if (emptyWarnCycles > 0 && emptyStreak == emptyWarnCycles)
                 {
                     // 「何も 入っていない」が出ているのでバスケットの前には立てている。親の組み合わせなど、ほかの理由かもしれないので知らせる（止めはしない）。
-                    string reason = $"バスケットが {emptyStreak} 回続けて空でした（空の会話は出たので、立つ位置は合っています）。タマゴができない組み合わせや、タマゴパワーが付いていないことも考えられます。";
+                    string reason = $"バスケットが {emptyStreak} 回続けて空でした（空の会話は出たので、立つ位置は合っています）。タマゴができない組み合わせ{(powered ? "や、タマゴパワーが付いていないこと" : "のこと")}も考えられます。";
                     _log(reason);
                     Warn(reason);
+                }
+
+                if (!extended && _eggsThisPower == 0 && DateTimeOffset.UtcNow >= end && !IsPauseRequested)
+                {
+                    extended = true;
+                    end = DateTimeOffset.UtcNow + length;
+                    _log($"まだタマゴが 1 個も無いので、あと {length.TotalMinutes:0.#} 分だけ続けます。");
                 }
             }
             while (DateTimeOffset.UtcNow < end && !IsPauseRequested);
@@ -1162,10 +1254,10 @@ namespace AutoGameApprication.EggHatching
             if (_ocr is { IsAvailable: true } && _eggsThisPower == 0 && !IsPauseRequested)
             {
                 // 受け取ったタマゴが 0 個なら、孵化の準備でボックスを全部探しても無駄なので、ここで止めて知らせる。
-                throw new HatchStopException("タマゴパワーが続いた間に、バスケットからタマゴを 1 個も受け取れませんでした。ボックスは探さずに止めます。親の組み合わせ、タマゴパワー、バスケットの前へ歩くルートを確認してください。");
+                throw new HatchStopException($"{(powered ? "タマゴパワーが続いた間に" : "ピクニックの間に")}、バスケットからタマゴを 1 個も受け取れませんでした。ボックスは探さずに止めます。親の組み合わせ、{(powered ? "タマゴパワー、" : "")}バスケットの前へ歩くルートを確認してください。");
             }
 
-            _log($"{(DateTimeOffset.UtcNow < end ? "切りかえを頼まれた" : "タマゴパワーが切れた")}ので、バスケットの確認を終わります（{cycle} 回確かめました）。");
+            _log($"{(DateTimeOffset.UtcNow < end ? "切りかえを頼まれた" : powered ? "タマゴパワーが切れた" : "タマゴを集める時間が終わった")}ので、バスケットの確認を終わります（{cycle} 回確かめました）。");
             EnsurePicnic("受け取った後", cancellationToken);
         }
 
