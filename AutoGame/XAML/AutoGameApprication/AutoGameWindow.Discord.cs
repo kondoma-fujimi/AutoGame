@@ -33,13 +33,8 @@ namespace AutoGameApprication
             {
                 EggHatchSettings egg = EggSettings;
                 string hatch = string.IsNullOrWhiteSpace(egg.Hatch.PokemonName) ? "（名前は未設定）" : egg.Hatch.PokemonName;
-                text.AppendLine($"🥚 **自動孵化が動いています**: {hatch}{NextHatchTarget.DescribePower(egg.Steps.UseEggPower)}");
+                text.AppendLine($"🥚 **自動孵化が動いています**: {hatch}");
                 text.AppendLine($"工程: {HatchStepRunner.DisplayName(_currentStep)}");
-                if (_currentStep == GameState.WaitEggGeneration && _runner?.NoPowerProgress is { } eggs)
-                {
-                    text.AppendLine($"集めたタマゴ: {eggs}");
-                }
-
                 text.AppendLine($"孵した数: {_runner?.HatchedTotal ?? 0} 匹");
                 if (_runner is { ShinyKept: > 0 } runner)
                 {
@@ -81,7 +76,7 @@ namespace AutoGameApprication
         }
 
         /// <param name="controllerBusy">ほかの画面がコントローラーを自動で動かしているか。</param>
-        public string SetNextFromDiscord(string pokemon, string? parent, string? ball, string? power, bool controllerBusy)
+        public string SetNextFromDiscord(string pokemon, string? parent, string? ball, bool controllerBusy)
         {
             if (pokemon.Trim() is "取り消し" or "取消" or "なし")
             {
@@ -91,7 +86,7 @@ namespace AutoGameApprication
             }
 
             GameSettings settings = _mainWindow.Settings;
-            NextHatchTarget? target = NextHatchTarget.Create(pokemon, parent, ball, power, PokemonDatabase.ForGame(settings.GameTitleId), settings.GameTitle, out string error);
+            NextHatchTarget? target = NextHatchTarget.Create(pokemon, parent, ball, PokemonDatabase.ForGame(settings.GameTitleId), settings.GameTitle, out string error);
             if (target is null)
             {
                 return $"❌ {error}";

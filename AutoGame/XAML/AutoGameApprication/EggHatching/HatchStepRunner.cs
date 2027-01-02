@@ -884,21 +884,84 @@ namespace AutoGameApprication.EggHatching
         /// <summary>食事の画面（料理の絵）の右上の食事パワーの一覧。</summary>
         private static readonly Rect MealPowerArea = new(790, 15, 480, 150);
 
+        /// <summary>メニューの右上の、持っている LP とお金。</summary>
+        private static readonly Rect WalletArea = new(880, 8, 390, 40);
+
+        /// <summary>注文した後の「おこづかいで払う / LPで払う / やめる」。</summary>
+        private static readonly Rect PaymentChoiceArea = new(930, 345, 220, 155);
+
+        /// <summary>「LPで払う」の行の、文字の無い右の端。</summary>
+        internal static readonly Rect LpChoiceArea = new(1085, 408, 60, 32);
+
+        /// <summary>選ばれている行の黄色か。</summary>
+        internal static bool IsYellowRow(Mat frame, Rect area)
+        {
+            using var row = new Mat(frame, area);
+            Scalar mean = Cv2.Mean(row);
+            return mean.Val2 > 170 && mean.Val1 > 140 && mean.Val0 < 110;
+        }
+
+        /// <summary>お金が足りない時の店員の会話「……お客さま 所持金の ご確認を お願いします」か。</summary>
+        private static bool IsShortOfMoney(string dialog) =>
+            dialog.Contains("所持金", StringComparison.Ordinal) || dialog.Contains("ご確認を", StringComparison.Ordinal);
+
+        /// <summary>「所持金の ご確認を」の会話を閉じてメニューに戻し、同じ料理を LP で注文し直す（「LPで払う」にカーソルを合わせる所まで。決めるのは呼んだ側の A）。</summary>
+        private void OrderAgainWithLp(CancellationToken cancellationToken)
+        {
+            var clock = Stopwatch.StartNew();
+            // メニューの値段も会話の範囲に写るので、文字の有無ではなく「所持金の ご確認を」の文で見分ける。
+            int closed = 0;
+            while (closed < 2)
+            {
+                if (clock.Elapsed.TotalSeconds > S.RestaurantMenuTimeoutSeconds)
+                {
+                    throw new HatchStepException("お金が足りないと言われた後、レストランのメニューに戻りません。");
+                }
+
+                if (IsShortOfMoney(ReadDialog(cancellationToken)))
+                {
+                    // メニューに戻った後に A を押すと、また注文してしまうので、この会話が出ている時だけ押す。
+                    closed = 0;
+                    Press(SwitchButton.A, 900, "会話を送る", cancellationToken);
+                    continue;
+                }
+
+                closed = Analyze(cancellationToken).Screen == GameScreen.RestaurantMenu ? closed + 1 : 0;
+                Sleep(400, cancellationToken);
+            }
+
+            SelectDish(cancellationToken);
+            Press(SwitchButton.A, 1000, "料理を注文する", cancellationToken);
+            clock.Restart();
+            while (true)
+            {
+                using (Mat frame = CaptureBase(cancellationToken))
+                {
+                    if (ReadText(frame, PaymentChoiceArea).Contains('払'))
+                    {
+                        break;
+                    }
+                }
+
+                if (clock.Elapsed.TotalSeconds > 8)
+                {
+                    throw new HatchStepException("「LPで払う」の選択肢が出ません。");
+                }
+
+                Sleep(400, cancellationToken);
+            }
+
+            Press(SwitchButton.DpadDown, 600, "「LPで払う」を選ぶ", cancellationToken);
+            using Mat chosen = CaptureBase(cancellationToken);
+            if (!IsYellowRow(chosen, LpChoiceArea))
+            {
+                throw new HatchStepException("「LPで払う」にカーソルが合いません（支払いはしていません）。");
+            }
+        }
+
         private void GetEggPower(CancellationToken cancellationToken)
         {
             RequireAnalyzer("レストランのメニュー画面");
-            _powered = S.UseEggPower;
-            if (!_powered)
-            {
-                _log("孵化パワーは「なし」なので、食事をせずにピクニックの場所へ行きます。");
-                if (!string.IsNullOrWhiteSpace(S.NoPowerRoute))
-                {
-                    WalkToPicnicFromTown(cancellationToken);
-                    StartCountingWithoutPower();
-                    return;
-                }
-            }
-
             // 町へは最初の工程（そらをとぶ）で着いているので、ここではレストランまで歩くだけ。
             string routeName = S.RestaurantRoute;
             if (string.IsNullOrWhiteSpace(routeName) && !string.IsNullOrWhiteSpace(S.RestaurantDestination))
@@ -948,16 +1011,16 @@ namespace AutoGameApprication.EggHatching
                 FinishDialog(cancellationToken);
             }
 
-            if (!_powered)
+            SelectDish(cancellationToken);
+            string wallet;
+            using (Mat menu = CaptureBase(cancellationToken))
             {
-                LeaveRestaurantMenu(cancellationToken);
-                PlayAfterMealRoute(cancellationToken);
-                StartCountingWithoutPower();
-                return;
+                wallet = ReadText(menu, WalletArea);
             }
 
-            SelectDish(cancellationToken);
+            _log($"持っている LP とお金: {wallet}");
             Press(SwitchButton.A, 1000, "料理を注文する", cancellationToken);
+            bool paidWithLp = false;
 
             // 支払いの選択（おこづかいで払う が最初に選ばれている）と食事の会話を A で送りながら、
             // 食事の画面の右上に「タマゴパワー」が出るか、「またのご来店を…」の会話が出るまで待つ。
@@ -992,6 +1055,24 @@ namespace AutoGameApprication.EggHatching
                     }
 
                     string dialog = ReadText(frame, DialogArea);
+                    if (!eggPower && IsShortOfMoney(dialog))
+                    {
+                        if (S.PayWithLpWhenShort && !paidWithLp)
+                        {
+                            paidWithLp = true;
+                            string notice = $"💰 お金が足りないので、食事代を LP で払って続けます（持っている LP とお金: {wallet}）。";
+                            _log(notice);
+                            OrderAgainWithLp(cancellationToken);
+                            Warn(notice);
+                            clock.Restart();
+                            continue;
+                        }
+
+                        // 町からやり直しても同じなので、ここで止めて知らせる。
+                        RecoverToField(cancellationToken);
+                        throw new HatchStopException($"💰 お金{(paidWithLp ? "も LP も" : "が")}足りなくて、レストランで食事ができませんでした（持っている LP とお金: {wallet}）。お金をためてから、もう一度始めてください。");
+                    }
+
                     if (dialog.Contains("来店", StringComparison.Ordinal) || dialog.Contains("お待ちして", StringComparison.Ordinal))
                     {
                         farewell = true;
@@ -1031,21 +1112,6 @@ namespace AutoGameApprication.EggHatching
             _log($"タマゴパワーがつきました（{S.EggPowerMinutes:0.#} 分続きます）。");
         }
 
-        /// <summary>この回は食事をしたか。「2. 卵パワーを得る」を始めた時に決める（途中で設定を変えても、次の回から変わる）。null ならまだ決めていない。</summary>
-        private bool? _poweredThisRound;
-
-        private bool _powered
-        {
-            get => _poweredThisRound ?? S.UseEggPower;
-            set => _poweredThisRound = value;
-        }
-
-        private void StartCountingWithoutPower()
-        {
-            EggPowerStartedAt = DateTimeOffset.UtcNow;
-            _eggsThisPower = 0;
-        }
-
         private void PlayAfterMealRoute(CancellationToken cancellationToken)
         {
             if (string.IsNullOrWhiteSpace(S.AfterMealRoute))
@@ -1057,50 +1123,6 @@ namespace AutoGameApprication.EggHatching
                 ?? throw new HatchStopException($"キャラクター移動にルート「{S.AfterMealRoute}」がありません。");
             Confirm($"ルート「{afterMeal.Name}」でレストランと町を出る", cancellationToken);
             CreateNavigationRunner().PlayRoute(afterMeal, cancellationToken);
-        }
-
-        /// <summary>
-        /// 注文せずにレストランのメニューを閉じ、店員の会話が終わるまで待つ。
-        /// メニューが出ている間は A を押さない（注文してしまうため）。フィールドの B は「しゃがむ」なので、何も出ていなければ押さない。
-        /// </summary>
-        private void LeaveRestaurantMenu(CancellationToken cancellationToken)
-        {
-            _log("注文せずに、メニューを閉じます。");
-            int quiet = 0;
-            for (int i = 0; i < 20; i++)
-            {
-                bool menu = Analyze(cancellationToken).Screen == GameScreen.RestaurantMenu;
-                if (menu && i > 0)
-                {
-                    // 閉じかけのメニューでもう一度 B を押すと、店の外に出てからの B になって「しゃがむ」。
-                    Sleep(700, cancellationToken);
-                    menu = Analyze(cancellationToken).Screen == GameScreen.RestaurantMenu;
-                }
-
-                bool dialog = !menu && _ocr is { IsAvailable: true } && ReadDialog(cancellationToken).Length > 0;
-                if (dialog)
-                {
-                    // 消えかけの会話で B を押すと、フィールドに戻ってからの B になって「しゃがむ」。少し待っても出ている時だけ押す。
-                    Sleep(700, cancellationToken);
-                    dialog = ReadDialog(cancellationToken).Length > 0;
-                }
-
-                if (menu || dialog)
-                {
-                    quiet = 0;
-                    Press(SwitchButton.B, 900, menu ? "注文せずにメニューを閉じる" : "店員の会話を送る", cancellationToken);
-                    continue;
-                }
-
-                if (++quiet >= 3)
-                {
-                    return;
-                }
-
-                Sleep(600, cancellationToken);
-            }
-
-            throw new HatchStepException("レストランのメニューか店員の会話が閉じません（注文はしていません）。");
         }
 
         /// <summary>A を押してレストランのメニューが出るのを待つ。出たら true、時間内に出なければ false。</summary>
@@ -1182,7 +1204,7 @@ namespace AutoGameApprication.EggHatching
                         "ピクニック画面になりません。ピクニックができる場所か確認してください。", cancellationToken);
                     break;
                 }
-                catch (HatchStepException exception) when (exception is not HatchStopException && walkedAgain < WalkAgainLimit && !string.IsNullOrWhiteSpace(S.NoPowerRoute))
+                catch (HatchStepException exception) when (exception is not HatchStopException && walkedAgain < WalkAgainLimit && !string.IsNullOrWhiteSpace(S.TownToPicnicRoute))
                 {
                     _log($"ピクニックを始められない場所です。町へ飛んで、ピクニックの場所へ歩き直します（{walkedAgain + 1}/{WalkAgainLimit} 回目。食事はしません）。");
                     RecoverToField(cancellationToken);
@@ -1197,11 +1219,11 @@ namespace AutoGameApprication.EggHatching
             _log("ピクニックを始めました。");
         }
 
-        /// <summary>ポケモンセンターの前から、レストランに寄らずにピクニックの場所まで歩く（NoPowerRoute が要る）。</summary>
+        /// <summary>ポケモンセンターの前から、レストランに寄らずにピクニックの場所まで歩く（TownToPicnicRoute が要る）。</summary>
         private void WalkToPicnicFromTown(CancellationToken cancellationToken)
         {
-            MovementRoute direct = _settings.Navigation.FindRoute(S.NoPowerRoute)
-                ?? throw new HatchStopException($"キャラクター移動にルート「{S.NoPowerRoute}」がありません。");
+            MovementRoute direct = _settings.Navigation.FindRoute(S.TownToPicnicRoute)
+                ?? throw new HatchStopException($"キャラクター移動にルート「{S.TownToPicnicRoute}」がありません。");
             if (!_atTownStart)
             {
                 FlyToTownStart(CreateNavigationRunner(), cancellationToken);
@@ -1245,13 +1267,8 @@ namespace AutoGameApprication.EggHatching
                 _log("タマゴパワーがついた時刻が分からないので、今から数えます。");
             }
 
-            bool powered = _powered;
-            // パワーなしではタマゴができにくいので、続けて空でも、知らせるまで長めに待つ。
-            int emptyWarnCycles = powered ? S.EmptyBasketWarnCycles : S.EmptyBasketWarnCycles * 2;
-            // 食事をしない時は、時間ではなく数で終わる。end は、タマゴが増えないまま待つのをあきらめる時刻。
-            DateTimeOffset end = powered ? started + TimeSpan.FromMinutes(S.EggPowerMinutes) : DateTimeOffset.UtcNow + TimeSpan.FromMinutes(S.NoPowerStallMinutes);
-            bool enough = false;
-            var interval = TimeSpan.FromMinutes(Math.Max(0.1, _powered ? S.EggWaitMinutes : S.NoPowerWaitMinutes));
+            DateTimeOffset end = started + TimeSpan.FromMinutes(S.EggPowerMinutes);
+            var interval = TimeSpan.FromMinutes(Math.Max(0.1, S.EggWaitMinutes));
             int cycle = 0;
             int emptyStreak = 0;
             do
@@ -1260,13 +1277,7 @@ namespace AutoGameApprication.EggHatching
                 EnsurePicnic("待つ前", cancellationToken);
                 TimeSpan remaining = end - DateTimeOffset.UtcNow;
                 TimeSpan wait = remaining < interval ? (remaining > TimeSpan.Zero ? remaining : TimeSpan.Zero) : interval;
-                if (!powered && !_atBasket && !string.IsNullOrWhiteSpace(S.BasketRoute))
-                {
-                    // 10 分待つ間にスリープ防止が右スティックを倒し、カメラの向きがずれてから歩くとバスケットに届かないことがあるので、先に歩いておく。
-                    wait = TimeSpan.Zero;
-                }
-
-                _log($"[{cycle} 回目] {wait.TotalMinutes:0.#} 分待ってからバスケットを確かめます（{(powered ? $"タマゴパワーの残り {Math.Max(0, remaining.TotalMinutes):0.#} 分" : $"今 {_eggsThisPower}/{S.NoPowerEggTarget} 個")}）。");
+                _log($"[{cycle} 回目] {wait.TotalMinutes:0.#} 分待ってからバスケットを確かめます（タマゴパワーの残り {Math.Max(0, remaining.TotalMinutes):0.#} 分）。");
                 var clock = Stopwatch.StartNew();
                 while (clock.Elapsed < wait)
                 {
@@ -1296,32 +1307,23 @@ namespace AutoGameApprication.EggHatching
                     : $"[{cycle} 回目] バスケットはまだ空でした。");
 
                 emptyStreak = receivedNow == 0 && result == BasketResult.Empty ? emptyStreak + 1 : 0;
-                if (emptyWarnCycles > 0 && emptyStreak == emptyWarnCycles)
+                if (S.EmptyBasketWarnCycles > 0 && emptyStreak == S.EmptyBasketWarnCycles)
                 {
                     // 「何も 入っていない」が出ているのでバスケットの前には立てている。親の組み合わせなど、ほかの理由かもしれないので知らせる（止めはしない）。
-                    string reason = $"バスケットが {emptyStreak} 回続けて空でした（空の会話は出たので、立つ位置は合っています）。タマゴができない組み合わせ{(powered ? "や、タマゴパワーが付いていないこと" : "のこと")}も考えられます。";
+                    string reason = $"バスケットが {emptyStreak} 回続けて空でした（空の会話は出たので、立つ位置は合っています）。タマゴができない組み合わせや、タマゴパワーが付いていないことも考えられます。";
                     _log(reason);
                     Warn(reason);
                 }
-
-                if (!powered)
-                {
-                    enough = _eggsThisPower >= S.NoPowerEggTarget;
-                    if (receivedNow > 0)
-                    {
-                        end = DateTimeOffset.UtcNow + TimeSpan.FromMinutes(S.NoPowerStallMinutes);
-                    }
-                }
             }
-            while (!enough && DateTimeOffset.UtcNow < end && !IsPauseRequested);
+            while (DateTimeOffset.UtcNow < end && !IsPauseRequested);
 
             if (_ocr is { IsAvailable: true } && _eggsThisPower == 0 && !IsPauseRequested)
             {
                 // 受け取ったタマゴが 0 個なら、孵化の準備でボックスを全部探しても無駄なので、ここで止めて知らせる。
-                throw new HatchStopException($"{(powered ? "タマゴパワーが続いた間に" : "ピクニックの間に")}、バスケットからタマゴを 1 個も受け取れませんでした。ボックスは探さずに止めます。親の組み合わせ、{(powered ? "タマゴパワー、" : "")}バスケットの前へ歩くルートを確認してください。");
+                throw new HatchStopException("タマゴパワーが続いた間に、バスケットからタマゴを 1 個も受け取れませんでした。ボックスは探さずに止めます。親の組み合わせ、タマゴパワー、バスケットの前へ歩くルートを確認してください。");
             }
 
-            _log($"{(enough ? $"タマゴが {_eggsThisPower} 個集まった" : DateTimeOffset.UtcNow < end ? "切りかえを頼まれた" : powered ? "タマゴパワーが切れた" : $"{S.NoPowerStallMinutes:0.#} 分タマゴが増えなかった")}ので、バスケットの確認を終わります（{cycle} 回確かめました）。");
+            _log($"{(DateTimeOffset.UtcNow < end ? "切りかえを頼まれた" : "タマゴパワーが切れた")}ので、バスケットの確認を終わります（{cycle} 回確かめました）。");
             EnsurePicnic("受け取った後", cancellationToken);
         }
 
@@ -1340,9 +1342,6 @@ namespace AutoGameApprication.EggHatching
 
         /// <summary>このタマゴパワーの間にバスケットから受け取ったタマゴの数。</summary>
         private int _eggsThisPower;
-
-        /// <summary>食事をしない時の、集まったタマゴの様子（「/状態」に出す）。食事をした回は null。</summary>
-        public string? NoPowerProgress => _powered ? null : $"{_eggsThisPower}/{S.NoPowerEggTarget} 個";
 
         private enum BasketResult
         {
