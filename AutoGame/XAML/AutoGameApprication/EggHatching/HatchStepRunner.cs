@@ -1260,7 +1260,7 @@ namespace AutoGameApprication.EggHatching
                 EnsurePicnic("待つ前", cancellationToken);
                 TimeSpan remaining = end - DateTimeOffset.UtcNow;
                 TimeSpan wait = remaining < interval ? (remaining > TimeSpan.Zero ? remaining : TimeSpan.Zero) : interval;
-                if (!powered && !_atBasket)
+                if (!powered && !_atBasket && !string.IsNullOrWhiteSpace(S.BasketRoute))
                 {
                     // 10 分待つ間にスリープ防止が右スティックを倒し、カメラの向きがずれてから歩くとバスケットに届かないことがあるので、先に歩いておく。
                     wait = TimeSpan.Zero;
