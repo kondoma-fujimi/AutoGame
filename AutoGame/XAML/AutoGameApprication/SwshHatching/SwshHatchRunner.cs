@@ -30,7 +30,10 @@ namespace AutoGameApprication.SwshHatching
         public int EggCount { get; init; } = 1;
 
         /// <summary>スティックを 1 方向に倒しておく時間。8 方向で 1 周。長いほど大きな円になる。</summary>
-        public TimeSpan CircleStep { get; init; } = TimeSpan.FromMilliseconds(150);
+        public TimeSpan CircleStep { get; init; } = TimeSpan.FromMilliseconds(130);
+
+        /// <summary>走りながら B を押して加速（Bダッシュ）する間隔。0 なら加速しない。</summary>
+        public TimeSpan DashInterval { get; init; } = TimeSpan.FromSeconds(5);
 
         /// <summary>この時間走っても次の「おや…？」が出なければ止める。</summary>
         public TimeSpan RideTimeout { get; init; } = TimeSpan.FromMinutes(15);
@@ -50,8 +53,8 @@ namespace AutoGameApprication.SwshHatching
     /// </summary>
     public interface ISwshHatchGame
     {
-        /// <summary>左スティックを倒す（0x00 = 左/上、0x80 = まんなか、0xFF = 右/下）。</summary>
-        void TiltStick(byte x, byte y);
+        /// <summary>左スティックを倒す（0x00 = 左/上、0x80 = まんなか、0xFF = 右/下）。dash が true なら、倒したまま B も押す（自転車の加速）。</summary>
+        void TiltStick(byte x, byte y, bool dash = false);
 
         /// <summary>スティックとボタンを放す。</summary>
         void Release();
@@ -164,6 +167,8 @@ namespace AutoGameApprication.SwshHatching
             Progress?.Invoke(SwshHatchPhase.Riding, Hatched);
             var clock = Stopwatch.StartNew();
             int unreadWindows = 0;
+            var sinceDash = Stopwatch.StartNew();
+            bool noDialog = false;
             for (int direction = 0; ; direction = (direction + 1) % CircleDirections.Length)
             {
                 if (clock.Elapsed > _options.RideTimeout)
@@ -173,7 +178,14 @@ namespace AutoGameApprication.SwshHatching
                 }
 
                 (byte x, byte y) = CircleDirections[direction];
-                _game.TiltStick(x, y);
+                // 「おや…？」を B で送って読み逃さないよう、直前に読んだ画面に会話が無かった時だけ加速する。
+                bool dash = noDialog && _options.DashInterval > TimeSpan.Zero && sinceDash.Elapsed >= _options.DashInterval;
+                if (dash)
+                {
+                    sinceDash.Restart();
+                }
+
+                _game.TiltStick(x, y, dash);
                 Sleep(_options.CircleStep, cancellationToken);
 
                 // 文字を読む間もスティックは回し続ける（読み終わった時だけ文字が返る）。
@@ -184,6 +196,7 @@ namespace AutoGameApprication.SwshHatching
 
                 string text = dialog.Text;
                 SwshDialogKind kind = Classify(text);
+                noDialog = text.Length == 0 && !dialog.WindowOpen;
                 if (kind == SwshDialogKind.None)
                 {
                     // 文字を読めなくても、会話の窓が続けて出ていれば「おや…？」とみなす（走っている間は A を押さないので、ほかの会話は始まらない）。

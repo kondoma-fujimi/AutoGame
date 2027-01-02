@@ -29,6 +29,8 @@ namespace AutoGameApprication
             _controllerAccessor = controllerAccessor;
             _isAutomationRunning = isAutomationRunning;
             InitializeComponent();
+            EggCountComboBox.ItemsSource = Enumerable.Range(1, 6);
+            EggCountComboBox.SelectedIndex = 0;
             Closed += (_, _) =>
             {
                 _closed = true;
@@ -99,18 +101,19 @@ namespace AutoGameApprication
         private bool TryReadOptions(out SwshHatchOptions options)
         {
             options = new SwshHatchOptions();
-            if (!TryReadNumber(EggCountBox.Text, 1, 6, out int eggs) ||
-                !TryReadNumber(CircleStepBox.Text, 50, 2000, out int circle) ||
+            if (!TryReadNumber(CircleStepBox.Text, 50, 2000, out int circle) ||
+                !TryReadNumber(DashSecondsBox.Text, 0, 60, out int dash) ||
                 !TryReadNumber(RideMinutesBox.Text, 1, 120, out int minutes))
             {
-                StatusText.Text = "数字を見直してください（タマゴ 1〜6、円 50〜2000、上限 1〜120）";
+                StatusText.Text = "数字を見直してください（円 50〜2000、Bダッシュ 0〜60、上限 1〜120）";
                 return false;
             }
 
             options = options with
             {
-                EggCount = eggs,
+                EggCount = (int)EggCountComboBox.SelectedItem,
                 CircleStep = TimeSpan.FromMilliseconds(circle),
+                DashInterval = TimeSpan.FromSeconds(dash),
                 RideTimeout = TimeSpan.FromMinutes(minutes)
             };
             return true;

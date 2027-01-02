@@ -28,7 +28,8 @@ namespace AutoGameApprication.SwshHatching
             _onText = onText;
         }
 
-        public void TiltStick(byte x, byte y) => _controller.SendAutomaticReport(0, leftX: x, leftY: y);
+        public void TiltStick(byte x, byte y, bool dash = false) =>
+            _controller.SendAutomaticReport(dash ? SwitchButton.B.ToMask() : (ushort)0, leftX: x, leftY: y);
 
         public void Release() => _controller.ReleaseAutomaticInputs();
 

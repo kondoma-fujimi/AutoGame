@@ -33,12 +33,15 @@
                 </Style>
             </WrapPanel.Resources>
             <TextBlock Text="タマゴの数" />
-            <TextBox x:Name="EggCountBox" Width="40" Margin="0,0,14,0" Text="1" ToolTip="手持ちのタマゴの数（1〜6）" />
+            <ComboBox x:Name="EggCountComboBox" Width="56" Margin="0,0,14,4" ToolTip="手持ちのタマゴの数" />
             <TextBlock Text="円の大きさ（ミリ秒）" />
-            <TextBox x:Name="CircleStepBox" Width="50" Margin="0,0,14,0" Text="150"
+            <TextBox x:Name="CircleStepBox" Width="50" Margin="0,0,14,4" Text="130"
                      ToolTip="スティックを 1 方向に倒しておく時間（50〜2000）。大きいほど大きな円で走ります" />
+            <TextBlock Text="Bダッシュの間隔（秒）" />
+            <TextBox x:Name="DashSecondsBox" Width="40" Margin="0,0,14,4" Text="5"
+                     ToolTip="走りながら B を押して加速する間隔（0〜60）。0 なら加速しません" />
             <TextBlock Text="1個の上限（分）" />
-            <TextBox x:Name="RideMinutesBox" Width="40" Text="15" ToolTip="この時間走っても次が孵らなければ止めます（1〜120）" />
+            <TextBox x:Name="RideMinutesBox" Width="40" Margin="0,0,0,4" Text="15" ToolTip="この時間走っても次が孵らなければ止めます（1〜120）" />
         </WrapPanel>
 
         <WrapPanel Grid.Row="2" Margin="0,8,0,0">
