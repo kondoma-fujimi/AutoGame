@@ -893,16 +893,7 @@ namespace AutoGameApprication.EggHatching
                 _log("孵化パワーは「なし」なので、食事をせずにピクニックの場所へ行きます。");
                 if (!string.IsNullOrWhiteSpace(S.NoPowerRoute))
                 {
-                    MovementRoute direct = _settings.Navigation.FindRoute(S.NoPowerRoute)
-                        ?? throw new HatchStopException($"キャラクター移動にルート「{S.NoPowerRoute}」がありません。");
-                    if (!_atTownStart)
-                    {
-                        FlyToTownStart(CreateNavigationRunner(), cancellationToken);
-                    }
-
-                    Confirm($"ルート「{direct.Name}」でピクニックの場所へ歩く", cancellationToken);
-                    _atTownStart = false;
-                    CreateNavigationRunner().PlayRoute(direct, cancellationToken);
+                    WalkToPicnicFromTown(cancellationToken);
                     StartCountingWithoutPower();
                     return;
                 }
@@ -1179,14 +1170,65 @@ namespace AutoGameApprication.EggHatching
                 return;
             }
 
-            OpenMainMenu(cancellationToken);
-            SelectCursorItem(GameScreen.MainMenu, S.MenuPicnicIndex, "メニュー", cancellationToken);
-            Press(SwitchButton.A, S.ButtonWaitMilliseconds, "ピクニックを選ぶ", cancellationToken);
-            WaitScreen(screen => screen == GameScreen.Picnic, TimeSpan.FromSeconds(S.PicnicStartTimeoutSeconds),
-                "ピクニック画面になりません。ピクニックができる場所か確認してください。", cancellationToken);
+            const int WalkAgainLimit = 2;
+            for (int walkedAgain = 0; ; walkedAgain++)
+            {
+                OpenMainMenu(cancellationToken);
+                SelectCursorItem(GameScreen.MainMenu, S.MenuPicnicIndex, "メニュー", cancellationToken);
+                Press(SwitchButton.A, S.ButtonWaitMilliseconds, "ピクニックを選ぶ", cancellationToken);
+                try
+                {
+                    WaitScreen(screen => screen == GameScreen.Picnic, TimeSpan.FromSeconds(S.PicnicStartTimeoutSeconds),
+                        "ピクニック画面になりません。ピクニックができる場所か確認してください。", cancellationToken);
+                    break;
+                }
+                catch (HatchStepException exception) when (exception is not HatchStopException && walkedAgain < WalkAgainLimit && !string.IsNullOrWhiteSpace(S.NoPowerRoute))
+                {
+                    _log($"ピクニックを始められない場所です。町へ飛んで、ピクニックの場所へ歩き直します（{walkedAgain + 1}/{WalkAgainLimit} 回目。食事はしません）。");
+                    RecoverToField(cancellationToken);
+                    LogCurrentPlace(cancellationToken);
+                    FlyToTownStart(CreateNavigationRunner(), cancellationToken);
+                    WalkToPicnicFromTown(cancellationToken);
+                }
+            }
+
             _atBasket = false;
             _atHatchSpot = false;
             _log("ピクニックを始めました。");
+        }
+
+        /// <summary>ポケモンセンターの前から、レストランに寄らずにピクニックの場所まで歩く（NoPowerRoute が要る）。</summary>
+        private void WalkToPicnicFromTown(CancellationToken cancellationToken)
+        {
+            MovementRoute direct = _settings.Navigation.FindRoute(S.NoPowerRoute)
+                ?? throw new HatchStopException($"キャラクター移動にルート「{S.NoPowerRoute}」がありません。");
+            if (!_atTownStart)
+            {
+                FlyToTownStart(CreateNavigationRunner(), cancellationToken);
+            }
+
+            Confirm($"ルート「{direct.Name}」でピクニックの場所へ歩く", cancellationToken);
+            _atTownStart = false;
+            CreateNavigationRunner().PlayRoute(direct, cancellationToken);
+        }
+
+        /// <summary>マップで今いる場所を調べてログに残す（後で原因を見るため。分からなくても続ける）。</summary>
+        private void LogCurrentPlace(CancellationToken cancellationToken)
+        {
+            try
+            {
+                var here = CreateNavigationRunner().LocatePlayer(cancellationToken);
+                _log(here is null ? "今の場所は分かりませんでした。" : $"今の場所: {here.Value.Area ?? "エリア不明"}（地図画像の {here.Value.Position.X:F0}, {here.Value.Position.Y:F0}）");
+            }
+            catch (NavigationException exception)
+            {
+                _log($"今の場所を調べられませんでした（{exception.Message}）。");
+            }
+
+            if (Analyze(cancellationToken).Screen == GameScreen.Map)
+            {
+                Press(SwitchButton.B, 800, "マップを閉じる", cancellationToken);
+            }
         }
 
         // ------------------------------------------------------------------
