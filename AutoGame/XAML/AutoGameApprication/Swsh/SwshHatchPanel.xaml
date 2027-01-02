@@ -1,0 +1,19 @@
+<UserControl x:Class="AutoGameApprication.Swsh.SwshHatchPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="32" />
+        </Grid.RowDefinitions>
+        <!-- 設定の欄はここに作る -->
+        <TextBlock Margin="0,8" TextWrapping="Wrap" Text="剣盾の卵孵化は準備中です。まだ動かせません。" />
+        <!-- 中身ができるまで、開始と停止は押せない -->
+        <DockPanel Grid.Row="1">
+            <Button x:Name="StopButton" DockPanel.Dock="Right" Content="停止" Width="64" Margin="4,1,0,1" IsEnabled="False" />
+            <Button x:Name="StartButton" DockPanel.Dock="Right" Content="開始" Width="64" Margin="4,1,0,1" IsEnabled="False"
+                    Style="{StaticResource DexMainButtonStyle}" />
+            <TextBlock x:Name="StatusText" VerticalAlignment="Center" Text="準備中" />
+        </DockPanel>
+    </Grid>
+</UserControl>

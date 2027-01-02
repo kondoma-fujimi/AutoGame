@@ -6,6 +6,8 @@ namespace AutoGameApprication
     // Discord の Bot からの指示を、画面のスレッドで行う。
     public partial class ControlWindow : IDiscordCommandHandler
     {
+        private const string SwordShieldReply = "今はソード・シールドのプロジェクトを開いています。この指示は、スカーレット・バイオレットのプロジェクトで使えます。";
+
         private void StartDiscordBot()
         {
             DiscordBot.Instance.Attach(this);
@@ -22,6 +24,11 @@ namespace AutoGameApprication
 
         Task<string> IDiscordCommandHandler.SetNextAsync(string pokemon, string? parent, string? ball, string? power) => Dispatcher.InvokeAsync(() =>
         {
+            if (IsSwordShield)
+            {
+                return SwordShieldReply;
+            }
+
             if (_autoGameWindow is null)
             {
                 ShowAutoGameWindow();
@@ -33,6 +40,11 @@ namespace AutoGameApprication
 
         Task<string> IDiscordCommandHandler.StartAsync(bool field, string? pokemon, string? parent, string? ball, string? power) => Dispatcher.InvokeAsync(() =>
         {
+            if (IsSwordShield)
+            {
+                return SwordShieldReply;
+            }
+
             if (_autoGameWindow is null)
             {
                 ShowAutoGameWindow();

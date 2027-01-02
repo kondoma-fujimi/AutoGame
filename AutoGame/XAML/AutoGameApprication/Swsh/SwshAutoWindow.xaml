@@ -1,0 +1,21 @@
+<Window x:Class="AutoGameApprication.Swsh.SwshAutoWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:swsh="clr-namespace:AutoGameApprication.Swsh"
+        Title="AutoGame（剣盾）" Width="600" Height="606"
+        ResizeMode="CanResize" WindowStartupLocation="CenterOwner"
+        Style="{StaticResource DexWindowStyle}" Tag="SWORD / SHIELD AUTO">
+    <Grid Margin="6,2">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="24" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <!-- メニュー。機能を足す時は、ここに RadioButton、下に画面を足し、SwshAutoWindow.xaml.cs の ShowMode で切りかえる -->
+        <StackPanel Orientation="Horizontal">
+            <RadioButton x:Name="HatchModeButton" Content="卵孵化" GroupName="SwshAutoMode" Margin="0,0,16,0" VerticalAlignment="Center"
+                         Foreground="{StaticResource DexScreenTextBrush}" Checked="ModeButton_Checked" />
+        </StackPanel>
+        <!-- メニューで選んだ画面だけを出す -->
+        <swsh:SwshHatchPanel x:Name="HatchPanel" Grid.Row="1" Visibility="Collapsed" />
+    </Grid>
+</Window>
