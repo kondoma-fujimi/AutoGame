@@ -1260,6 +1260,12 @@ namespace AutoGameApprication.EggHatching
                 EnsurePicnic("待つ前", cancellationToken);
                 TimeSpan remaining = end - DateTimeOffset.UtcNow;
                 TimeSpan wait = remaining < interval ? (remaining > TimeSpan.Zero ? remaining : TimeSpan.Zero) : interval;
+                if (!powered && !_atBasket)
+                {
+                    // 10 分待つ間にスリープ防止が右スティックを倒し、カメラの向きがずれてから歩くとバスケットに届かないことがあるので、先に歩いておく。
+                    wait = TimeSpan.Zero;
+                }
+
                 _log($"[{cycle} 回目] {wait.TotalMinutes:0.#} 分待ってからバスケットを確かめます（{(powered ? $"タマゴパワーの残り {Math.Max(0, remaining.TotalMinutes):0.#} 分" : $"今 {_eggsThisPower}/{S.NoPowerEggTarget} 個")}）。");
                 var clock = Stopwatch.StartNew();
                 while (clock.Elapsed < wait)
