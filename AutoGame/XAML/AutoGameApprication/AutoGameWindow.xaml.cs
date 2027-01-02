@@ -575,7 +575,7 @@ namespace AutoGameApprication
                     // 止まった時と終わった時の画面を残す（End で止めた時は残さない）。
                     (string Screen, string? ImagePath) report = failure is OperationCanceledException or HatchPausedException
                         ? (string.Empty, null)
-                        : runner.CaptureForReport(HatchStatusReporter.ImageFolder);
+                        : runner.StopReport ?? runner.CaptureForReport(HatchStatusReporter.ImageFolder);
                     return (failure, report);
                 }).ContinueWith(task =>
                 {

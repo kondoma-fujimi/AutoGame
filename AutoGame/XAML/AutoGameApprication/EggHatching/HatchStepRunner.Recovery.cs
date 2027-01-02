@@ -272,9 +272,7 @@ namespace AutoGameApprication.EggHatching
             {
                 string screen = Analyze(CancellationToken.None).Screen.ToString();
                 using Mat frame = CaptureBase(CancellationToken.None);
-                Directory.CreateDirectory(folder);
-                string path = Path.Combine(folder, $"hatch_{DateTime.Now:yyyyMMdd_HHmmss}.png");
-                return Cv2.ImWrite(path, frame) ? (screen, path) : (screen, null);
+                return SaveForReport(frame, screen, folder);
             }
             catch (Exception exception)
             {
@@ -283,12 +281,27 @@ namespace AutoGameApprication.EggHatching
             }
         }
 
-        /// <summary>止めずに知らせたいこと（バスケットが続けて空など）を、状態のファイルと通知へ書き出す。失敗しても孵化は続ける。</summary>
-        private void Warn(string reason, string kind = "warning")
+        private (string Screen, string? ImagePath) SaveForReport(Mat frame, string screen, string folder)
         {
             try
             {
-                (string screen, string? image) = CaptureForReport(HatchStatusReporter.ImageFolder);
+                Directory.CreateDirectory(folder);
+                string path = Path.Combine(folder, $"hatch_{DateTime.Now:yyyyMMdd_HHmmss}.png");
+                return Cv2.ImWrite(path, frame) ? (screen, path) : (screen, null);
+            }
+            catch (Exception exception)
+            {
+                _log($"画面を残せませんでした（{exception.Message}）。");
+                return (screen, null);
+            }
+        }
+
+        /// <summary>止めずに知らせたいこと（バスケットが続けて空など）を、状態のファイルと通知へ書き出す。失敗しても孵化は続ける。</summary>
+        private void Warn(string reason, string kind = "warning", (string Screen, string? ImagePath)? report = null)
+        {
+            try
+            {
+                (string screen, string? image) = report ?? CaptureForReport(HatchStatusReporter.ImageFolder);
                 HatchStatusReporter.Write(new HatchStatus("warning", reason, kind, DisplayName(CurrentStep), screen, HatchedTotal, Restarts, image, DateTime.Now));
             }
             catch (Exception exception)
