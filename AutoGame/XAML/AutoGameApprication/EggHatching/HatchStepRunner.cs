@@ -887,15 +887,12 @@ namespace AutoGameApprication.EggHatching
         /// <summary>メニューの右上の、残りのお金と LP。</summary>
         private static readonly Rect WalletArea = new(880, 8, 390, 40);
 
-        /// <summary>読んだ文字から「お金 348円・750054LP」の形にする（同じ金額が 2 回読まれたり、「LP」が「しP」になったりする）。数字が無ければそのまま。</summary>
-        internal static string FormatWallet(string text)
-        {
-            string normalized = text.Normalize(System.Text.NormalizationForm.FormKC).Replace(",", "");
-            var yen = System.Text.RegularExpressions.Regex.Match(normalized, @"(\d+)\s*円");
-            var lp = System.Text.RegularExpressions.Regex.Match(normalized, @"(\d+)\s*[LlIしレ]\s*P");
-            return !yen.Success && !lp.Success ? text.Trim()
-                : string.Join("・", new[] { yen.Success ? $"{yen.Groups[1].Value}円" : "", lp.Success ? $"{lp.Groups[1].Value}LP" : "" }.Where(part => part.Length > 0));
-        }
+        /// <summary>止まる前に残した画面（お金が足りない時のレストラン）。あれば、止まった後の画面の代わりに通知に付ける。</summary>
+        public (string Screen, string? ImagePath)? StopReport { get; private set; }
+
+        /// <summary>断られた時の画面を残す。右上の金額が写っていなければ、注文する前のメニューの画面を使う。</summary>
+        private (string Screen, string? ImagePath) SaveShortOfMoney(Mat refused, Mat menu) =>
+            SaveForReport(ReadText(refused, WalletArea).Any(char.IsDigit) ? refused : menu, nameof(GameScreen.RestaurantMenu), HatchStatusReporter.ImageFolder);
 
         /// <summary>注文した後の「おこづかいで払う / LPで払う / やめる」。</summary>
         private static readonly Rect PaymentChoiceArea = new(930, 345, 220, 155);
@@ -1022,13 +1019,7 @@ namespace AutoGameApprication.EggHatching
             }
 
             SelectDish(cancellationToken);
-            string wallet;
-            using (Mat menu = CaptureBase(cancellationToken))
-            {
-                wallet = FormatWallet(ReadText(menu, WalletArea));
-            }
-
-            _log($"残りのお金と LP: {wallet}");
+            using Mat menu = CaptureBase(cancellationToken);
             Press(SwitchButton.A, 1000, "料理を注文する", cancellationToken);
             bool paidWithLp = false;
 
@@ -1070,17 +1061,19 @@ namespace AutoGameApprication.EggHatching
                         if (S.PayWithLpWhenShort && !paidWithLp)
                         {
                             paidWithLp = true;
-                            string notice = $"💰 お金が足りないので、食事代を LP で払って続けます（残りのお金と LP: {wallet}）。";
+                            const string notice = "💰 お金が足りないので、食事代を LP で払って続けます。";
+                            var refused = SaveShortOfMoney(frame, menu);
                             _log(notice);
                             OrderAgainWithLp(cancellationToken);
-                            Warn(notice);
+                            Warn(notice, report: refused);
                             clock.Restart();
                             continue;
                         }
 
                         // 町からやり直しても同じなので、ここで止めて知らせる。
+                        StopReport = SaveShortOfMoney(frame, menu);
                         RecoverToField(cancellationToken);
-                        throw new HatchStopException($"💰 お金{(paidWithLp ? "も LP も" : "が")}足りなくて、レストランで食事ができませんでした（残りのお金と LP: {wallet}）。お金をためてから、もう一度始めてください。");
+                        throw new HatchStopException($"💰 お金{(paidWithLp ? "も LP も" : "が")}足りなくて、レストランで食事ができませんでした。お金をためてから、もう一度始めてください。");
                     }
 
                     if (dialog.Contains("来店", StringComparison.Ordinal) || dialog.Contains("お待ちして", StringComparison.Ordinal))
