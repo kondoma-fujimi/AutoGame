@@ -220,9 +220,19 @@
                       ToolTip="準備（孵化を始めるまで）、孵化のくり返しの最後の1回、色違いが出た回を、Capture先の video フォルダーに mp4 で保存します（アプリの画面ごと映ります。音は入りません）" />
             <Button Content="画像から検索" Margin="12,2,0,2" Padding="6,2" IsEnabled="False" />
         </StackPanel>
-        <CheckBox x:Name="ContinueAfterShinyCheckBox" Grid.Row="7" Content="色違いが出ても、残りのタマゴをかえしてから終わる"
+        <DockPanel Grid.Row="7">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Text="LPの使用" Margin="6,0,4,0" VerticalAlignment="Center" />
+                <ComboBox x:Name="UseLpComboBox" Width="78" VerticalContentAlignment="Center" SelectionChanged="UseLpComboBox_Changed"
+                          ToolTip="孵化パワーの食事代が足りない時の動き。「使わない」なら、止まって Discord に知らせます。「使う」なら、足りない時だけ LP で払って続け、払ったことを知らせます。Discord から始めた時は、Discord で選んだ方になります（省くと「使わない」）">
+                    <ComboBoxItem Content="使わない" />
+                    <ComboBoxItem Content="使う" />
+                </ComboBox>
+            </StackPanel>
+            <CheckBox x:Name="ContinueAfterShinyCheckBox" Content="色違いが出ても、残りのタマゴをかえしてから終わる"
                   VerticalAlignment="Center" VerticalContentAlignment="Center" Foreground="{StaticResource DexScreenTextBrush}"
                   ToolTip="オンなら、色違いが出ても止めずに残して知らせ、手持ちとボックスに残っているタマゴを全部かえしてから終わります（新しいタマゴは作りません）。オフなら、色違いが出たところで止まります" />
+        </DockPanel>
         <CheckBox x:Name="RepeatUntilShinyCheckBox" Grid.Row="8" Content="タマゴが無くなったら最初からやり直す（色違いが出るまで）"
                   VerticalAlignment="Center" VerticalContentAlignment="Center" Foreground="{StaticResource DexScreenTextBrush}"
                   Checked="RepeatUntilShinyCheckBox_Changed" Unchecked="RepeatUntilShinyCheckBox_Changed"

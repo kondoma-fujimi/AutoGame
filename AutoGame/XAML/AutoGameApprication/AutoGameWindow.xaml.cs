@@ -190,6 +190,7 @@ namespace AutoGameApprication
             try
             {
                 RepeatUntilShinyCheckBox.IsChecked = (EggSettings.Steps ??= new HatchStepSettings()).RepeatUntilShiny;
+                UseLpComboBox.SelectedIndex = EggSettings.Steps.PayWithLpWhenShort ? 1 : 0;
             }
             finally
             {
@@ -205,6 +206,17 @@ namespace AutoGameApprication
             }
 
             (EggSettings.Steps ??= new HatchStepSettings()).RepeatUntilShiny = RepeatUntilShinyCheckBox.IsChecked == true;
+        }
+
+        /// <summary>LP の使用も、変えた時にすぐ書き込む（デバッグ画面と同じ設定）。</summary>
+        private void UseLpComboBox_Changed(object sender, SelectionChangedEventArgs e)
+        {
+            if (_showingRepeatUntilShiny || !IsInitialized)
+            {
+                return;
+            }
+
+            (EggSettings.Steps ??= new HatchStepSettings()).PayWithLpWhenShort = UseLpComboBox.SelectedIndex == 1;
         }
 
         private IEnumerable<ComboBox> PokemonComboBoxes => new[] { Parent1ComboBox, Parent2ComboBox, HatcherComboBox, HatchComboBox };

@@ -3,17 +3,25 @@ using AutoGameApprication.PokemonData;
 namespace AutoGameApprication.EggHatching
 {
     /// <summary>次に孵化させるポケモンと、その親にするポケモン（もう一方の親はメタモン）と、親のボール（空なら指定なし。タマゴのボールは、メタモンではない方の親と同じになる）。</summary>
-    public sealed record NextHatchTarget(PokemonEntry Hatch, PokemonEntry Parent, string Ball = "")
+    public sealed record NextHatchTarget(PokemonEntry Hatch, PokemonEntry Parent, string Ball = "", bool UseLp = false)
     {
         public const string DittoName = "メタモン";
 
         /// <summary>タマゴから生まれない・親になれないポケモンのタマゴグループ。</summary>
         private const string NoEggGroup = "タマゴみはっけん";
 
-        public string Describe => $"{Hatch.Name}（親: {(Ball.Length == 0 ? "" : $"{Ball}の")}{Parent.Name} と {DittoName}）";
+        public string Describe => $"{Hatch.Name}（親: {(Ball.Length == 0 ? "" : $"{Ball}の")}{Parent.Name} と {DittoName}）{DescribeLp(UseLp)}";
+
+        public const string LpOn = "使う";
+        public const string LpOff = "使わない";
+
+        /// <summary>Discord で選んだ LP の使用。省いた時は「使わない」。</summary>
+        public static bool ParseLp(string? text) => text?.Trim() == LpOn;
+
+        public static string DescribeLp(bool use) => use ? "・お金が足りなければLPで払う" : "";
 
         /// <summary>入力された名前から作る。作れなければ null と、そのわけ（Discord にそのまま返せる文）。</summary>
-        public static NextHatchTarget? Create(string? hatchText, string? parentText, string? ballText, IReadOnlyList<PokemonEntry> candidates, string gameTitle, out string error)
+        public static NextHatchTarget? Create(string? hatchText, string? parentText, string? ballText, string? lpText, IReadOnlyList<PokemonEntry> candidates, string gameTitle, out string error)
         {
             error = string.Empty;
             PokemonEntry? hatch = PokemonDatabase.Find(hatchText, candidates);
@@ -57,7 +65,7 @@ namespace AutoGameApprication.EggHatching
                 ball = found;
             }
 
-            return new NextHatchTarget(hatch, parent, ball);
+            return new NextHatchTarget(hatch, parent, ball, ParseLp(lpText));
         }
 
         /// <summary>
@@ -97,6 +105,7 @@ namespace AutoGameApprication.EggHatching
             // 孵ったポケモンを入れるボックスは、前のまま使う。
             egg.Hatch.DexNo = Hatch.DexNo;
             egg.Hatch.PokemonName = Hatch.Name;
+            egg.Steps.PayWithLpWhenShort = UseLp;
         }
 
         private static bool Replace(PokemonBoxSelection selection, int dexNo, string name)
