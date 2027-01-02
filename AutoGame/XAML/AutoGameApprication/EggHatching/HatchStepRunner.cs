@@ -1079,6 +1079,13 @@ namespace AutoGameApprication.EggHatching
             for (int i = 0; i < 20; i++)
             {
                 bool menu = Analyze(cancellationToken).Screen == GameScreen.RestaurantMenu;
+                if (menu && i > 0)
+                {
+                    // 閉じかけのメニューでもう一度 B を押すと、店の外に出てからの B になって「しゃがむ」。
+                    Sleep(700, cancellationToken);
+                    menu = Analyze(cancellationToken).Screen == GameScreen.RestaurantMenu;
+                }
+
                 bool dialog = !menu && _ocr is { IsAvailable: true } && ReadDialog(cancellationToken).Length > 0;
                 if (dialog)
                 {
