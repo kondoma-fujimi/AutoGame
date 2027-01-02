@@ -154,8 +154,10 @@ namespace AutoGameApprication
                     AddDouble("バスケットを確かめる間隔（分）", () => s.EggWaitMinutes, v => s.EggWaitMinutes = v, 0.1, 120);
                     AddDouble("タマゴパワーが続く時間（分）", () => s.EggPowerMinutes, v => s.EggPowerMinutes = v, 0, 120,
                         "食事をしてからこの時間が過ぎるまで、バスケットを確かめ続けます（この工程だけ実行したときは、始めた時から数えます）");
-                    AddDouble("食事をしない時にタマゴを集める時間（分）", () => s.NoPowerPicnicMinutes, v => s.NoPowerPicnicMinutes = v, 1, 240,
-                        "この時間が過ぎたら、集めたタマゴの孵化へ進みます。1 個も無ければ、もう一度だけ同じ時間続けます");
+                    AddInt("食事をしない時に集めるタマゴの数", () => s.NoPowerEggTarget, v => s.NoPowerEggTarget = v, 1, 300,
+                        "この数が集まるまでピクニックを続けてから、孵化へ進みます");
+                    AddDouble("食事をしない時、タマゴが増えなければやめる時間（分）", () => s.NoPowerStallMinutes, v => s.NoPowerStallMinutes = v, 5, 600,
+                        "この時間 1 個も増えなければ、集まった分の孵化へ進みます。1 個も無ければ、止めて知らせます");
                     AddChoice("バスケットの前へ歩くルート", RouteChoices(), () => s.BasketRoute, v => s.BasketRoute = v,
                         "キャラクター移動で記録したルート。ピクニックを始めた位置からテーブルを回り込み、横の黄色い台のバスケットの前まで歩くものを選んでください。同じピクニックの 2 回目からは歩きません。「（歩かない）」ならその場で A を押します");
                     AddInt("バスケットで A を押す最大の回数", () => s.BasketAPresses, v => s.BasketAPresses = v, 1, 200,

@@ -224,7 +224,7 @@
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                 <TextBlock Text="孵化パワー" Margin="6,0,4,0" VerticalAlignment="Center" />
                 <ComboBox x:Name="EggPowerComboBox" Width="54" VerticalContentAlignment="Center" SelectionChanged="EggPowerComboBox_Changed"
-                          ToolTip="「あり」なら、レストランで食事をしてタマゴパワーをつけてからタマゴを集めます。「なし」なら、食事をせずに集めます（お金はかかりませんが、タマゴはできにくくなります）。孵化中に変えると、次に町でタマゴを集める時から変わります">
+                          ToolTip="「あり」なら、レストランで食事をしてタマゴパワーをつけてからタマゴを集めます。「なし」なら、食事をせずに、タマゴが30個集まるまで待ちます（お金はかかりませんが、時間がかかります）。孵化中に変えると、次に町でタマゴを集める時から変わります">
                     <ComboBoxItem Content="あり" />
                     <ComboBoxItem Content="なし" />
                 </ComboBox>

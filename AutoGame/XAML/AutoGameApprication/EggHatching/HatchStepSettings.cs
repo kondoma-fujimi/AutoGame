@@ -121,8 +121,11 @@ namespace AutoGameApprication.EggHatching
         /// </summary>
         public string NoPowerRoute { get; set; } = string.Empty;
 
-        /// <summary>食事をしない時に、タマゴを集め続ける時間（分）。</summary>
-        public double NoPowerPicnicMinutes { get; set; } = 30;
+        /// <summary>食事をしない時に、この数のタマゴが集まるまでピクニックを続ける。</summary>
+        public int NoPowerEggTarget { get; set; } = 30;
+
+        /// <summary>食事をしない時に、この時間（分）タマゴが 1 個も増えなければ、集めるのをやめる（ずっと待ち続けないため）。</summary>
+        public double NoPowerStallMinutes { get; set; } = 60;
 
         /// <summary>
         /// 町の中でレストランの店員の前まで歩くルート（キャラクター移動で記録したもの）。
@@ -310,7 +313,8 @@ namespace AutoGameApprication.EggHatching
             EggBox = Math.Max(1, EggBox);
             ParentReturnBox = Math.Max(0, ParentReturnBox);
             EggPowerMinutes = Math.Max(0, EggPowerMinutes);
-            NoPowerPicnicMinutes = Math.Max(1, NoPowerPicnicMinutes);
+            NoPowerEggTarget = Math.Max(1, NoPowerEggTarget);
+            NoPowerStallMinutes = Math.Max(5, NoPowerStallMinutes);
             HatcherBox = Math.Max(0, HatcherBox);
             HatcherName ??= string.Empty;
             ReleaseMaxShinyRatio = ReleaseMaxShinyRatio is > 0 and <= 1 ? ReleaseMaxShinyRatio : 0.5;

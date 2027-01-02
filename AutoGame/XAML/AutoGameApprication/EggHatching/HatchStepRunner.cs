@@ -1246,12 +1246,11 @@ namespace AutoGameApprication.EggHatching
             }
 
             bool powered = _powered;
-            string period = powered ? "タマゴパワー" : "タマゴを集める時間";
-            var length = TimeSpan.FromMinutes(powered ? S.EggPowerMinutes : S.NoPowerPicnicMinutes);
             // パワーなしではタマゴができにくいので、続けて空でも、知らせるまで長めに待つ。
             int emptyWarnCycles = powered ? S.EmptyBasketWarnCycles : S.EmptyBasketWarnCycles * 3;
-            bool extended = powered;
-            DateTimeOffset end = started + length;
+            // 食事をしない時は、時間ではなく数で終わる。end は、タマゴが増えないまま待つのをあきらめる時刻。
+            DateTimeOffset end = powered ? started + TimeSpan.FromMinutes(S.EggPowerMinutes) : DateTimeOffset.UtcNow + TimeSpan.FromMinutes(S.NoPowerStallMinutes);
+            bool enough = false;
             var interval = TimeSpan.FromMinutes(Math.Max(0.1, S.EggWaitMinutes));
             int cycle = 0;
             int emptyStreak = 0;
@@ -1261,7 +1260,7 @@ namespace AutoGameApprication.EggHatching
                 EnsurePicnic("待つ前", cancellationToken);
                 TimeSpan remaining = end - DateTimeOffset.UtcNow;
                 TimeSpan wait = remaining < interval ? (remaining > TimeSpan.Zero ? remaining : TimeSpan.Zero) : interval;
-                _log($"[{cycle} 回目] {wait.TotalMinutes:0.#} 分待ってからバスケットを確かめます（{period}の残り {Math.Max(0, remaining.TotalMinutes):0.#} 分）。");
+                _log($"[{cycle} 回目] {wait.TotalMinutes:0.#} 分待ってからバスケットを確かめます（{(powered ? $"タマゴパワーの残り {Math.Max(0, remaining.TotalMinutes):0.#} 分" : $"今 {_eggsThisPower}/{S.NoPowerEggTarget} 個")}）。");
                 var clock = Stopwatch.StartNew();
                 while (clock.Elapsed < wait)
                 {
@@ -1299,14 +1298,16 @@ namespace AutoGameApprication.EggHatching
                     Warn(reason);
                 }
 
-                if (!extended && _eggsThisPower == 0 && DateTimeOffset.UtcNow >= end && !IsPauseRequested)
+                if (!powered)
                 {
-                    extended = true;
-                    end = DateTimeOffset.UtcNow + length;
-                    _log($"まだタマゴが 1 個も無いので、あと {length.TotalMinutes:0.#} 分だけ続けます。");
+                    enough = _eggsThisPower >= S.NoPowerEggTarget;
+                    if (receivedNow > 0)
+                    {
+                        end = DateTimeOffset.UtcNow + TimeSpan.FromMinutes(S.NoPowerStallMinutes);
+                    }
                 }
             }
-            while (DateTimeOffset.UtcNow < end && !IsPauseRequested);
+            while (!enough && DateTimeOffset.UtcNow < end && !IsPauseRequested);
 
             if (_ocr is { IsAvailable: true } && _eggsThisPower == 0 && !IsPauseRequested)
             {
@@ -1314,7 +1315,7 @@ namespace AutoGameApprication.EggHatching
                 throw new HatchStopException($"{(powered ? "タマゴパワーが続いた間に" : "ピクニックの間に")}、バスケットからタマゴを 1 個も受け取れませんでした。ボックスは探さずに止めます。親の組み合わせ、{(powered ? "タマゴパワー、" : "")}バスケットの前へ歩くルートを確認してください。");
             }
 
-            _log($"{(DateTimeOffset.UtcNow < end ? "切りかえを頼まれた" : powered ? "タマゴパワーが切れた" : "タマゴを集める時間が終わった")}ので、バスケットの確認を終わります（{cycle} 回確かめました）。");
+            _log($"{(enough ? $"タマゴが {_eggsThisPower} 個集まった" : DateTimeOffset.UtcNow < end ? "切りかえを頼まれた" : powered ? "タマゴパワーが切れた" : $"{S.NoPowerStallMinutes:0.#} 分タマゴが増えなかった")}ので、バスケットの確認を終わります（{cycle} 回確かめました）。");
             EnsurePicnic("受け取った後", cancellationToken);
         }
 
@@ -1333,6 +1334,9 @@ namespace AutoGameApprication.EggHatching
 
         /// <summary>このタマゴパワーの間にバスケットから受け取ったタマゴの数。</summary>
         private int _eggsThisPower;
+
+        /// <summary>食事をしない時の、集まったタマゴの様子（「/状態」に出す）。食事をした回は null。</summary>
+        public string? NoPowerProgress => _powered ? null : $"{_eggsThisPower}/{S.NoPowerEggTarget} 個";
 
         private enum BasketResult
         {

@@ -35,6 +35,11 @@ namespace AutoGameApprication
                 string hatch = string.IsNullOrWhiteSpace(egg.Hatch.PokemonName) ? "（名前は未設定）" : egg.Hatch.PokemonName;
                 text.AppendLine($"🥚 **自動孵化が動いています**: {hatch}{NextHatchTarget.DescribePower(egg.Steps.UseEggPower)}");
                 text.AppendLine($"工程: {HatchStepRunner.DisplayName(_currentStep)}");
+                if (_currentStep == GameState.WaitEggGeneration && _runner?.NoPowerProgress is { } eggs)
+                {
+                    text.AppendLine($"集めたタマゴ: {eggs}");
+                }
+
                 text.AppendLine($"孵した数: {_runner?.HatchedTotal ?? 0} 匹");
                 if (_runner is { ShinyKept: > 0 } runner)
                 {
