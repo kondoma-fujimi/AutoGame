@@ -156,6 +156,7 @@ namespace AutoGameApprication
                         "食事をしてからこの時間が過ぎるまで、バスケットを確かめ続けます（この工程だけ実行したときは、始めた時から数えます）");
                     AddInt("食事をしない時に集めるタマゴの数", () => s.NoPowerEggTarget, v => s.NoPowerEggTarget = v, 1, 300,
                         "この数が集まるまでピクニックを続けてから、孵化へ進みます");
+                    AddDouble("食事をしない時にバスケットを確かめる間隔（分）", () => s.NoPowerWaitMinutes, v => s.NoPowerWaitMinutes = v, 0.1, 120);
                     AddDouble("食事をしない時、タマゴが増えなければやめる時間（分）", () => s.NoPowerStallMinutes, v => s.NoPowerStallMinutes = v, 5, 600,
                         "この時間 1 個も増えなければ、集まった分の孵化へ進みます。1 個も無ければ、止めて知らせます");
                     AddChoice("バスケットの前へ歩くルート", RouteChoices(), () => s.BasketRoute, v => s.BasketRoute = v,

@@ -1247,11 +1247,11 @@ namespace AutoGameApprication.EggHatching
 
             bool powered = _powered;
             // パワーなしではタマゴができにくいので、続けて空でも、知らせるまで長めに待つ。
-            int emptyWarnCycles = powered ? S.EmptyBasketWarnCycles : S.EmptyBasketWarnCycles * 3;
+            int emptyWarnCycles = powered ? S.EmptyBasketWarnCycles : S.EmptyBasketWarnCycles * 2;
             // 食事をしない時は、時間ではなく数で終わる。end は、タマゴが増えないまま待つのをあきらめる時刻。
             DateTimeOffset end = powered ? started + TimeSpan.FromMinutes(S.EggPowerMinutes) : DateTimeOffset.UtcNow + TimeSpan.FromMinutes(S.NoPowerStallMinutes);
             bool enough = false;
-            var interval = TimeSpan.FromMinutes(Math.Max(0.1, S.EggWaitMinutes));
+            var interval = TimeSpan.FromMinutes(Math.Max(0.1, _powered ? S.EggWaitMinutes : S.NoPowerWaitMinutes));
             int cycle = 0;
             int emptyStreak = 0;
             do

@@ -124,6 +124,9 @@ namespace AutoGameApprication.EggHatching
         /// <summary>食事をしない時に、この数のタマゴが集まるまでピクニックを続ける。</summary>
         public int NoPowerEggTarget { get; set; } = 30;
 
+        /// <summary>食事をしない時に、バスケットを確かめる間隔（分）。</summary>
+        public double NoPowerWaitMinutes { get; set; } = 10;
+
         /// <summary>食事をしない時に、この時間（分）タマゴが 1 個も増えなければ、集めるのをやめる（ずっと待ち続けないため）。</summary>
         public double NoPowerStallMinutes { get; set; } = 60;
 
