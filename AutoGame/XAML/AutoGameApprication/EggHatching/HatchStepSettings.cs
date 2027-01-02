@@ -112,24 +112,6 @@ namespace AutoGameApprication.EggHatching
 
         // ---- 2. 卵パワーを得る（レストラン） ----
 
-        /// <summary>レストランで食事をして、タマゴパワーをつけてからタマゴを集めるか。オフなら食事をしない（お金はかからないが、タマゴはできにくい）。</summary>
-        public bool UseEggPower { get; set; } = true;
-
-        /// <summary>
-        /// 食事をしない時に、ポケモンセンターの前からピクニックをする場所まで歩くルート。
-        /// 空欄なら、いつものルートでレストランに入り、注文せずにメニューを閉じてから、食事の後のルートを歩く。
-        /// </summary>
-        public string NoPowerRoute { get; set; } = string.Empty;
-
-        /// <summary>食事をしない時に、この数のタマゴが集まるまでピクニックを続ける。</summary>
-        public int NoPowerEggTarget { get; set; } = 30;
-
-        /// <summary>食事をしない時に、バスケットを確かめる間隔（分）。</summary>
-        public double NoPowerWaitMinutes { get; set; } = 10;
-
-        /// <summary>食事をしない時に、この時間（分）タマゴが 1 個も増えなければ、集めるのをやめる（ずっと待ち続けないため）。</summary>
-        public double NoPowerStallMinutes { get; set; } = 60;
-
         /// <summary>
         /// 町の中でレストランの店員の前まで歩くルート（キャラクター移動で記録したもの）。
         /// 町へは最初の工程のそらをとぶで着いているので、ここでは歩くだけ。空欄なら歩かずに、店員の前に立っている前提で話しかける。
@@ -157,6 +139,9 @@ namespace AutoGameApprication.EggHatching
         /// <summary>食事の画面の右上に「タマゴパワー」が出たことを確かめる。出なければ止める。</summary>
         public bool CheckEggPower { get; set; } = true;
 
+        /// <summary>食事代のお金（円）が足りない時に、LP で払って続けるか。オフなら、止まって知らせる。</summary>
+        public bool PayWithLpWhenShort { get; set; }
+
         /// <summary>食事の後、レストランと町を出てピクニックができる場所まで歩くルート（キャラクター移動で記録したルート名）。空欄なら歩かない。</summary>
         public string AfterMealRoute { get; set; } = string.Empty;
 
@@ -167,6 +152,13 @@ namespace AutoGameApprication.EggHatching
         public int EatingSeconds { get; set; } = 25;
 
         // ---- 3. ピクニックを始める ----
+
+        /// <summary>
+        /// ピクニックを始められない場所にいた時に、ポケモンセンターの前からピクニックの場所まで、レストランに寄らずに歩き直すルート（食事はし直さない）。
+        /// 空欄なら歩き直さず、町から全部やり直す。保存ファイルでの名前は、前の「孵化パワーなし」の時のまま。
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("NoPowerRoute")]
+        public string TownToPicnicRoute { get; set; } = string.Empty;
 
         /// <summary>ピクニック画面になるまで待つ最大の時間（秒）。</summary>
         public int PicnicStartTimeoutSeconds { get; set; } = 20;
@@ -316,8 +308,6 @@ namespace AutoGameApprication.EggHatching
             EggBox = Math.Max(1, EggBox);
             ParentReturnBox = Math.Max(0, ParentReturnBox);
             EggPowerMinutes = Math.Max(0, EggPowerMinutes);
-            NoPowerEggTarget = Math.Max(1, NoPowerEggTarget);
-            NoPowerStallMinutes = Math.Max(5, NoPowerStallMinutes);
             HatcherBox = Math.Max(0, HatcherBox);
             HatcherName ??= string.Empty;
             ReleaseMaxShinyRatio = ReleaseMaxShinyRatio is > 0 and <= 1 ? ReleaseMaxShinyRatio : 0.5;

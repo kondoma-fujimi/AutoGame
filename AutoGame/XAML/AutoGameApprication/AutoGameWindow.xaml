@@ -222,11 +222,11 @@
         </StackPanel>
         <DockPanel Grid.Row="7">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                <TextBlock Text="孵化パワー" Margin="6,0,4,0" VerticalAlignment="Center" />
-                <ComboBox x:Name="EggPowerComboBox" Width="54" VerticalContentAlignment="Center" SelectionChanged="EggPowerComboBox_Changed"
-                          ToolTip="「あり」なら、レストランで食事をしてタマゴパワーをつけてからタマゴを集めます。「なし」なら、食事をせずに、タマゴが30個集まるまで待ちます（お金はかかりませんが、時間がかかります）。孵化中に変えると、次に町でタマゴを集める時から変わります">
-                    <ComboBoxItem Content="あり" />
-                    <ComboBoxItem Content="なし" />
+                <TextBlock Text="LPの使用" Margin="6,0,4,0" VerticalAlignment="Center" />
+                <ComboBox x:Name="UseLpComboBox" Width="78" VerticalContentAlignment="Center" SelectionChanged="UseLpComboBox_Changed"
+                          ToolTip="孵化パワーの食事代が足りない時の動き。「使わない」なら、止まって Discord に知らせます。「使う」なら、足りない時だけ LP で払って続け、払ったことを知らせます。Discord から始めた時は、Discord で選んだ方になります（省くと「使わない」）">
+                    <ComboBoxItem Content="使わない" />
+                    <ComboBoxItem Content="使う" />
                 </ComboBox>
             </StackPanel>
             <CheckBox x:Name="ContinueAfterShinyCheckBox" Content="色違いが出ても、残りのタマゴをかえしてから終わる"

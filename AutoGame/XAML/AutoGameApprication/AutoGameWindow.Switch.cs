@@ -10,9 +10,9 @@ namespace AutoGameApprication
     public partial class AutoGameWindow
     {
         /// <summary>切りかえ先。</summary>
-        private sealed record PendingSwitch(bool Field, NextHatchTarget? Target, bool? EggPower = null)
+        private sealed record PendingSwitch(bool Field, NextHatchTarget? Target, bool UseLp = false)
         {
-            public string Describe => Field ? "フィールドの色違い探し" : Target is null ? $"自動孵化{NextHatchTarget.DescribePower(EggPower)}" : $"{Target.Describe} の孵化";
+            public string Describe => Field ? "フィールドの色違い探し" : Target is null ? $"自動孵化{NextHatchTarget.DescribeLp(UseLp)}" : $"{Target.Describe} の孵化";
         }
 
         /// <summary>切りのいい所を待っている切りかえ。</summary>
@@ -30,21 +30,21 @@ namespace AutoGameApprication
         private bool MustNotTouch => _attention is not null && !_canRestart;
 
         /// <param name="controllerBusy">どこかがコントローラーを自動で動かしているか。</param>
-        public string SwitchFromDiscord(bool field, string? pokemon, string? parent, string? ball, string? power, bool controllerBusy)
+        public string SwitchFromDiscord(bool field, string? pokemon, string? parent, string? ball, string? lp, bool controllerBusy)
         {
             NextHatchTarget? target = null;
             if (!field && (!string.IsNullOrWhiteSpace(pokemon) || !string.IsNullOrWhiteSpace(parent) || !string.IsNullOrWhiteSpace(ball)))
             {
                 GameSettings settings = _mainWindow.Settings;
-                target = NextHatchTarget.Create(pokemon, parent, ball, power, PokemonDatabase.ForGame(settings.GameTitleId), settings.GameTitle, out string error);
+                target = NextHatchTarget.Create(pokemon, parent, ball, lp, PokemonDatabase.ForGame(settings.GameTitleId), settings.GameTitle, out string error);
                 if (target is null)
                 {
                     return $"❌ {(string.IsNullOrWhiteSpace(pokemon) ? "「ポケモン」も選んでください。" : error)}";
                 }
             }
 
-            bool? eggPower = field ? null : NextHatchTarget.ParsePower(power);
-            var change = new PendingSwitch(field, target, eggPower);
+            bool useLp = !field && NextHatchTarget.ParseLp(lp);
+            var change = new PendingSwitch(field, target, useLp);
             if (IsRunning && _runCancellation!.IsCancellationRequested)
             {
                 return "今止めている途中です。少し待ってからもう一度送ってください。";
@@ -54,10 +54,10 @@ namespace AutoGameApprication
             {
                 // 頼んだ方がもう動いている。反対への切りかえを待っていたら、それをやめて続ける。
                 bool waiting = CancelSwitch();
-                if (!field && target is null && eggPower is { } changed)
+                if (!field && target is null && !string.IsNullOrWhiteSpace(lp))
                 {
-                    SetEggPower(changed);
-                    return $"✅ {(waiting ? "切りかえをやめて、" : "")}次に町でタマゴを集める時から、**孵化パワー{(changed ? NextHatchTarget.PowerOn : NextHatchTarget.PowerOff)}** にします。今の孵化はそのまま続けます。";
+                    SetUseLp(useLp);
+                    return $"✅ {(waiting ? "切りかえをやめて、" : "")}今の孵化を続けます。食事のお金が足りない時は、{(useLp ? "**LP で払います**" : "**LP は使わず**、止まって知らせます")}。";
                 }
 
                 return waiting ? "切りかえをやめて、今のまま続けます。"
@@ -145,19 +145,19 @@ namespace AutoGameApprication
             {
                 ApplyTarget(target);
             }
-            else if (change.EggPower is { } eggPower)
+            else
             {
-                SetEggPower(eggPower);
+                SetUseLp(change.UseLp);
             }
 
             StartRun(GameState.FlyToTown, fromDiscord: true, writeReport: true);
             return IsRunning ? null : MessageText.Text;
         }
 
-        /// <summary>食事をしてタマゴパワーをつけるかを変え、画面の表示も合わせる。</summary>
-        private void SetEggPower(bool on)
+        /// <summary>食事のお金が足りない時に LP で払うかを変え、画面の表示も合わせる。</summary>
+        private void SetUseLp(bool use)
         {
-            (EggSettings.Steps ??= new HatchStepSettings()).UseEggPower = on;
+            (EggSettings.Steps ??= new HatchStepSettings()).PayWithLpWhenShort = use;
             ShowRepeatUntilShiny();
         }
 

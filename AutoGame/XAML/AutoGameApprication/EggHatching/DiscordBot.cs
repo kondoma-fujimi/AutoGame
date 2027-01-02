@@ -14,11 +14,11 @@ namespace AutoGameApprication.EggHatching
 
         Task<string> StopAsync();
 
-        /// <summary>次に孵化させるポケモンを決める。parent が空なら、そのポケモン自身を親にする。ball が空なら、親のボールは選ばない。power は孵化パワーの「あり」「なし」（空なら今の設定のまま）。</summary>
-        Task<string> SetNextAsync(string pokemon, string? parent, string? ball, string? power);
+        /// <summary>次に孵化させるポケモンを決める。parent が空なら、そのポケモン自身を親にする。ball が空なら、親のボールは選ばない。lp は LP の使用（「使う」以外は使わない）。</summary>
+        Task<string> SetNextAsync(string pokemon, string? parent, string? ball, string? lp);
 
         /// <summary>卵孵化（field が false）かフィールドの色違い探し（true）を始める。もう片方が動いていれば、切りのいい所で止めて切りかえる。</summary>
-        Task<string> StartAsync(bool field, string? pokemon, string? parent, string? ball, string? power);
+        Task<string> StartAsync(bool field, string? pokemon, string? parent, string? ball, string? lp);
 
         /// <summary>止まっている時に、「/次」の予約をすぐに始める。</summary>
         Task<string> StartNextAsync();
@@ -48,7 +48,7 @@ namespace AutoGameApprication.EggHatching
         private const string PokemonOption = "ポケモン";
         private const string ParentOption = "親";
         private const string BallOption = "ボール";
-        private const string PowerOption = "孵化パワー";
+        private const string LpOption = "lpの使用";
         private const string SoftwareOption = "ソフト";
         private const string UserOption = "ユーザー";
 
@@ -236,7 +236,7 @@ namespace AutoGameApprication.EggHatching
                     .AddOption(PokemonOption, ApplicationCommandOptionType.String, "孵化させるポケモン（省くと、アプリで選んであるポケモン）", isRequired: false, isAutocomplete: true)
                     .AddOption(ParentOption, ApplicationCommandOptionType.String, "親にするポケモン（進化した後のポケモンを親にする時だけ）", isRequired: false, isAutocomplete: true)
                     .AddOption(BallBuilder())
-                    .AddOption(PowerBuilder()))
+                    .AddOption(LpBuilder()))
                 .AddOption(new SlashCommandOptionBuilder().WithName(FieldSubcommand).WithDescription("フィールドの色違い探しを始める（孵化は切りのいい所で止める）")
                     .WithType(ApplicationCommandOptionType.SubCommand))
                 .AddOption(new SlashCommandOptionBuilder().WithName(ReservedSubcommand).WithDescription("止まっている時に、「/次」で予約したポケモンの孵化をすぐに始める")
@@ -246,7 +246,7 @@ namespace AutoGameApprication.EggHatching
                 .AddOption(PokemonOption, ApplicationCommandOptionType.String, "次に孵化させるポケモン（「取り消し」で予約を消す）", isRequired: true, isAutocomplete: true)
                 .AddOption(ParentOption, ApplicationCommandOptionType.String, "親にするポケモン（進化した後のポケモンを親にする時だけ）", isRequired: false, isAutocomplete: true)
                 .AddOption(BallBuilder())
-                .AddOption(PowerBuilder())
+                .AddOption(LpBuilder())
                 .Build(),
             new SlashCommandBuilder().WithName(UserCommand).WithDescription("ソフトを起動する Switch のユーザーを決める（何も選ばなければ、今の設定を見る）")
                 .AddOption(ChoiceBuilder(SoftwareOption, "どのソフトのユーザーか", ConsoleUserSettings.Software))
@@ -260,8 +260,8 @@ namespace AutoGameApprication.EggHatching
         private static SlashCommandOptionBuilder BallBuilder() =>
             ChoiceBuilder(BallOption, "親のボール（省くとおまかせ。生まれるポケモンも同じボールになる）", BallIcons.Names);
 
-        private static SlashCommandOptionBuilder PowerBuilder() =>
-            ChoiceBuilder(PowerOption, "あり: 食事をしてから集める / なし: 食事をしない（お金がかからない。省くと今の設定）", new[] { NextHatchTarget.PowerOn, NextHatchTarget.PowerOff });
+        private static SlashCommandOptionBuilder LpBuilder() =>
+            ChoiceBuilder(LpOption, "食事のお金が足りない時に LP で払うか（省くと使わない。足りなければ止まって知らせる）", new[] { NextHatchTarget.LpOff, NextHatchTarget.LpOn });
 
         /// <summary>決まった中から選ぶ、省ける項目（Discord の上限の 25 個まで）。</summary>
         private static SlashCommandOptionBuilder ChoiceBuilder(string name, string description, IReadOnlyList<string> choices)
@@ -352,8 +352,8 @@ namespace AutoGameApprication.EggHatching
                 StatusCommand => handler.GetStatusAsync(),
                 StopCommand => handler.StopAsync(),
                 StartCommand when sub?.Name == ReservedSubcommand => handler.StartNextAsync(),
-                StartCommand => handler.StartAsync(sub?.Name == FieldSubcommand, Option(PokemonOption), Option(ParentOption), Option(BallOption), Option(PowerOption)),
-                NextCommand => handler.SetNextAsync(Option(PokemonOption) ?? string.Empty, Option(ParentOption), Option(BallOption), Option(PowerOption)),
+                StartCommand => handler.StartAsync(sub?.Name == FieldSubcommand, Option(PokemonOption), Option(ParentOption), Option(BallOption), Option(LpOption)),
+                NextCommand => handler.SetNextAsync(Option(PokemonOption) ?? string.Empty, Option(ParentOption), Option(BallOption), Option(LpOption)),
                 UserCommand => Task.FromResult(ConsoleUserSettings.SetUserFromDiscord(Option(SoftwareOption), Option(UserOption))),
                 GameCommand => Task.FromResult(ConsoleUserSettings.SetGameFromDiscord(Option(SoftwareOption))),
                 _ => Task.FromResult("知らないコマンドです。")
